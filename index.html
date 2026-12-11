@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1b1f26">
+<meta name="description" content="Family chess game reviews">
+<title>Josiah's Chess Analysis Game Review</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<link rel="modulepreload" href="vendor/chess.js">
+</head>
+<body data-screen="gate">
+<noscript><p class="noscript">This app needs JavaScript turned on.</p></noscript>
+
+<!-- Password screen -->
+<section id="gate" class="gate" hidden>
+  <div class="gate-card">
+    <img src="img/icon.svg" alt="" class="gate-logo" width="72" height="72">
+    <h1>Josiah's Chess<br>Analysis Game Review</h1>
+    <form id="gate-form" autocomplete="off">
+      <label for="gate-input">Password</label>
+      <input id="gate-input" type="password" autocomplete="current-password" required>
+      <button class="btn primary wide" type="submit">Enter</button>
+      <p id="gate-msg" class="error-text" role="alert"></p>
+    </form>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <button id="back-btn" class="icon-btn" type="button" aria-label="Back to games" hidden>‹</button>
+    <h1 class="brand"><span class="brand-mark" aria-hidden="true">♞</span> Josiah's Chess Review</h1>
+    <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings">⚙</button>
+  </header>
+
+  <main>
+    <!-- Home: pick a player and a game -->
+    <section id="home" class="screen">
+      <form id="user-form" class="user-form">
+        <label for="user-input" class="sr-only">Chess.com username</label>
+        <input id="user-input" type="text" inputmode="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Chess.com username" maxlength="30" required>
+        <button class="btn primary" type="submit">Find games</button>
+      </form>
+      <div id="user-chips" class="chips"></div>
+      <p id="home-status" class="status" role="status">Type a Chess.com username to see their latest games.</p>
+      <ul id="game-list" class="game-list"></ul>
+      <div class="home-actions">
+        <button id="older-btn" class="btn" type="button" hidden>Load older games</button>
+        <button id="refresh-btn" class="btn ghost" type="button">Refresh</button>
+        <button id="paste-btn" class="btn ghost" type="button">Paste a PGN</button>
+      </div>
+    </section>
+
+    <!-- Review -->
+    <section id="review" class="screen" hidden>
+      <div class="board-area">
+        <div id="player-top" class="player"></div>
+        <div class="board-row">
+          <div id="evalbar" class="evalbar" aria-hidden="true">
+            <div id="evalbar-white" class="evalbar-white"></div>
+            <span id="evalbar-text" class="evalbar-text"></span>
+          </div>
+          <div id="board-root" class="board-root"></div>
+        </div>
+        <div id="player-bottom" class="player"></div>
+      </div>
+
+      <div id="mode-banner" class="mode-banner" hidden>
+        <span id="mode-banner-text"></span>
+        <button id="mode-banner-exit" class="btn small" type="button">Back to game</button>
+      </div>
+
+      <div id="progress" class="progress" hidden>
+        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+        <p id="progress-text" class="progress-text"></p>
+      </div>
+
+      <div id="coach" class="coach" aria-live="polite"></div>
+
+      <nav class="navbar" aria-label="Move controls">
+        <button id="nav-flip" class="nav-btn" type="button" aria-label="Flip board">⇅</button>
+        <button id="nav-first" class="nav-btn" type="button" aria-label="First move">⏮</button>
+        <button id="nav-prev" class="nav-btn big" type="button" aria-label="Previous move">‹</button>
+        <button id="nav-play" class="nav-btn" type="button" aria-label="Auto-play">▶</button>
+        <button id="nav-next" class="nav-btn big" type="button" aria-label="Next move">›</button>
+        <button id="nav-last" class="nav-btn" type="button" aria-label="Last move">⏭</button>
+      </nav>
+
+      <div id="graph-wrap" class="graph-wrap" hidden></div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="summary" type="button">Summary</button>
+        <button class="tab" role="tab" data-tab="moves" type="button">Moves</button>
+        <button class="tab" role="tab" data-tab="engine" type="button">Engine</button>
+        <button class="tab" role="tab" data-tab="share" type="button">Share</button>
+      </div>
+      <div id="panel-summary" class="tab-panel" data-panel="summary"></div>
+      <div id="panel-moves" class="tab-panel" data-panel="moves" hidden></div>
+      <div id="panel-engine" class="tab-panel" data-panel="engine" hidden></div>
+      <div id="panel-share" class="tab-panel" data-panel="share" hidden></div>
+    </section>
+  </main>
+
+  <dialog id="settings-dialog" class="dialog">
+    <h2>Settings</h2>
+    <label class="field">Board colours
+      <select id="set-theme">
+        <option value="forest">Forest</option>
+        <option value="ocean">Ocean</option>
+        <option value="walnut">Walnut</option>
+        <option value="slate">Slate</option>
+      </select>
+    </label>
+    <label class="field">Engine strength
+      <select id="set-level">
+        <option value="quick">Quick (fastest, older phones)</option>
+        <option value="balanced">Normal (recommended)</option>
+        <option value="deep">Deep (slow, most accurate)</option>
+      </select>
+    </label>
+    <label class="toggle"><input id="set-sound" type="checkbox"> Move sounds</label>
+    <label class="toggle"><input id="set-voice" type="checkbox"> Coach reads aloud automatically</label>
+    <label class="toggle"><input id="set-arrows" type="checkbox"> Show arrows</label>
+    <div class="dialog-actions">
+      <button id="set-clear" class="btn ghost" type="button">Clear saved data</button>
+      <button id="set-lock" class="btn ghost" type="button">Lock app</button>
+      <button id="settings-close" class="btn primary" type="button">Done</button>
+    </div>
+    <p class="fine">Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
+  </dialog>
+
+  <dialog id="pgn-dialog" class="dialog">
+    <form id="pgn-form">
+      <h2>Paste a PGN</h2>
+      <textarea id="pgn-input" rows="8" spellcheck="false" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 2. Nf3 ..."></textarea>
+      <p id="pgn-msg" class="error-text" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="pgn-cancel" class="btn ghost" type="button">Cancel</button>
+        <button class="btn primary" type="submit">Review</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

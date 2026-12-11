@@ -1,0 +1,13 @@
+Josiah's Chess Analysis Game Review — credits and licences
+
+This is an independent family project. It is not made by, endorsed by, or connected to Chess.com.
+Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
+
+- Chess engine: Stockfish 19 (https://stockfishchess.org), WebAssembly build "stockfish.js" by Nathan Rugg
+  (https://github.com/nmrugg/stockfish.js). Licence: GNU GPL v3 — see engine/COPYING-stockfish.txt.
+  Source code: https://github.com/official-stockfish/Stockfish and https://github.com/nmrugg/stockfish.js
+- Chess rules: chess.js 1.4.0 by Jeff Hlywa (https://github.com/jhlywa/chess.js). Licence: BSD-2-Clause.
+- Chess pieces: "cburnett" set by Colin M.L. Burnett. Licence: GPL v2 or later.
+- Opening names: lichess-org/chess-openings (https://github.com/lichess-org/chess-openings). Public domain (CC0).
+- Accuracy formula: based on the open Lichess accuracy method.
+- Everything else (design, code, coach text): written for this project.
