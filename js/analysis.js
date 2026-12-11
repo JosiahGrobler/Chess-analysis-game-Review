@@ -7,13 +7,21 @@ import { epd, CancelledError, PIECE_VALUES } from './util.js';
 import { toWhiteEval, winPctWhite, winPctFor, classifyMove, gameAccuracy, estimateRating, phaseGrade, mean } from './winmath.js';
 import { inBook, nameAt, loadBook } from './openings.js';
 import { isSacrifice, isSimpleCapture } from './tactics.js';
+import { moveTags, gameTags } from './motifs.js';
 
-export const ANALYSIS_VERSION = 4;
+export const ANALYSIS_VERSION = 7;
 
 export const LEVELS = {
   quick: { depth: 11, movetime: 600, label: 'Quick' },
   balanced: { depth: 14, movetime: 1500, label: 'Normal' },
   deep: { depth: 18, movetime: 4000, label: 'Deep' },
+};
+
+/** Second, deeper look at the moves that matter (errors, great/brilliant candidates, close calls). */
+export const RECHECK = {
+  quick: { depth: 15, movetime: 1000, maxPositions: 14 },
+  balanced: { depth: 18, movetime: 2000, maxPositions: 24 },
+  deep: { depth: 21, movetime: 5000, maxPositions: 40 },
 };
 
 /** How the game ended on the board (only for the final position). */
@@ -24,9 +32,9 @@ export function terminalState(chess) {
 }
 
 /** Evaluate one position (from cache when possible). Evals come back in White's view. */
-export async function evalPosition(startFen, uciMoves, fen, level, { useCache = true, multipv = 2, onInfo } = {}) {
-  const L = LEVELS[level] || LEVELS.balanced;
-  const key = `${epd(fen)}|${level}|${multipv}`;
+export async function evalPosition(startFen, uciMoves, fen, level, { useCache = true, multipv = 2, onInfo, spec } = {}) {
+  const L = spec || LEVELS[level] || LEVELS.balanced;
+  const key = `${epd(fen)}|${spec ? 'd' + spec.depth + 't' + spec.movetime : level}|${multipv}`;
   if (useCache) {
     const hit = await db.get('evals', key);
     if (hit && hit.lines && hit.lines.length) return hit;
@@ -89,9 +97,44 @@ export async function analyseGame(game, { level = 'balanced', onProgress, isCanc
         evals[i] = { lines: r.lines, ev: r.lines[0].ev, terminal: null };
       }
     }
-    if (onProgress) onProgress(i + 1, n + 1, { evals });
+    if (onProgress) onProgress(i + 1, n + 1, { evals, stage: 1 });
   }
-  return buildReview(game, evals, finalTerminal, level);
+
+  // Pass 2: look again, deeper, at every move whose grade could change.
+  const first = buildReview(game, evals, finalTerminal, level);
+  const R = RECHECK[level] || RECHECK.balanced;
+  const prio = { blunder: 6, miss: 6, mistake: 5, brilliant: 4, great: 4, inaccuracy: 4, good: 3, best: 2 };
+  const cands = [];
+  first.moves.forEach((m, i) => {
+    let p = prio[m.cls] || 0;
+    if (!p) return;
+    if (m.cls === 'best' && !(m.bestWin - m.afterWin > 3 || (m.secondWin != null && m.bestWin - m.secondWin > 10))) return;
+    cands.push({ i, p: p + Math.min(1, Math.abs(m.bestWin - m.afterWin) / 50) });
+  });
+  cands.sort((a, b) => b.p - a.p);
+  const positions = [];
+  for (const c of cands) {
+    for (const idx of [c.i, c.i + 1]) {
+      if (positions.includes(idx) || evals[idx].terminal) continue;
+      if (positions.length >= R.maxPositions) break;
+      positions.push(idx);
+    }
+    if (positions.length >= R.maxPositions) break;
+  }
+  positions.sort((a, b) => a - b);
+  const total = n + 1 + positions.length;
+  for (let k = 0; k < positions.length; k++) {
+    if (isCancelled()) throw new CancelledError();
+    const idx = positions[k];
+    const fen = fens[idx];
+    const repeated = (seen.get(epd(fen)) || 0) > 1;
+    const r = await evalPosition(startFen, uciAll.slice(0, idx), fen, level, { useCache: !repeated, multipv: 3, spec: R });
+    if (r.lines.length) evals[idx] = { lines: r.lines, ev: r.lines[0].ev, terminal: null, deep: true };
+    if (onProgress) onProgress(n + 1 + k + 1, total, { evals, stage: 2 });
+  }
+  const review = buildReview(game, evals, finalTerminal, level);
+  review.rechecked = positions.length;
+  return review;
 }
 
 /** Grade all moves and build the summary from position evals. */
@@ -112,7 +155,9 @@ export function buildReview(game, evals, finalTerminal, level) {
     const secondWin = second ? winPctFor(second.ev, mover) : null;
     const afterWin = winPctFor(e1.ev, mover);
     const playedIsBest = !!best && best.pv[0] === ply.uci;
-    const playedIsSecond = !!second && second.pv[0] === ply.uci;
+    // any engine line (2nd or 3rd) that is just as good as the 1st counts as "best"
+    const eqLine = e0.lines.slice(1).find((l) => l.pv[0] === ply.uci && Math.abs(winPctFor(l.ev, mover) - bestWin) < 0.5);
+    const playedIsSecond = !!eqLine || (!!second && second.pv[0] === ply.uci);
     const terminal = i === n - 1 ? finalTerminal : null;
     let legalCount = 20;
     try { legalCount = new Chess(ply.before).moves().length; } catch { /* keep default */ }
@@ -127,7 +172,7 @@ export function buildReview(game, evals, finalTerminal, level) {
 
     const cls = classifyMove({
       isBook: bookHere, legalCount, terminal,
-      bestWin, secondWin, afterWin, playedIsBest, playedIsSecond,
+      bestWin, secondWin, afterWin, playedIsBest: playedIsBest || !!eqLine, playedIsSecond,
       sacrifice, isSimpleCapture: simpleCap,
     });
 
@@ -142,6 +187,7 @@ export function buildReview(game, evals, finalTerminal, level) {
       terminal,
       legalCount,
       sacrifice,
+      deep: !!(e0.deep && e1.deep),
     });
   }
 
@@ -170,6 +216,9 @@ export function buildReview(game, evals, finalTerminal, level) {
     });
   }
 
+  moves.forEach((m, i) => { m.tags = moveTags(game, i, m, evals[i + 1].ev, phases[i]); });
+  const habits = { w: gameTags(game, { moves }, 'w'), b: gameTags(game, { moves }, 'b') };
+
   const counts = { w: {}, b: {} };
   moves.forEach((m, i) => { const c = counts[plies[i].color]; c[m.cls] = (c[m.cls] || 0) + 1; });
   const movesBy = (color) => plies.filter((p, i) => p.color === color && moves[i].cls !== 'book').length;
@@ -189,13 +238,14 @@ export function buildReview(game, evals, finalTerminal, level) {
     accuracy: { w: acc.w, b: acc.b },
     perMoveAccuracy: acc.perMove,
     rating: {
-      w: estimateRating(acc.w, movesBy('w'), game.black && game.black.rating),
-      b: estimateRating(acc.b, movesBy('b'), game.white && game.white.rating),
+      w: estimateRating(acc.w, movesBy('w'), game.black && game.black.rating, game.white && game.white.rating),
+      b: estimateRating(acc.b, movesBy('b'), game.white && game.white.rating, game.black && game.black.rating),
     },
     counts,
     phaseSummary,
     opening,
     finalTerminal,
+    habits,
   };
 }
 
@@ -213,11 +263,12 @@ export async function judgeRetry(game, plyIndex, tryUci, level, review) {
   else if (c.isDraw()) afterWin = 50;
   else {
     const uciPrefix = game.plies.slice(0, plyIndex).map((p) => p.uci).concat([mv.from + mv.to + (mv.promotion || '')]);
-    const r = await evalPosition(game.startFen, uciPrefix, c.fen(), level, { useCache: true });
+    const r = await evalPosition(game.startFen, uciPrefix, c.fen(), level, { useCache: true, spec: m.deep ? (RECHECK[level] || RECHECK.balanced) : undefined });
     afterWin = r.lines[0] ? winPctFor(r.lines[0].ev, mover) : 50;
   }
   const loss = Math.max(0, m.bestWin - afterWin) / 100;
-  return { ok: loss <= 0.02, best: false, loss, san: mv.san, afterWin };
+  // accept anything that would have been graded "Good" or better
+  return { ok: loss <= 0.05, best: false, loss, san: mv.san, afterWin };
 }
 
 export { PIECE_VALUES };

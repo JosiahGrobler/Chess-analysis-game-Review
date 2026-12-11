@@ -4,7 +4,7 @@ import { Chess } from '../vendor/chess.js';
 import { PIECE_NAMES, PIECE_VALUES } from './util.js';
 import { LABELS, describeWin, winPctWhite, mateSign } from './winmath.js';
 import { uciLineToSan, lineText } from './pgn.js';
-import { hangingPieces, forkTargets, materialSwing } from './tactics.js';
+import { hangingPieces, forkTargets, materialSwing, gainAlongLine } from './tactics.js';
 
 const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
@@ -20,7 +20,7 @@ function mateIn(ev, color) {
  * Explain move `i`. Returns { title, text, cls, bestSan, bestLine, replyLine }.
  * perspective: the user's colour if known (so it can say "you"), else null.
  */
-export function explainMove(game, review, i, perspective) {
+export function explainMove(game, review, i, perspective, report = null, { short = false } = {}) {
   const ply = game.plies[i];
   const m = review.moves[i];
   const mover = ply.color;
@@ -39,6 +39,14 @@ export function explainMove(game, review, i, perspective) {
   const wAfter = review.whiteWins[i + 1];
 
   const nameOf = (t) => PIECE_NAMES[t] || 'piece';
+  // For good moves: say what they win, and how soon.
+  function winsNote() {
+    const prev = game.plies[i - 1];
+    if (prev && prev.captured && prev.to === ply.to) return; // just taking back
+    const line = [{ from: ply.from, to: ply.to, promotion: ply.promotion }, ...reply];
+    const g = gainAlongLine(ply.before, line, mover, 6);
+    if (g && g.biggest && g.biggest !== 'p') parts.push(`It wins ${mover === perspective || !perspective ? (perspective ? 'their' : 'the') : 'the'} ${nameOf(g.biggest)}${g.movesLater > 1 ? ` within ${g.movesLater} moves` : ''}${reply.length ? `: ${lineText(ply.before, [ply.san, ...reply.slice(0, 5).map((x) => x.san)])}` : ''}.`);
+  }
 
   switch (m.cls) {
     case 'book': {
@@ -59,10 +67,12 @@ export function explainMove(game, review, i, perspective) {
     }
     case 'great':
       parts.push(pick([`Great move! ${ply.san} was the only move that keeps things going well.`, `Great find. Every other move was clearly worse than ${ply.san}.`], seed));
+      winsNote();
       break;
     case 'best': {
       if (m.terminal === 'checkmate') { parts.push(`${ply.san} is checkmate! Game over.`); break; }
       parts.push(pick([`${ply.san} is the best move here.`, `${ply.san} is exactly what the engine wanted.`, `Spot on: ${ply.san} is the best move.`], seed));
+      winsNote();
       const mi = mateIn(review.evals[i + 1].ev, mover);
       if (mi && mi.forMe && mi.n > 0) { parts.push(`${subj === 'You' ? 'You have' : subj + ' has'} a forced checkmate in ${mi.n}.`); return finish(); }
       break;
@@ -81,7 +91,11 @@ export function explainMove(game, review, i, perspective) {
         miss: `${ply.san} misses a win.`,
       }[m.cls] || `${ply.san}.`;
       parts.push(lead);
-      parts.push(...reasons(ply, m, review, i, { subj, opp, oppSubj, you, best, reply, bestSan, bestLineText, replyLineText, mover, nameOf }));
+      parts.push(...reasons(ply, m, review, i, { subj, opp, oppSubj, you, best, reply, bestSan, bestLineText: short ? '' : bestLineText, replyLineText: short ? '' : replyLineText, mover, nameOf }));
+      if (report && you) {
+        const hit = (report.patterns || []).find((p) => (m.tags || []).some((t) => t.tag === p.tag && t.tag !== 'positional'));
+        if (hit) parts.push(`Careful, this is one of your habits: ${hit.title.toLowerCase()}, seen in ${hit.games} of your last ${report.games} games. Tip: ${hit.tip}`);
+      }
     }
   }
 
@@ -104,71 +118,80 @@ export function explainMove(game, review, i, perspective) {
 }
 
 function reasons(ply, m, review, i, ctx) {
-  const { subj, opp, oppSubj, you, best, reply, bestSan, bestLineText, mover, nameOf } = ctx;
+  const { subj, opp, oppSubj, you, best, reply, bestSan, bestLineText, replyLineText, mover, nameOf } = ctx;
   const out = [];
-  const evAfter = review.evals[i + 1].ev;
-  const youHave = you ? 'you have' : `${subj} has`;
-  const youLose = you ? 'you lose' : `${subj} loses`;
-
-  // 1. stalemate / draw from a winning position
-  if (m.terminal === 'draw') {
-    out.push(`It ends the game in a draw${m.bestWin > 70 ? ' even though ' + youHave.replace('have', 'were').replace('has', 'was') + ' winning' : ''}.`);
-    if (bestSan) out.push(`${bestSan} would have kept the win going.`);
-    return out;
-  }
-  // 2. allows a forced mate
-  const after = mateIn(evAfter, mover);
-  if (after && !after.forMe && after.n > 0) {
-    out.push(`It allows a forced checkmate in ${after.n}${reply[0] ? `, starting with ${reply[0].san}` : ''}.`);
-    if (bestSan) out.push(`${bestSan} was needed.`);
-    return out;
-  }
-  // 3. missed a forced mate
-  const bestMate = mateIn(m.bestEv, mover);
-  if (bestMate && bestMate.forMe && bestMate.n > 0) {
-    out.push(`${you ? 'You' : subj} missed a forced checkmate in ${bestMate.n}: ${bestLineText}.`);
-    return out;
-  }
-  // 4. leaves a piece hanging (and the engine's reply takes it)
-  // (a piece that just captured something of equal value is a trade, not a hanging piece)
-  const tradeCredit = (h) => (h.square === ply.to && ply.captured ? PIECE_VALUES[ply.captured] : 0);
-  const hang = hangingPieces(ply.after, mover).find((h) => h.loss - tradeCredit(h) >= 2);
-  if (hang && reply[0] && reply[0].to === hang.square) {
-    out.push(`It leaves ${you ? 'your' : 'the'} ${nameOf(hang.type)} on ${hang.square} unprotected, and ${reply[0].san} wins it.`);
-    if (bestSan) out.push(`Better was ${bestSan}.`);
-    return out;
-  }
-  // 5. allows a fork
-  if (reply[0]) {
-    const targets = forkTargets(reply[0].after, reply[0].to).filter((t) => t.square !== reply[0].to);
-    if (targets.length >= 2) {
-      const names = targets.slice(0, 2).map((t) => `${you ? 'your ' : ''}${nameOf(t.type)}`);
-      out.push(`It allows ${reply[0].san}, which attacks ${names[0]} and ${names[1]} at the same time (a fork).`);
-      if (bestSan) out.push(`${bestSan} avoids that.`);
-      return out;
+  const tags = m.tags && m.tags.length ? m.tags : [];
+  const your = you ? 'your' : `${subj}'s`;
+  const yourP = you ? 'You' : subj;
+  const theyName = oppSubj === 'you' ? 'you' : opp;
+  const theirs = oppSubj === 'you' ? 'your' : 'their';
+  const winWhat = (t) => (t.piece ? `${theirs === 'your' ? 'your' : 'their'} ${nameOf(t.piece)}` : t.gain >= 3 ? 'a piece' : 'material');
+  // (gainAlongLine already names only what is really won, not pieces that were just traded)
+  const laterText = (k) => (k <= 1 ? 'straight away' : `${k} moves later`);
+  const used = new Set();
+  const say = (tag) => {
+    const t = tags.find((x) => x.tag === tag);
+    if (!t || used.has(tag)) return false;
+    used.add(tag);
+    switch (tag) {
+      case 'stalemate':
+        out.push(`It's stalemate: the other king has no legal move but is not in check, and that counts as a draw, even though ${you ? 'you were' : subj + ' was'} winning.`);
+        if (bestSan) out.push(`${bestSan} would have kept the win.`);
+        break;
+      case 'allowed_mate':
+        out.push(`It lets ${theyName} force checkmate in ${t.n}${t.by ? `, starting with ${t.by}` : ''}. Why: after that, ${your} king has no safe square left.`);
+        if (bestSan) out.push(`${bestSan} was needed to keep the king safe.`);
+        break;
+      case 'missed_mate':
+        out.push(`${yourP} had a forced checkmate in ${t.n}${bestLineText ? ': ' + bestLineText : ''}${bestLineText ? '' : `, starting with ${t.move}`}. Whatever the other side does, the king runs out of squares.`);
+        break;
+      case 'hung_piece':
+        out.push(`It leaves ${your} ${nameOf(t.piece)} on ${t.square} with no protection, so ${t.by} just takes it.`);
+        if (bestSan) out.push(`${bestSan} was safer.`);
+        break;
+      case 'allowed_fork':
+        out.push(`It allows ${t.by}, a fork: one piece attacks ${your} ${nameOf(t.targets[0])} and ${nameOf(t.targets[1])} at the same time, and only one can be saved.`);
+        if (bestSan) out.push(`${bestSan} avoids that.`);
+        break;
+      case 'allowed_pin':
+        out.push(`It allows ${t.by}, which pins ${your} ${nameOf(t.front)} to ${your} ${nameOf(t.back)}: the ${nameOf(t.front)} can't move away without exposing the ${nameOf(t.back)}, so it becomes a target.`);
+        break;
+      case 'missed_free_piece':
+        out.push(`${theyName === 'you' ? 'Your' : opp + "'s"} ${nameOf(t.piece)} on ${t.square} was unprotected. ${yourP} could have taken it for free with ${t.move}.`);
+        break;
+      case 'missed_fork':
+        out.push(`${t.move} was a fork, attacking ${theirs} ${nameOf(t.targets[0])} and ${nameOf(t.targets[1])} at once.${bestLineText ? ` (${bestLineText})` : ''}`);
+        break;
+      case 'missed_material':
+        out.push(`Better was ${t.move}.${bestLineText ? ` After ${bestLineText},` : ' With it,'} ${you ? 'you' : subj} would win ${winWhat(t)} ${laterText(t.movesLater)}.`);
+        break;
+      case 'lost_material':
+        out.push(`After ${t.by}, ${theyName} ${theyName === 'you' ? 'win' : 'wins'} ${t.piece ? `${your} ${nameOf(t.piece)}` : 'material'} ${laterText(t.movesLater)}${replyLineText ? ': ' + replyLineText : ''}.`);
+        if (bestSan) out.push(`${bestSan} was better.`);
+        break;
+      case 'missed_win':
+        out.push(`${you ? 'You were' : subj + ' was'} winning here, but this lets ${theyName} back into the game.${bestSan ? ` ${bestSan} keeps the advantage.` : ''}`);
+        break;
+      case 'positional':
+        out.push(`No piece is lost right away, but ${bestSan ? `${bestSan} was stronger${bestLineText ? ` (${bestLineText})` : ''}` : 'there was a stronger move'}. This move hands ${theyName} the easier position.`);
+        if (reply[0]) out.push(`${oppSubj === 'you' ? 'Your' : opp + "'s"} best reply is ${reply[0].san}.`);
+        break;
+      default: return false;
     }
+    return true;
+  };
+  // what went wrong first, then what was missed
+  for (const tag of ['stalemate', 'allowed_mate', 'hung_piece', 'allowed_fork', 'allowed_pin', 'lost_material']) if (say(tag)) break;
+  const missedOrder = ['missed_mate', 'missed_free_piece', 'missed_fork', 'missed_material'];
+  if (!used.has('stalemate') && !used.has('allowed_mate')) for (const tag of missedOrder) if (say(tag)) break;
+  if (!out.length) say('missed_win');
+  if (!out.length) say('positional');
+  if (!out.length) {
+    if (bestSan) out.push(`The best move was ${bestSan}${best.length > 1 && bestLineText ? ` (${bestLineText})` : ''}.`);
+    if (reply[0]) out.push(`${oppSubj === 'you' ? 'Your' : opp + "'s"} best reply is ${reply[0].san}.`);
   }
-  // 6. the best move would have won material
-  if (best.length) {
-    const gain = materialSwing(ply.before, best, mover, 4);
-    if (gain >= 2) {
-      const piece = gain >= 9 ? 'queen' : gain >= 5 ? 'rook' : gain >= 3 ? 'piece' : 'some material';
-      out.push(`${bestSan} would have won ${piece === 'some material' ? piece : 'a ' + piece}: ${bestLineText}.`);
-      return out;
-    }
-  }
-  // 7. the opponent's best reply wins material
-  if (reply.length) {
-    const loss = -materialSwing(ply.after, reply, mover, 4);
-    if (loss >= 2) {
-      out.push(`After ${reply[0].san}, ${youLose} material (${ctx.replyLineText}).`);
-      if (bestSan) out.push(`${bestSan} was better.`);
-      return out;
-    }
-  }
-  // 8. generic
-  if (bestSan) out.push(`The best move was ${bestSan}${best.length > 1 ? ` (${bestLineText})` : ''}.`);
-  if (reply[0]) out.push(`${oppSubj === 'you' ? 'Your' : opp + "'s"} best reply is ${reply[0].san}.`);
+  const tt = tags.find((x) => x.tag === 'time_trouble');
+  if (tt) out.push(`${you ? 'You' : subj} had only ${Math.round(tt.clock)} seconds left, which makes slips like this much more likely.`);
   return out;
 }
 

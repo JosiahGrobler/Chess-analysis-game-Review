@@ -187,10 +187,12 @@ export function gameAccuracy(whiteWins, colors, perfect = []) {
 const RATING_CURVE = [[0, 100], [30, 250], [40, 400], [50, 650], [60, 900], [70, 1250], [80, 1650], [85, 1900], [90, 2200], [95, 2550], [98, 2800], [100, 3000]];
 
 /**
- * Rough single-game rating from accuracy. Our own formula (Chess.com's is private).
+ * Rough single-game rating. Our own formula (Chess.com's is private).
+ * Accuracy alone overrates games against weak opponents (they blunder, you just take), so the result
+ * is anchored on the players' real ratings and may only move a limited distance away from them.
  * Returns null when there are too few moves to say anything.
  */
-export function estimateRating(accuracy, movesPlayed, opponentRating) {
+export function estimateRating(accuracy, movesPlayed, opponentRating, ownRating) {
   if (accuracy == null || !isFinite(accuracy) || movesPlayed < 8) return null;
   let base = RATING_CURVE[RATING_CURVE.length - 1][1];
   for (let i = 1; i < RATING_CURVE.length; i++) {
@@ -201,8 +203,12 @@ export function estimateRating(accuracy, movesPlayed, opponentRating) {
       break;
     }
   }
-  const opp = Number(opponentRating);
-  const est = isFinite(opp) && opp > 0 ? 0.8 * base + 0.2 * opp : base;
+  const known = [Number(opponentRating), Number(ownRating)].filter((r) => isFinite(r) && r > 0);
+  let est = base;
+  if (known.length) {
+    const anchor = known.reduce((a, b) => a + b, 0) / known.length;
+    est = anchor + Math.max(-500, Math.min(600, 0.5 * (base - anchor)));
+  }
   return Math.round(Math.max(100, Math.min(3200, est)) / 50) * 50;
 }
 

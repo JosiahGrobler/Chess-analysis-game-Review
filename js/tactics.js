@@ -137,3 +137,76 @@ export function materialSwing(startFen, line, color, plies = 4) {
   }
   return end - start;
 }
+
+const DIRS = { b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]] };
+DIRS.q = DIRS.b.concat(DIRS.r);
+
+/**
+ * Pins / skewers made by the long-range piece standing on `square`:
+ * it attacks an enemy piece, and behind that piece (same line) stands the enemy king or a more valuable piece.
+ * Returns [{front:{square,type}, back:{square,type}}].
+ */
+export function pinsBy(fen, square) {
+  let c;
+  try { c = new Chess(fen); } catch { return []; }
+  const a = c.get(square);
+  if (!a || !DIRS[a.type]) return [];
+  const out = [];
+  const f0 = square.charCodeAt(0) - 97, r0 = Number(square[1]) - 1;
+  for (const [df, dr] of DIRS[a.type]) {
+    let f = f0 + df, r = r0 + dr, front = null;
+    while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+      const sq = String.fromCharCode(97 + f) + (r + 1);
+      const p = c.get(sq);
+      if (p) {
+        if (p.color === a.color) break;
+        if (!front) { if (p.type === 'k') break; front = { square: sq, type: p.type }; }
+        else {
+          // worth mentioning only if the piece behind is the king, queen or a rook worth more than the front piece
+          const bigBack = p.type === 'k' || (('qr'.includes(p.type)) && V[p.type] > V[front.type]);
+          if (bigBack && (front.type !== 'p' || p.type === 'k')) out.push({ front, back: { square: sq, type: p.type } });
+          break;
+        }
+      }
+      f += df; r += dr;
+    }
+  }
+  return out;
+}
+
+/**
+ * When along a line does `color` come out ahead by >= 2 points (and stay ahead to the end of the window)?
+ * Returns null or { gain, plyIndex, movesLater, biggest } where biggest is the most valuable piece type won.
+ */
+export function gainAlongLine(startFen, line, color, maxPlies = 6) {
+  let c;
+  try { c = new Chess(startFen); } catch { return null; }
+  const start = balance(c, color);
+  const bal = [];
+  let biggest = null;
+  for (const mv of line.slice(0, maxPlies)) {
+    let m;
+    try { m = c.move({ from: mv.from, to: mv.to, promotion: mv.promotion || undefined }); } catch { break; }
+    if (m.color === color && m.captured && (!biggest || V[m.captured] > V[biggest])) biggest = m.captured;
+    bal.push(balance(c, color) - start);
+  }
+  if (!bal.length) return null;
+  const final = bal[bal.length - 1];
+  if (final < 2) return null;
+  let k = bal.length - 1;
+  while (k > 0 && bal[k - 1] >= 2) k--;
+  // count the mover's own moves up to and including ply k
+  const firstIsMover = new Chess(startFen).turn() === color;
+  const moverMoves = Math.floor(k / 2) + (firstIsMover ? 1 : (k % 2));
+  // name what is really won: a traded queen is not "winning the queen"
+  if (biggest && V[biggest] > final + 1) biggest = final >= 9 ? 'q' : final >= 5 ? 'r' : null;
+  return { gain: final, plyIndex: k, movesLater: Math.max(1, moverMoves), biggest };
+}
+
+/** Does the side to move have a capture on `square` that wins material outright (piece left unprotected)? */
+export function freeCaptureValue(fenBefore, move) {
+  if (!move || !move.captured) return 0;
+  let c;
+  try { c = new Chess(fenBefore); c.move({ from: move.from, to: move.to, promotion: move.promotion || undefined }); } catch { return 0; }
+  return V[move.captured] - see(c, move.to);
+}

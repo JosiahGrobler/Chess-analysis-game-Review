@@ -12,11 +12,15 @@ import { loadBook } from './openings.js';
 import { LABELS, LABEL_ORDER, evalText, barFill, winPctWhite, toWhiteEval } from './winmath.js';
 import { explainMove, gameSummaryText } from './coach.js';
 import { play, soundForMove, unlockAudio, setSoundEnabled } from './sound.js';
-import { speak, stopSpeaking, speechSupported } from './speech.js';
+import { speak, stopSpeaking, speechSupported, englishVoices, setVoice, setRate, onVoicesChanged } from './speech.js';
+import { buildReport, reportSummaryText, PHASE_NAMES, TAG_INFO } from './habits.js';
+import { narrateLine, lineOutcome, describeMove } from './narrate.js';
+import { textToSpeech } from './coach.js';
+import { icon } from './icons.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
 
 // ---------- settings ----------
-const DEFAULT_SETTINGS = { theme: 'forest', sound: true, voice: false, arrows: true, level: 'balanced' };
+const DEFAULT_SETTINGS = { theme: 'forest', sound: true, voice: false, arrows: true, level: 'balanced', voiceURI: '', rate: 1, reportSize: 10, coachVoice: true, onlyMistakes: true };
 function loadSettings() {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('jcr.settings') || '{}') }; } catch { return { ...DEFAULT_SETTINGS }; }
 }
@@ -26,6 +30,8 @@ function applySettings() {
   document.documentElement.dataset.theme = settings.theme;
   setSoundEnabled(settings.sound);
   if (!LEVELS[settings.level]) settings.level = 'balanced';
+  setVoice(settings.voiceURI);
+  setRate(settings.rate);
 }
 
 function savedUsers() { try { return JSON.parse(localStorage.getItem('jcr.users') || '[]').filter(isValidUsername); } catch { return []; } }
@@ -47,6 +53,9 @@ const S = {
   retry: null, // { plyIndex, message, solved, tries }
   explore: null, // { baseFen, baseMoves:[uci], moves:[...] , idx }
   tab: 'summary',
+  tour: null, // { list:[ply], idx }
+  report: null, // weakness report for the current user
+  reportJob: 0,
   showBest: false,
   autoplay: null,
 };
@@ -102,6 +111,7 @@ async function openUser(raw, { force = false } = {}) {
   const u = cleanUsername(raw);
   if (!isValidUsername(u)) { setHomeStatus('Type a Chess.com username (letters, numbers, - or _).', true); return; }
   S.user = u; S.games = []; S.monthIndex = null; S.hasOlder = false;
+  $('report-cta').hidden = true;
   $('game-list').textContent = '';
   setHomeStatus(`Loading ${u}'s games…`);
   await loadGames(null, force);
@@ -121,6 +131,7 @@ async function loadGames(monthIndex, force = false) {
     else setHomeStatus(`${S.user}: ${S.games.length} game${S.games.length === 1 ? '' : 's'} (up to ${monthLabel(r.monthUrl) || 'now'}). Tap one to review it.`);
     await renderGameList();
     $('older-btn').hidden = !S.hasOlder;
+    renderReportCta();
   } catch (e) {
     setHomeStatus(e instanceof ChessComError ? e.message : 'Something went wrong loading games. Try again.', true);
   } finally {
@@ -215,7 +226,7 @@ function stopEverything() {
   keepAwake(false);
 }
 
-async function openGame(summary) {
+async function openGame(summary, { startPly = null } = {}) {
   stopEverything();
   const parsed = parsePgn(summary.pgn);
   if (!parsed.ok) { toast(parsed.error); return; }
@@ -226,8 +237,9 @@ async function openGame(summary) {
   S.review = null;
   S.partialWins = null;
   S.perspective = summary.me || null;
-  S.mode = 'main'; S.line = null; S.retry = null; S.explore = null; S.showBest = false;
+  S.mode = 'main'; S.line = null; S.retry = null; S.explore = null; S.showBest = false; S.tour = null;
   S.ply = -1;
+  S.report = S.user ? (await db.get('kv', `report:${S.user}`)) || null : null;
   board.setOrientation(S.perspective === 'b' ? 'black' : 'white');
   showScreen('review');
   setTab('summary');
@@ -240,10 +252,11 @@ async function openGame(summary) {
   const cached = await db.get('reviews', key);
   if (cached && cached.version === ANALYSIS_VERSION && cached.moves && cached.moves.length === game.plies.length) {
     S.review = cached;
-    renderAll();
+    if (startPly != null) goto(startPly, { sound: false }); else renderAll();
     return;
   }
-  runAnalysis(game, key);
+  await runAnalysis(game, key);
+  if (startPly != null && S.game === game && S.review) goto(startPly, { sound: false });
 }
 
 async function runAnalysis(game, key) {
@@ -262,6 +275,7 @@ async function runAnalysis(game, key) {
         if (job !== S.job) return;
         S.progress = done / total;
         S.partialWins = partial.evals.map((e) => (e ? winPctWhite(e.ev) : null));
+        S.stage = partial.stage;
         renderProgress(done, total, performance.now() - t0);
         renderEvalBar();
         graph.setData(S.partialWins, []);
@@ -300,7 +314,9 @@ function renderProgress(done, total, elapsed) {
     const left = ((elapsed / done) * (total - done)) / 1000;
     eta = left > 1 ? ` · about ${left < 60 ? Math.ceil(left) + ' s' : Math.ceil(left / 60) + ' min'} left` : '';
   }
-  $('progress-text').textContent = `Checking position ${done} of ${total}${eta}. Keep this screen open.`;
+  $('progress-text').textContent = S.stage === 2
+    ? `Double-checking the key moves with a deeper look (${done} of ${total})${eta}. Keep this screen open.`
+    : `Checking position ${done} of ${total}${eta}. Keep this screen open.`;
 }
 
 // ---------- what is shown on the board ----------
@@ -308,9 +324,8 @@ function currentView() {
   const g = S.game;
   if (!g) return null;
   if (S.mode === 'line' && S.line) {
-    const L = S.line;
-    const mv = L.idx >= 0 ? L.moves[L.idx] : null;
-    return { fen: mv ? mv.after : L.fen, lastMove: mv ? { from: mv.from, to: mv.to } : L.lastMove || null, san: mv ? mv.san : null, arrows: [], badge: null };
+    const st = S.line.steps[S.line.idx];
+    return { fen: st.fen, lastMove: st.lastMove || null, san: st.san || null, arrows: settings.arrows ? st.arrows || [] : [], badge: st.badge || null };
   }
   if (S.mode === 'explore' && S.explore) {
     const X = S.explore;
@@ -425,7 +440,7 @@ function setCoach(title, text, cls, actions = []) {
   if (cls) head.appendChild(badgeIcon(cls));
   head.appendChild(h('strong', { class: `coach-title ${cls ? 'cls-text-' + cls : ''}`, text: title }));
   if (speechSupported() && text) {
-    head.appendChild(h('button', { class: 'icon-btn speak', attrs: { type: 'button', 'aria-label': 'Read aloud', title: 'Read aloud' }, on: { click: () => { unlockAudio(); speak(text); } } }, speakerIcon()));
+    head.appendChild(h('button', { class: 'icon-btn speak', attrs: { type: 'button', 'aria-label': 'Read aloud', title: 'Read aloud' }, on: { click: () => { unlockAudio(); speak(`${title.replace(/^Moment \d+ of \d+: /, '')}. ${text}`); } } }, speakerIcon()));
   }
   card.appendChild(head);
   if (text) card.appendChild(h('p', { class: 'coach-text', text }));
@@ -433,12 +448,7 @@ function setCoach(title, text, cls, actions = []) {
   card.dataset.text = text || '';
 }
 
-function speakerIcon() {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('viewBox', '0 0 24 24');
-  s.innerHTML = '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
-  return s;
-}
+function speakerIcon() { return icon('speaker'); }
 
 function btn(text, onClick, cls = 'btn') {
   return h('button', { class: cls, text, attrs: { type: 'button' }, on: { click: onClick } });
@@ -448,11 +458,7 @@ function renderCoach() {
   const g = S.game;
   if (!g) return;
   if (S.mode === 'line' && S.line) {
-    const L = S.line;
-    setCoach(L.title, `${L.text}${L.moves.length ? ' ' + lineText(L.fen, L.moves.map((m) => m.san)) : ''}`, null, [
-      btn(L.playing ? 'Pause' : 'Play', () => toggleLinePlay()),
-      btn('Back to game', () => exitSandbox(), 'btn primary'),
-    ]);
+    renderStoryCard();
     return;
   }
   if (S.mode === 'explore') {
@@ -478,27 +484,81 @@ function renderCoach() {
   }
   const p = S.ply;
   if (p < 0) {
-    const text = gameSummaryText(g, S.review, S.perspective);
-    const nextKey = nextKeyMoment(-1, 1);
+    let text = gameSummaryText(g, S.review, S.perspective);
+    const habitNote = habitsInThisGame();
+    if (habitNote) text += ' ' + habitNote;
+    const moments = mistakeList();
     setCoach('Game review', text, null, [
-      btn('Start review', () => goto(0), 'btn primary'),
-      nextKey != null ? btn('Jump to key moment', () => goto(nextKey)) : null,
+      moments.length ? btn(`Coach me through my ${moments.length} mistake${moments.length === 1 ? '' : 's'}`, () => startMistakeTour(-1), 'btn primary') : null,
+      btn('Play through the game', () => goto(0), moments.length ? 'btn' : 'btn primary'),
     ].filter(Boolean));
     return;
   }
-  const ex = explainMove(g, S.review, p, S.perspective);
+  const ex = explainMove(g, S.review, p, S.perspective, S.report);
   const m = S.review.moves[p];
   const bad = ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(m.cls);
   const actions = [];
   if (!['best', 'book', 'forced', 'brilliant', 'great'].includes(m.cls) && ex.bestSan) {
     actions.push(btn(S.showBest ? 'Hide best' : 'Best move', () => { S.showBest = !S.showBest; renderAll(false); }));
   }
-  if (ex.bestLine.length > 1 && m.cls !== 'book') actions.push(btn('Show follow-up', () => startLine(g.plies[p].before, ex.bestLine, 'Best line', `Best play from here (${ex.bestSan}):`, p > 0 ? { from: g.plies[p - 1].from, to: g.plies[p - 1].to } : null)));
-  if (bad && ex.replyLine.length) actions.push(btn('Why?', () => startLine(g.plies[p].after, ex.replyLine, 'What happens next', `After ${g.plies[p].san}, best play continues:`, { from: g.plies[p].from, to: g.plies[p].to })));
-  if (bad) actions.push(btn('Retry', () => startRetry(p), 'btn primary'));
+  if (bad) actions.push(btn('Explain it to me', () => startLesson(p), 'btn primary'));
+  if (ex.bestLine.length > 1 && m.cls !== 'book' && !bad) actions.push(btn('Show follow-up', () => startLine(g.plies[p].before, ex.bestLine, 'Best line', `Let's go back one move and play out the best line.`, p > 0 ? { from: g.plies[p - 1].from, to: g.plies[p - 1].to } : null, g.plies[p].color)));
+  if (bad) actions.push(btn('Retry', () => startRetry(p)));
+  if (S.tour) {
+    const T = S.tour;
+    const atMoment = T.list[T.idx] === p;
+    if (atMoment) {
+      if (T.idx < T.list.length - 1) actions.push(btn('Next moment ›', () => tourGo(T.idx + 1), 'btn primary'));
+      else actions.push(btn('Finish', () => { S.tour = null; goto(-1, { sound: false }); }, 'btn primary'));
+      setCoach(`Moment ${T.idx + 1} of ${T.list.length}: ${ex.title}`, ex.text, ex.cls, actions);
+      return;
+    }
+  }
   const nk = nextKeyMoment(p, 1);
   if (nk != null) actions.push(btn('Next key move ›', () => goto(nk)));
   setCoach(ex.title, ex.text, ex.cls, actions);
+}
+
+// ---------- "Coach me": walk through the key moments and talk about them ----------
+function tourMoments() {
+  if (!S.review) return [];
+  const keys = ['brilliant', 'great', 'miss', 'blunder', 'mistake'];
+  const list = [];
+  S.review.moves.forEach((m, i) => {
+    const mine = !S.perspective || S.game.plies[i].color === S.perspective;
+    if (mine && keys.includes(m.cls)) list.push(i);
+  });
+  // also big misses by the user even when graded as inaccuracy, if they missed a free piece or mate
+  return list.slice(0, 12);
+}
+function startTour() {
+  unlockAudio();
+  const list = tourMoments();
+  if (!list.length) return;
+  S.tour = { list, idx: 0 };
+  tourGo(0);
+}
+function tourGo(k) {
+  const T = S.tour;
+  if (!T) return;
+  T.idx = k;
+  goto(T.list[k], { sound: true, keepTour: true });
+  speak(spokenCoachText());
+}
+function spokenCoachText() {
+  const el = $('coach');
+  const title = el.querySelector('.coach-title') ? el.querySelector('.coach-title').textContent : '';
+  return `${title.replace(/^Moment \d+ of \d+: /, '')}. ${el.dataset.text || ''}`;
+}
+function habitsInThisGame() {
+  const r = S.report, rv = S.review, me = S.perspective;
+  if (!r || !rv || !me || !r.patterns || !r.patterns.length) return '';
+  const tagsHere = new Set();
+  rv.moves.forEach((m, i) => { if (S.game.plies[i].color === me) (m.tags || []).forEach((t) => tagsHere.add(t.tag)); });
+  ((rv.habits && rv.habits[me]) || []).forEach((t) => tagsHere.add(t.tag));
+  const hits = r.patterns.filter((p) => p.tag !== 'positional' && tagsHere.has(p.tag));
+  if (!hits.length) return `Good news: none of your usual habits from your weakness report showed up in this game.`;
+  return `Habit check: ${hits.map((h) => h.title.toLowerCase()).join(' and ')} showed up again in this game.`;
 }
 
 function nextKeyMoment(from, dir) {
@@ -512,37 +572,180 @@ function nextKeyMoment(from, dir) {
 }
 
 // ---------- follow-up lines, retry, explore ----------
-function startLine(fen, moves, title, text, lastMove) {
+// ---------- stories: lines and lessons the coach plays and explains, move by move ----------
+// A story is a list of steps; each step = a board position + a plain-English sentence (+ arrows).
+function wordy(text) { return textToSpeech(text); }
+
+function lineSteps(fen, uciMoves, heading, intro, lastMove, color, max = 6) {
+  const steps = [];
+  if (intro) steps.push({ fen, lastMove, text: intro, heading, arrows: [] });
+  const ns = narrateLine(fen, uciMoves, S.perspective, max);
+  ns.forEach((x) => steps.push({ ...x, heading, sound: soundForMove(x.move) }));
+  const end = lineOutcome(fen, ns, color, S.perspective);
+  if (end && steps.length) steps[steps.length - 1].text += ' ' + end;
+  return steps;
+}
+
+function startStory(title, steps, { onDone = null, autoplay = true } = {}) {
   stopAutoplay();
   stopLiveEngine();
+  stopSpeaking();
+  if (S.line) S.line.token = -1;
+  if (!steps.length) return;
   S.mode = 'line';
-  S.line = { fen, moves, idx: -1, title, text, playing: true, lastMove };
+  S.line = { title, steps, idx: 0, playing: autoplay, onDone, token: 0 };
   renderAll();
-  lineStep();
+  // keep the board in view while the coach talks
+  const top = $('player-top').getBoundingClientRect().top + window.scrollY - 60;
+  if (Math.abs(window.scrollY - top) > 40) window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  runStep();
 }
 
-function lineStep() {
+async function runStep() {
   const L = S.line;
-  if (!L || S.mode !== 'line' || !L.playing) return;
-  clearTimeout(L.timer);
-  L.timer = setTimeout(() => {
-    if (S.mode !== 'line' || S.line !== L || !L.playing) return;
-    if (L.idx < L.moves.length - 1) {
-      L.idx++;
-      play(soundForMove(L.moves[L.idx]));
-      renderAll();
-      lineStep();
-    } else { L.playing = false; renderCoach(); }
-  }, L.idx < 0 ? 400 : 1000);
+  if (!L || S.mode !== 'line') return;
+  const my = ++L.token;
+  const st = L.steps[L.idx];
+  if (st.sound) play(st.sound);
+  renderAll();
+  if (!L.playing) return;
+  const started = Date.now();
+  if (settings.coachVoice && speechSupported()) await speak(st.text);
+  // give time to look at the board (and to read when the voice is off)
+  const minTime = settings.coachVoice && speechSupported() ? 900 : Math.max(2200, wordy(st.text).length * 55);
+  const wait = Math.max(500, minTime - (Date.now() - started));
+  await new Promise((r) => { L.timer = setTimeout(r, settings.coachVoice && speechSupported() ? 700 : wait); });
+  if (S.line !== L || my !== L.token || !L.playing || S.mode !== 'line') return;
+  if (L.idx < L.steps.length - 1) { L.idx++; runStep(); }
+  else {
+    L.playing = false;
+    renderCoach();
+    if (L.onDone) L.onDone();
+  }
 }
 
-function toggleLinePlay() {
+function storyGo(k, playing = false) {
   const L = S.line;
   if (!L) return;
-  L.playing = !L.playing;
-  if (L.playing && L.idx >= L.moves.length - 1) L.idx = -1;
-  renderAll();
-  if (L.playing) lineStep();
+  stopSpeaking();
+  clearTimeout(L.timer);
+  L.idx = Math.max(0, Math.min(L.steps.length - 1, k));
+  L.playing = playing;
+  runStep();
+}
+
+function toggleStoryPlay() {
+  const L = S.line;
+  if (!L) return;
+  unlockAudio();
+  if (L.playing) { L.playing = false; L.token++; stopSpeaking(); clearTimeout(L.timer); renderAll(); return; }
+  storyGo(L.idx >= L.steps.length - 1 ? 0 : L.idx, true);
+}
+
+function renderStoryCard() {
+  const L = S.line;
+  const st = L.steps[L.idx];
+  const card = $('coach');
+  card.textContent = '';
+  const sections = [];
+  L.steps.forEach((x, k) => { if (!sections.length || sections[sections.length - 1].heading !== x.heading) sections.push({ heading: x.heading, first: k }); });
+  card.append(
+    h('div', { class: 'story-top' },
+      st.badge ? badgeIcon(st.badge.cls) : null,
+      h('span', { class: 'story-title', text: L.title }),
+      h('span', { class: 'story-count', text: `${L.idx + 1} / ${L.steps.length}` })),
+    sections.length > 1 ? h('div', { class: 'story-sections' }, sections.map((sec) => h('button', {
+      class: 'story-sec' + (sec.heading === st.heading ? ' on' : ''), text: sec.heading, attrs: { type: 'button' }, on: { click: () => storyGo(sec.first, L.playing) } }))) : null,
+    h('p', { class: 'story-text', text: wordy(st.text) }),
+    h('div', { class: 'story-dots' }, L.steps.map((_, k) => h('span', { class: 'dot' + (k === L.idx ? ' on' : k < L.idx ? ' done' : '') }))),
+    h('div', { class: 'coach-actions' },
+      btn(L.playing ? 'Pause' : (L.idx >= L.steps.length - 1 ? 'Replay' : 'Play'), toggleStoryPlay, 'btn'),
+      ...(L.extraActions ? L.extraActions() : []),
+      btn('Back to game', () => { S.tourActive = false; exitSandbox(); }, 'btn ghost')),
+  );
+  card.dataset.text = st.text;
+}
+
+// The full lesson for one mistake: what you played → what can happen → what to play instead.
+function lessonSteps(p) {
+  const g = S.game, ply = g.plies[p], m = S.review.moves[p];
+  const lbl = LABELS[m.cls].name;
+  const mover = ply.color;
+  const ex = explainMove(g, S.review, p, S.perspective, S.report, { short: true });
+  const steps = [];
+  const prev = g.plies[p - 1];
+  const played = describeMove(ply.before, ply.uci, S.perspective);
+  const youPlayed = (!S.perspective || S.perspective === mover) ? (S.perspective ? 'You played' : `${mover === 'w' ? 'White' : 'Black'} played`) : 'Your opponent played';
+  steps.push({ fen: ply.before, lastMove: prev ? { from: prev.from, to: prev.to } : null, arrows: [], heading: 'Your move',
+    text: `Let's look at move ${Math.floor(p / 2) + Number(g.startFen.split(' ')[5] || 1)}, it's ${lbl === 'Inaccuracy' ? 'an inaccuracy' : lbl === 'Missed win' ? 'a missed win' : 'a ' + lbl.toLowerCase()}.` });
+  steps.push({ fen: ply.after, lastMove: { from: ply.from, to: ply.to }, arrows: played ? played.arrows.filter((a) => a.color !== 'move') : [], badge: { square: ply.to, cls: m.cls }, heading: 'Your move', sound: soundForMove(ply),
+    text: `${youPlayed} ${ply.san}. ${ex.text.replace(/^\S+ is (an? )?[a-z ]+\.\s*/i, '').replace(/ Tip: .*?(?= Now |$)/, '')}` });
+  if (m.replyPv.length) steps.push(...lineSteps(ply.after, m.replyPv, 'What can happen', 'Now watch what can happen next.', { from: ply.from, to: ply.to }, mover, 5));
+  if (m.bestPv.length) {
+    const bestDesc = describeMove(ply.before, m.bestPv[0], S.perspective);
+    steps.push({ fen: ply.before, lastMove: prev ? { from: prev.from, to: prev.to } : null, arrows: [{ from: m.bestPv[0].slice(0, 2), to: m.bestPv[0].slice(2, 4), color: 'best' }], heading: 'Better move',
+      text: `Let's go back. A better move was ${ex.bestSan || 'the green arrow'}.` });
+    if (bestDesc) steps.push(...lineSteps(ply.before, m.bestPv, 'Better move', null, null, mover, 5));
+  }
+  const tip = (m.tags || []).map((t) => TAG_INFO[t.tag]).find((x) => x && x.tip);
+  const mine = !S.perspective || S.perspective === mover;
+  const sideName = mover === 'w' ? 'White' : 'Black';
+  const wrap = mine && S.perspective
+    ? `So next time, instead of ${ply.san}, think about ${ex.bestSan || 'the green arrow'}.${tip ? ' ' + tip.tip : ''}`
+    : `So ${S.perspective ? 'your opponent' : sideName} should have played ${ex.bestSan || 'the green arrow'} instead of ${ply.san}.${S.perspective ? ' Their slip was your chance.' : ''}`;
+  steps.push({ fen: ply.before, lastMove: prev ? { from: prev.from, to: prev.to } : null, arrows: m.bestUci ? [{ from: m.bestUci.slice(0, 2), to: m.bestUci.slice(2, 4), color: 'best' }] : [], heading: 'Remember', text: wrap });
+  return steps;
+}
+
+function startLesson(p, { tour = false } = {}) {
+  unlockAudio();
+  S.ply = p;
+  const m = S.review.moves[p];
+  const title = `${LABELS[m.cls].name} · move ${Math.floor(p / 2) + Number(S.game.startFen.split(' ')[5] || 1)}`;
+  startStory(title, lessonSteps(p), {
+    onDone: tour ? () => setTimeout(() => { if (S.tourActive && S.mode === 'line') nextLesson(p); }, 1200) : null,
+  });
+  if (S.line) S.line.extraActions = () => {
+    const nxt = mistakeList().find((x) => x > p);
+    return [nxt != null ? btn('Next mistake ›', () => { S.tourActive = tour; startLesson(nxt, { tour }); }, 'btn primary') : null].filter(Boolean);
+  };
+  renderCoach();
+}
+
+function mistakeList() {
+  if (!S.review) return [];
+  const bad = ['inaccuracy', 'mistake', 'blunder', 'miss'];
+  const mine = (i) => !S.perspective || S.game.plies[i].color === S.perspective;
+  return S.review.moves.map((m, i) => i).filter((i) => mine(i) && bad.includes(S.review.moves[i].cls));
+}
+
+function startMistakeTour(after = -1) {
+  const list = mistakeList().filter((i) => i > after);
+  if (!list.length) {
+    toast(mistakeList().length ? 'No more mistakes after this point. Tap ⏮ to start over.' : 'No mistakes to show in this game. Well played!');
+    return;
+  }
+  S.tourActive = true;
+  startLesson(list[0], { tour: true });
+}
+
+function nextLesson(p) {
+  const nxt = mistakeList().find((x) => x > p);
+  if (nxt == null) {
+    S.tourActive = false;
+    exitSandbox();
+    goto(-1, { sound: false });
+    const msg = `That's every mistake in this game. ${habitsInThisGame() || ''}`;
+    toast('That was the last mistake.');
+    if (settings.coachVoice) speak(msg);
+    return;
+  }
+  startLesson(nxt, { tour: true });
+}
+
+function startLine(fen, moves, title, text, lastMove, color) {
+  const uci = moves.map((x) => x.uci || x);
+  startStory(title, lineSteps(fen, uci, title, text, lastMove, color, 8));
 }
 
 function startRetry(p) {
@@ -572,7 +775,8 @@ async function onRetryMove(from, to, promotion) {
     if (!verdict) { R.fen = null; R.message = 'That move is not possible. Try again.'; }
     else if (verdict.ok) {
       R.solved = true;
-      R.message = verdict.best ? `Yes! ${verdict.san} is the best move.` : `Good find! ${verdict.san} works just as well as the engine's choice.`;
+      const bestSan = (() => { try { const ms = S.review.moves[R.plyIndex]; return ms.bestUci ? new Chess(ply.before).move({ from: ms.bestUci.slice(0, 2), to: ms.bestUci.slice(2, 4), promotion: ms.bestUci[4] || undefined }).san : null; } catch { return null; } })();
+      R.message = verdict.best ? `Yes! ${verdict.san} is the best move.` : verdict.loss <= 0.02 ? `Good find! ${verdict.san} works just as well as the engine's choice.` : `Good, ${verdict.san} fixes the problem. The engine's top choice was ${bestSan || 'slightly different'}.`;
       play('good');
     } else {
       R.message = `${verdict.san} isn't the answer. Try again, or tap “Show answer”.`;
@@ -612,16 +816,21 @@ function onBoardMove(from, to, promotion) {
 }
 
 function exitSandbox() {
-  if (S.line) clearTimeout(S.line.timer);
+  if (S.line) { clearTimeout(S.line.timer); S.line.token = -1; S.line.playing = false; }
+  stopSpeaking();
   S.mode = 'main'; S.line = null; S.retry = null; S.explore = null;
   S.liveEval = null;
   renderAll();
 }
 
 // ---------- navigation ----------
-function goto(p, { sound = true } = {}) {
+function goto(p, { sound = true, keepTour = false } = {}) {
   const g = S.game;
   if (!g) return;
+  if (!keepTour && S.tour && S.tour.list[S.tour.idx] !== p) {
+    const k = S.tour.list.indexOf(p);
+    if (k >= 0) S.tour.idx = k;
+  }
   if (S.mode !== 'main') exitSandbox();
   const n = g.plies.length;
   const np = Math.max(-1, Math.min(n - 1, p));
@@ -632,16 +841,22 @@ function goto(p, { sound = true } = {}) {
   if (sound && forwardOne && np >= 0) play(soundForMove(g.plies[np]));
   else if (sound && np !== -1) play('move');
   renderAll();
-  if (settings.voice && S.review && np >= 0) speak($('coach').dataset.text);
+  if (settings.voice && S.review && np >= 0 && !keepTour) speak(spokenCoachText());
 }
 
 function step(dir) {
   unlockAudio();
   if (S.mode === 'line' && S.line) {
-    const L = S.line; L.playing = false; clearTimeout(L.timer);
-    const ni = Math.max(-1, Math.min(L.moves.length - 1, L.idx + dir));
-    if (ni > L.idx && ni >= 0) play(soundForMove(L.moves[ni]));
-    L.idx = ni; renderAll(); return;
+    const L = S.line;
+    if (dir < 0 && L.idx === 0) { S.tourActive = false; exitSandbox(); return; }
+    if (dir > 0 && L.idx === L.steps.length - 1) { if (L.onDone) L.onDone(); else { S.tourActive = false; exitSandbox(); } return; }
+    storyGo(L.idx + dir, false); return;
+  }
+  if (S.mode === 'main' && settings.onlyMistakes && S.review) {
+    const list = mistakeList();
+    const target = dir > 0 ? list.find((x) => x > S.ply) : [...list].reverse().find((x) => x < S.ply);
+    if (target == null) { toast(dir > 0 ? 'No more mistakes after this.' : 'No earlier mistakes.'); return; }
+    goto(target); return;
   }
   if (S.mode === 'explore' && S.explore) {
     const X = S.explore;
@@ -656,8 +871,10 @@ function step(dir) {
 
 function toggleAutoplay() {
   unlockAudio();
+  if (S.mode === 'line' && S.line) { toggleStoryPlay(); return; }
   if (S.autoplay) { stopAutoplay(); return; }
   if (S.mode !== 'main') exitSandbox();
+  if (settings.onlyMistakes && S.review) { startMistakeTour(S.ply === S.game.plies.length - 1 ? -1 : S.ply - 1); return; }
   if (S.ply >= S.game.plies.length - 1) goto(-1, { sound: false });
   S.autoplay = setInterval(() => {
     if (!S.game || S.ply >= S.game.plies.length - 1) { stopAutoplay(); return; }
@@ -669,7 +886,11 @@ function stopAutoplay() { if (S.autoplay) { clearInterval(S.autoplay); S.autopla
 
 function renderNav() {
   const b = $('nav-play');
-  if (b) { b.textContent = S.autoplay ? '❚❚' : '▶'; b.setAttribute('aria-label', S.autoplay ? 'Pause' : 'Auto-play'); }
+  if (!b) return;
+  const playing = !!S.autoplay || (S.mode === 'line' && S.line && S.line.playing);
+  b.textContent = '';
+  b.appendChild(icon(playing ? 'pause' : 'play'));
+  b.setAttribute('aria-label', playing ? 'Pause' : settings.onlyMistakes ? 'Play my mistakes' : 'Auto-play');
 }
 
 // ---------- tabs ----------
@@ -838,23 +1059,179 @@ function renderAll(animate = true) {
   $('graph-wrap').hidden = !S.review && !(S.partialWins && S.partialWins.length);
   renderTab();
   if (S.tab === 'engine') startLiveEngine();
-  $('mode-banner').hidden = S.mode === 'main';
-  $('mode-banner-text').textContent = S.mode === 'line' ? 'Showing a line' : S.mode === 'retry' ? 'Retry mode' : S.mode === 'explore' ? 'Exploring your own moves' : '';
+  $('mode-banner').hidden = S.mode === 'main' || S.mode === 'line';
+  $('mode-banner-text').textContent = S.mode === 'retry' ? 'Retry mode' : S.mode === 'explore' ? 'Exploring your own moves' : '';
+  renderNav();
+  $('sw-mistakes').checked = !!settings.onlyMistakes;
+  $('sw-voice').checked = !!settings.coachVoice;
 }
 
 // ---------- screens ----------
 function showScreen(name) {
   $('home').hidden = name !== 'home';
   $('review').hidden = name !== 'review';
+  $('report').hidden = name !== 'report';
   $('back-btn').hidden = name === 'home';
   document.body.dataset.screen = name;
 }
 
 function goHome() {
   stopEverything();
+  S.reportJob++;
   S.game = null; S.review = null;
   showScreen('home');
   if (S.games.length) renderGameList();
+}
+
+// ---------- weakness report ----------
+async function renderReportCta() {
+  const box = $('report-cta');
+  const mine = S.games.filter((g) => g.supported && g.me);
+  box.hidden = !S.user || !mine.length;
+  if (box.hidden) return;
+  $('report-size').value = String(settings.reportSize || 10);
+  const old = await db.get('kv', `report:${S.user}`);
+  $('report-open').hidden = !old;
+  const text = $('report-cta-text');
+  box.classList.remove('nudge');
+  if (!old) {
+    text.textContent = 'I\'ll look at your last games together and find the mistakes you keep repeating, then tell you exactly what to work on.';
+    return;
+  }
+  $('report-open').textContent = `Open my last report (${new Date(old.createdAt).toLocaleDateString()})`;
+  const fresh = mine.filter((g) => g.endTime * 1000 > old.createdAt && !(old.refs && old.refs[g.id])).length;
+  const top = old.patterns && old.patterns[0];
+  if (fresh >= 10) {
+    box.classList.add('nudge');
+    text.textContent = `You've played ${fresh} new games since your last report. Time for a fresh check-up!`;
+  } else {
+    text.textContent = top ? `Your #1 habit to work on: ${top.title.toLowerCase()} (${top.games} of ${old.games} games). ${10 - fresh} more game${10 - fresh === 1 ? '' : 's'} until your next check-up.` : `No repeated habits last time. ${10 - fresh} more games until your next check-up.`;
+  }
+}
+
+async function collectReportGames(count) {
+  // newest games first; load older months (one at a time) until we have enough
+  let mine = S.games.filter((g) => g.supported && g.me && g.pgn);
+  let extra = 0;
+  while (mine.length < count && S.hasOlder && extra < 4) {
+    extra++;
+    await loadGames(S.monthIndex - 1);
+    mine = S.games.filter((g) => g.supported && g.me && g.pgn);
+  }
+  return mine.slice(0, count);
+}
+
+async function runReport() {
+  if (!S.user) return;
+  stopEverything();
+  const count = Number($('report-size').value) || 15;
+  settings.reportSize = count; saveSettings();
+  const job = ++S.reportJob;
+  showScreen('report');
+  $('report-body').textContent = '';
+  $('report-progress').hidden = false;
+  const status = (t, frac) => { $('report-text').textContent = t; $('report-bar').style.width = `${Math.round(frac * 100)}%`; };
+  status('Finding your games…', 0);
+  keepAwake(true);
+  try {
+    const list = await collectReportGames(count);
+    if (job !== S.reportJob) return;
+    const entries = [];
+    for (let k = 0; k < list.length; k++) {
+      if (job !== S.reportJob) return;
+      const g = list[k];
+      const parsed = parsePgn(g.pgn);
+      if (!parsed.ok || parsed.plies.length < 8) continue; // skip aborted / tiny games
+      const game = { ...g, ...parsed };
+      const key = reviewKey(g.id, settings.level);
+      let review = await db.get('reviews', key);
+      if (!(review && review.version === ANALYSIS_VERSION && review.moves.length === game.plies.length)) {
+        const jobLocal = S.job;
+        review = await analyseGame(game, {
+          level: settings.level,
+          isCancelled: () => job !== S.reportJob || jobLocal !== S.job,
+          onProgress: (done, total, partial) => status(`Game ${k + 1} of ${list.length} (vs ${g.me === 'w' ? g.black.name : g.white.name}): ${partial.stage === 2 ? 'double-checking key moves' : 'checking moves'} ${done}/${total}. Keep this screen open.`, (k + done / total) / list.length),
+        });
+        db.put('reviews', key, review);
+      }
+      status(`Game ${k + 1} of ${list.length} done.`, (k + 1) / list.length);
+      entries.push({ game, review, color: g.me });
+    }
+    if (job !== S.reportJob) return;
+    const report = buildReport(S.user, entries);
+    report.refs = Object.fromEntries(entries.map((e) => [e.game.id, { ...S.games.find((x) => x.id === e.game.id) }]));
+    await db.put('kv', `report:${S.user}`, report);
+    S.report = report;
+    $('report-progress').hidden = true;
+    keepAwake(false);
+    play('good');
+    renderReport(report);
+  } catch (e) {
+    keepAwake(false);
+    if (e instanceof CancelledError || job !== S.reportJob) return;
+    $('report-progress').hidden = true;
+    $('report-body').textContent = '';
+    $('report-body').append(h('p', { class: 'error-text', text: (e && e.message) || 'Something went wrong.' }), btn('Try again', runReport, 'btn primary'));
+  }
+}
+
+function renderReport(r) {
+  const box = $('report-body');
+  box.textContent = '';
+  const summary = reportSummaryText(r);
+  box.append(
+    h('div', { class: 'r-head' },
+      h('h2', { text: `${r.user}'s weakness report` }),
+      h('p', { class: 'muted small', text: `Based on ${r.games} games · ${new Date(r.createdAt).toLocaleDateString()} · a habit = the same kind of mistake in ${r.patternMin}+ games` })),
+    h('div', { class: 'coach' },
+      h('div', { class: 'coach-head' }, h('strong', { class: 'coach-title', text: 'Coach summary' }),
+        speechSupported() ? h('button', { class: 'icon-btn speak', attrs: { type: 'button', 'aria-label': 'Read aloud' }, on: { click: () => { unlockAudio(); speak(summary); } } }, speakerIcon()) : null),
+      h('p', { class: 'coach-text', text: summary })),
+    h('div', { class: 'r-stats' },
+      h('div', { class: 'r-stat' }, h('b', { text: r.games }), h('span', { text: 'games' })),
+      h('div', { class: 'r-stat' }, h('b', { text: r.accuracy == null ? '—' : `${r.accuracy.toFixed(0)}%` }), h('span', { text: 'avg accuracy' })),
+      h('div', { class: 'r-stat' }, h('b', { text: `${r.results.win}/${r.results.draw}/${r.results.loss}` }), h('span', { text: 'won/drew/lost' }))),
+  );
+  const habitCard = (p, watch) => h('div', { class: 'habit' + (watch ? ' watch' : '') },
+    h('h3', { text: p.title }),
+    h('p', { class: 'seen', text: `In ${p.games} of ${r.games} games (${p.count} time${p.count === 1 ? '' : 's'})${p.mainPhase != null && p.phases && Math.max(...p.phases) > 0 ? `, mostly in the ${PHASE_NAMES[p.mainPhase]}` : ''}` }),
+    h('p', { text: p.why }),
+    h('p', { class: 'tip', text: `What to do: ${p.tip}` }),
+    p.examples && p.examples.length ? h('div', { class: 'examples' }, p.examples.map((ex) => btn(`vs ${ex.opp}: ${ex.moveNo ? 'move ' + ex.moveNo + ' ' : ''}${ex.san}`, () => openFromReport(r, ex)))) : null);
+  const sec1 = h('div', { class: 'r-section' }, h('h3', { text: r.patterns.length ? 'Habits to fix (most costly first)' : 'Habits to fix' }));
+  if (r.patterns.length) r.patterns.forEach((p) => sec1.appendChild(habitCard(p, false)));
+  else sec1.appendChild(h('p', { class: 'muted', text: 'No mistake repeated often enough to be called a habit. Nice!' }));
+  box.appendChild(sec1);
+  if (r.watch.length) {
+    const sec2 = h('div', { class: 'r-section' }, h('h3', { text: 'Keep an eye on' }));
+    r.watch.forEach((p) => sec2.appendChild(habitCard(p, true)));
+    box.appendChild(sec2);
+  }
+  const sec3 = h('div', { class: 'r-section' }, h('h3', { text: 'Opening, middlegame, endgame' }));
+  r.phases.forEach((ph, k) => sec3.appendChild(h('div', { class: 'phase-row' + (k === r.weakestPhase ? ' weak' : '') },
+    h('span', { text: ph.name[0].toUpperCase() + ph.name.slice(1) }),
+    h('div', { class: 'phase-track' }, h('div', { class: 'phase-fill', style: { width: `${ph.accuracy == null ? 0 : Math.round(ph.accuracy)}%` } })),
+    h('span', { text: ph.accuracy == null ? '—' : `${ph.accuracy.toFixed(0)}%` }))));
+  if (r.weakestPhase != null) sec3.appendChild(h('p', { class: 'muted small', text: `Weakest: the ${PHASE_NAMES[r.weakestPhase]} (${r.phases[r.weakestPhase].errors} errors there).${r.mostLostPiece ? ` The piece you lose most often: your ${r.mostLostPiece.piece} (${r.mostLostPiece.times}×).` : ''}` }));
+  box.appendChild(sec3);
+  if (r.openings.length) {
+    const t = h('table', { class: 'summary' }, h('thead', {}, h('tr', {}, h('th', { text: 'Opening' }), h('th', { text: 'Games' }), h('th', { text: 'Score' }))));
+    const tb = h('tbody');
+    r.openings.forEach((o) => tb.appendChild(h('tr', {}, h('td', { text: `${o.name} (${o.color === 'w' ? 'White' : 'Black'})` }), h('td', { text: o.games }), h('td', { text: `${o.score}/${o.games}` }))));
+    t.appendChild(tb);
+    box.appendChild(h('div', { class: 'r-section' }, h('h3', { text: 'Your openings' }), t));
+  }
+  box.appendChild(h('div', { class: 'home-actions' }, btn('Check again', runReport, 'btn'), btn('Back to games', goHome, 'btn ghost')));
+  box.appendChild(h('p', { class: 'fine', text: 'Habits come from patterns the engine found in your mistakes. They are a guide for practice, not a verdict.' }));
+}
+
+function openFromReport(r, ex) {
+  const g = (r.refs && r.refs[ex.gameId]) || S.games.find((x) => x.id === ex.gameId);
+  if (!g) { toast('That game is no longer loaded. Reload the list and try again.'); return; }
+  openGame(g, { startPly: ex.ply }).then(() => {
+    const m = S.review && S.review.moves[ex.ply];
+    if (m && ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(m.cls) && S.game && S.game.id === g.id) startLesson(ex.ply);
+  });
 }
 
 // ---------- settings dialog ----------
@@ -866,10 +1243,27 @@ function openSettings() {
   $('set-voice').disabled = !speechSupported();
   $('set-arrows').checked = settings.arrows;
   $('set-level').value = settings.level;
+  fillVoices();
+  $('set-rate').value = settings.rate;
+  $('set-rate-val').textContent = `(${Number(settings.rate).toFixed(2)}×)`;
   dlg.showModal();
 }
 
+function fillVoices() {
+  const sel = $('set-voicepick');
+  sel.textContent = '';
+  const voices = englishVoices();
+  sel.appendChild(h('option', { text: voices.length ? `Automatic (best: ${voices[0].name})` : 'Automatic', attrs: { value: '' } }));
+  for (const v of voices) sel.appendChild(h('option', { text: `${v.name} (${v.lang})`, attrs: { value: v.voiceURI } }));
+  sel.value = settings.voiceURI && voices.some((v) => v.voiceURI === settings.voiceURI) ? settings.voiceURI : '';
+  sel.disabled = !speechSupported();
+}
+
 function bindSettings() {
+  onVoicesChanged(() => { if ($('settings-dialog').open) fillVoices(); });
+  $('set-voicepick').addEventListener('change', (e) => { settings.voiceURI = e.target.value; saveSettings(); speak('Hi Josiah. This is how I will sound when I coach you.'); });
+  $('set-rate').addEventListener('input', (e) => { settings.rate = Number(e.target.value); $('set-rate-val').textContent = `(${settings.rate.toFixed(2)}×)`; saveSettings(); });
+  $('set-test-voice').addEventListener('click', () => { unlockAudio(); speak('Hi Josiah. You missed a free knight here. If you had played knight takes e5, you would have won a whole piece two moves later.'); });
   $('set-theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); });
   $('set-sound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); });
   $('set-voice').addEventListener('change', (e) => { settings.voice = e.target.checked; saveSettings(); if (settings.voice) speak('The coach will now read explanations aloud.'); });
@@ -899,6 +1293,9 @@ function startApp() {
   $('refresh-btn').addEventListener('click', () => { if (S.user) openUser(S.user, { force: true }); });
   $('older-btn').addEventListener('click', () => { if (S.hasOlder) loadGames(S.monthIndex - 1); });
   $('paste-btn').addEventListener('click', openPastePgn);
+  $('report-btn').addEventListener('click', () => { unlockAudio(); runReport(); });
+  $('report-open').addEventListener('click', async () => { const r = await db.get('kv', `report:${S.user}`); if (r) { S.report = r; showScreen('report'); $('report-progress').hidden = true; renderReport(r); } });
+  $('report-cancel').addEventListener('click', () => { S.reportJob++; engine.cancelAll(); keepAwake(false); goHome(); });
   $('pgn-form').addEventListener('submit', submitPastedPgn);
   $('pgn-cancel').addEventListener('click', () => $('pgn-dialog').close());
   $('back-btn').addEventListener('click', goHome);
@@ -909,6 +1306,9 @@ function startApp() {
   $('nav-next').addEventListener('click', () => { stopAutoplay(); step(1); });
   $('nav-last').addEventListener('click', () => { stopAutoplay(); if (S.mode !== 'main') exitSandbox(); goto(S.game.plies.length - 1); });
   $('nav-play').addEventListener('click', toggleAutoplay);
+  $('sw-mistakes').addEventListener('change', (e) => { settings.onlyMistakes = e.target.checked; saveSettings(); stopAutoplay(); toast(settings.onlyMistakes ? 'Play and the arrows now jump straight to your mistakes.' : 'Play and the arrows now go through every move.'); renderNav(); });
+  $('sw-voice').addEventListener('change', (e) => { settings.coachVoice = e.target.checked; saveSettings(); if (!settings.coachVoice) stopSpeaking(); else { unlockAudio(); speak('Coach voice is on.'); } });
+  for (const el of document.querySelectorAll('[data-icon]')) { el.textContent = ''; el.appendChild(icon(el.dataset.icon)); }
   $('nav-flip').addEventListener('click', () => { board.flip(); renderAll(false); });
   for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => setTab(t.dataset.tab));
   bindSettings();
@@ -929,4 +1329,4 @@ function startApp() {
 if (isUnlocked()) startApp(); else showGate();
 
 // for automated tests only
-window.__jcr = { S, settings, engine, openGame, goto, epd };
+window.__jcr = { S, settings, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };

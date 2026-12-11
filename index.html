@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.chess.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#1b1f26">
 <meta name="description" content="Family chess game reviews">
 <title>Josiah's Chess Analysis Game Review</title>
@@ -32,9 +33,9 @@
 
 <div id="app" hidden>
   <header class="topbar">
-    <button id="back-btn" class="icon-btn" type="button" aria-label="Back to games" hidden>‹</button>
-    <h1 class="brand"><span class="brand-mark" aria-hidden="true">♞</span> Josiah's Chess Review</h1>
-    <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings">⚙</button>
+    <button id="back-btn" class="icon-btn" type="button" aria-label="Back to games" data-icon="back" hidden></button>
+    <h1 class="brand"><img src="img/icon.svg" alt="" class="brand-logo" width="28" height="28"> Josiah's Chess Review</h1>
+    <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings" data-icon="gear"></button>
   </header>
 
   <main>
@@ -47,12 +48,36 @@
       </form>
       <div id="user-chips" class="chips"></div>
       <p id="home-status" class="status" role="status">Type a Chess.com username to see their latest games.</p>
+      <div id="report-cta" class="report-cta" hidden>
+        <div class="cta-head"><span class="cta-icon" data-icon="target"></span><strong>Your coach</strong></div>
+        <p id="report-cta-text" class="cta-text"></p>
+        <div class="report-cta-row">
+          <select id="report-size" aria-label="How many games">
+            <option value="10">Last 10 games</option>
+            <option value="15">Last 15 games</option>
+            <option value="20">Last 20 games</option>
+            <option value="25">Last 25 games</option>
+          </select>
+          <button id="report-btn" class="btn primary" type="button">Find my habits</button>
+        </div>
+        <button id="report-open" class="btn ghost small" type="button" hidden>Open my last report</button>
+      </div>
       <ul id="game-list" class="game-list"></ul>
       <div class="home-actions">
         <button id="older-btn" class="btn" type="button" hidden>Load older games</button>
         <button id="refresh-btn" class="btn ghost" type="button">Refresh</button>
         <button id="paste-btn" class="btn ghost" type="button">Paste a PGN</button>
       </div>
+    </section>
+
+    <!-- Weakness report -->
+    <section id="report" class="screen" hidden>
+      <div id="report-progress" class="progress" hidden>
+        <div class="progress-track"><div id="report-bar" class="progress-bar"></div></div>
+        <p id="report-text" class="progress-text"></p>
+        <button id="report-cancel" class="btn small" type="button">Stop</button>
+      </div>
+      <div id="report-body"></div>
     </section>
 
     <!-- Review -->
@@ -81,13 +106,17 @@
 
       <div id="coach" class="coach" aria-live="polite"></div>
 
+      <div class="switches">
+        <label class="switch"><input id="sw-mistakes" type="checkbox"><span class="track"><span class="thumb"></span></span><span class="sw-text">Mistakes only</span></label>
+        <label class="switch"><input id="sw-voice" type="checkbox"><span class="track"><span class="thumb"></span></span><span class="sw-text">Coach voice</span></label>
+      </div>
       <nav class="navbar" aria-label="Move controls">
-        <button id="nav-flip" class="nav-btn" type="button" aria-label="Flip board">⇅</button>
-        <button id="nav-first" class="nav-btn" type="button" aria-label="First move">⏮</button>
-        <button id="nav-prev" class="nav-btn big" type="button" aria-label="Previous move">‹</button>
-        <button id="nav-play" class="nav-btn" type="button" aria-label="Auto-play">▶</button>
-        <button id="nav-next" class="nav-btn big" type="button" aria-label="Next move">›</button>
-        <button id="nav-last" class="nav-btn" type="button" aria-label="Last move">⏭</button>
+        <button id="nav-flip" class="nav-btn" type="button" aria-label="Flip board" data-icon="flip"></button>
+        <button id="nav-first" class="nav-btn" type="button" aria-label="First move" data-icon="first"></button>
+        <button id="nav-prev" class="nav-btn big" type="button" aria-label="Previous" data-icon="prev"></button>
+        <button id="nav-play" class="nav-btn play" type="button" aria-label="Play" data-icon="play"></button>
+        <button id="nav-next" class="nav-btn big" type="button" aria-label="Next" data-icon="next"></button>
+        <button id="nav-last" class="nav-btn" type="button" aria-label="Last move" data-icon="last"></button>
       </nav>
 
       <div id="graph-wrap" class="graph-wrap" hidden></div>
@@ -122,6 +151,14 @@
         <option value="deep">Deep (slow, most accurate)</option>
       </select>
     </label>
+    <label class="field">Coach voice
+      <select id="set-voicepick"></select>
+    </label>
+    <label class="field">Voice speed <span id="set-rate-val"></span>
+      <input id="set-rate" type="range" min="0.7" max="1.3" step="0.05">
+    </label>
+    <button id="set-test-voice" class="btn small" type="button">Test voice</button>
+    <p class="fine" id="voice-hint">Tip: for the most natural voice, on Android install "Speech Services by Google" and pick a Google voice. On iPhone go to Settings › Accessibility › Spoken Content › Voices › English and download an "Enhanced" or "Premium" voice.</p>
     <label class="toggle"><input id="set-sound" type="checkbox"> Move sounds</label>
     <label class="toggle"><input id="set-voice" type="checkbox"> Coach reads aloud automatically</label>
     <label class="toggle"><input id="set-arrows" type="checkbox"> Show arrows</label>
@@ -130,7 +167,7 @@
       <button id="set-lock" class="btn ghost" type="button">Lock app</button>
       <button id="settings-close" class="btn primary" type="button">Done</button>
     </div>
-    <p class="fine">Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
+    <p class="fine">Version 1.3. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
   </dialog>
 
   <dialog id="pgn-dialog" class="dialog">

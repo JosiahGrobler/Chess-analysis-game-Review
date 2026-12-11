@@ -4,6 +4,7 @@
 import { Chess } from '../vendor/chess.js';
 import { h, svg } from './util.js';
 import { LABELS } from './winmath.js';
+import { icon } from './icons.js';
 
 const FILES = 'abcdefgh';
 const PIECE_SRC = (color, type) => `pieces/${color}${type.toUpperCase()}.svg`;
@@ -276,14 +277,10 @@ export class Board {
 }
 
 /** Small round icon for a move grade (also used in the move list). */
+const GLYPH_ICON = { book: 'book', best: 'star', excellent: 'thumb', good: 'check', forced: 'arrow', miss: 'cross' };
 export function badgeIcon(cls) {
   const wrap = h('span', { class: `badge-icon cls-${cls}`, attrs: { 'aria-hidden': 'true' } });
-  if (cls === 'book') {
-    wrap.appendChild(svg('svg', { viewBox: '0 0 20 20' },
-      svg('path', { d: 'M4 4.5c2-.8 4-.8 6 .6 2-1.4 4-1.4 6-.6v11c-2-.8-4-.8-6 .6-2-1.4-4-1.4-6-.6z', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linejoin': 'round' }),
-      svg('path', { d: 'M10 5.1v11', stroke: 'currentColor', 'stroke-width': '1.6' })));
-  } else {
-    wrap.appendChild(h('span', { text: LABELS[cls] ? LABELS[cls].symbol : '' }));
-  }
+  if (GLYPH_ICON[cls]) wrap.appendChild(icon(GLYPH_ICON[cls], 'bi'));
+  else wrap.appendChild(h('span', { class: 'bt', text: LABELS[cls] ? LABELS[cls].symbol : '' }));
   return wrap;
 }

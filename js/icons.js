@@ -1,0 +1,34 @@
+// Clean line icons drawn in SVG (no emoji or font symbols, which look boxy on some phones).
+const P = {
+  play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>',
+  pause: '<rect x="7" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor" stroke="none"/>',
+  prev: '<path d="M14.5 6l-6 6 6 6"/>',
+  next: '<path d="M9.5 6l6 6-6 6"/>',
+  first: '<path d="M17 6l-6 6 6 6"/><path d="M7 6v12"/>',
+  last: '<path d="M7 6l6 6-6 6"/><path d="M17 6v12"/>',
+  flip: '<path d="M8 4v15"/><path d="M4.5 15.5L8 19l3.5-3.5"/><path d="M16 20V5"/><path d="M12.5 8.5L16 5l3.5 3.5"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5"/><circle cx="12" cy="12" r="6.6"/>',
+  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+  star: '<path d="M12 4.2l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 16l-4.6 2.5.9-5.2-3.8-3.6 5.2-.7z" fill="currentColor" stroke="none"/>',
+  check: '<path d="M6 12.5l4 4 8-9"/>',
+  thumb: '<path d="M7 11v8M7 11l3.5-6.5c1.2 0 2 .9 1.8 2.1L11.8 10H17a1.8 1.8 0 011.8 2.1l-1 5.4A1.8 1.8 0 0116 19H7"/>',
+  cross: '<path d="M7 7l10 10M17 7L7 17"/>',
+  arrow: '<path d="M5 12h13M13 7l5 5-5 5"/>',
+  book: '<path d="M4.5 5.5c2.3-.9 4.6-.9 7.5.8 2.9-1.7 5.2-1.7 7.5-.8v12.5c-2.3-.9-4.6-.9-7.5.8-2.9-1.7-5.2-1.7-7.5-.8z"/><path d="M12 6.3v12.5"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+};
+
+export function icon(name, cls = 'ic') {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('class', cls);
+  s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '2.2');
+  s.setAttribute('stroke-linecap', 'round');
+  s.setAttribute('stroke-linejoin', 'round');
+  s.innerHTML = P[name] || ''; // constant strings only, never user data
+  return s;
+}
