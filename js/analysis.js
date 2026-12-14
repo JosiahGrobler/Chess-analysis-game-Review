@@ -7,9 +7,10 @@ import { epd, CancelledError, PIECE_VALUES } from './util.js';
 import { toWhiteEval, winPctWhite, winPctFor, classifyMove, gameAccuracy, estimateRating, phaseGrade, mean } from './winmath.js';
 import { inBook, nameAt, loadBook } from './openings.js';
 import { isSacrifice, isSimpleCapture } from './tactics.js';
+import { humanize } from './human.js';
 import { moveTags, gameTags } from './motifs.js';
 
-export const ANALYSIS_VERSION = 7;
+export const ANALYSIS_VERSION = 8;
 
 export const LEVELS = {
   quick: { depth: 11, movetime: 600, label: 'Quick' },
@@ -63,7 +64,11 @@ function backRankSparse(chess) {
  * Review a parsed game. game = { id, startFen, plies, white, black }.
  * onProgress(done, total, partialResult). isCancelled() → stop early.
  */
-export async function analyseGame(game, { level = 'balanced', onProgress, isCancelled = () => false } = {}) {
+/**
+ * only: 'w' | 'b' | null. With a colour, only that player's moves are graded in depth
+ * (the opponent's positions still get one quick look, because judging your move needs them).
+ */
+export async function analyseGame(game, { level = 'balanced', onProgress, isCancelled = () => false, only = null } = {}) {
   await loadBook();
   const { startFen, plies } = game;
   const n = plies.length;
@@ -90,7 +95,9 @@ export async function analyseGame(game, { level = 'balanced', onProgress, isCanc
         : { lines: [], ev: { cp: 0 }, terminal: 'draw' };
     } else {
       // Repeated positions are not cached: the engine's answer there depends on the move history.
-      const r = await evalPosition(startFen, uciAll.slice(0, i), fen, level, { useCache: !repeated });
+      // Positions where the opponent is to move only need the score, not a second-best line.
+      const stm = fen.split(' ')[1];
+      const r = await evalPosition(startFen, uciAll.slice(0, i), fen, level, { useCache: !repeated, multipv: only && stm !== only ? 1 : 2 });
       if (!r.lines.length) {
         evals[i] = { lines: [], ev: { cp: 0 }, terminal: null };
       } else {
@@ -101,11 +108,12 @@ export async function analyseGame(game, { level = 'balanced', onProgress, isCanc
   }
 
   // Pass 2: look again, deeper, at every move whose grade could change.
-  const first = buildReview(game, evals, finalTerminal, level);
+  const first = buildReview(game, evals, finalTerminal, level, only);
   const R = RECHECK[level] || RECHECK.balanced;
   const prio = { blunder: 6, miss: 6, mistake: 5, brilliant: 4, great: 4, inaccuracy: 4, good: 3, best: 2 };
   const cands = [];
   first.moves.forEach((m, i) => {
+    if (only && plies[i].color !== only) return; // the opponent's moves are not graded in depth
     let p = prio[m.cls] || 0;
     if (!p) return;
     if (m.cls === 'best' && !(m.bestWin - m.afterWin > 3 || (m.secondWin != null && m.bestWin - m.secondWin > 10))) return;
@@ -132,13 +140,13 @@ export async function analyseGame(game, { level = 'balanced', onProgress, isCanc
     if (r.lines.length) evals[idx] = { lines: r.lines, ev: r.lines[0].ev, terminal: null, deep: true };
     if (onProgress) onProgress(n + 1 + k + 1, total, { evals, stage: 2 });
   }
-  const review = buildReview(game, evals, finalTerminal, level);
+  const review = buildReview(game, evals, finalTerminal, level, only);
   review.rechecked = positions.length;
   return review;
 }
 
 /** Grade all moves and build the summary from position evals. */
-export function buildReview(game, evals, finalTerminal, level) {
+export function buildReview(game, evals, finalTerminal, level, only = null) {
   const { startFen, plies } = game;
   const n = plies.length;
   const whiteWins = evals.map((e) => winPctWhite(e.ev));
@@ -217,6 +225,8 @@ export function buildReview(game, evals, finalTerminal, level) {
   }
 
   moves.forEach((m, i) => { m.tags = moveTags(game, i, m, evals[i + 1].ev, phases[i]); });
+  // Grade like a human coach: no penalty for turning down an early queen trade or for tiny engine preferences.
+  moves.forEach((m, i) => humanize(game, i, m, phases[i]));
   const habits = { w: gameTags(game, { moves }, 'w'), b: gameTags(game, { moves }, 'b') };
 
   const counts = { w: {}, b: {} };
@@ -231,6 +241,7 @@ export function buildReview(game, evals, finalTerminal, level) {
   return {
     version: ANALYSIS_VERSION,
     level,
+    only,
     evals: evals.map((e) => ({ ev: e.ev, terminal: e.terminal || null, best: e.lines[0] ? e.lines[0].pv[0] : null })),
     moves,
     whiteWins,

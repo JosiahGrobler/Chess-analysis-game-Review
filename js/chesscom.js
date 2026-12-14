@@ -155,3 +155,38 @@ export async function loadMonth(user, monthIndex = null, opts = {}) {
   }
   return { games: [], monthIndex: i, monthUrl: null, hasOlder: i >= 0 };
 }
+
+const STATS_TTL = 15 * 60 * 1000;
+const STAT_KEYS = { rapid: 'chess_rapid', blitz: 'chess_blitz', bullet: 'chess_bullet', daily: 'chess_daily' };
+
+/**
+ * A player's real Chess.com ratings (free public data, no key):
+ * { rapid: { rating, best, games } | null, blitz, bullet, daily }.
+ * Returns null if Chess.com has no stats for them (then the app uses the ratings stored in their games).
+ */
+export async function getStats(user, { force = false } = {}) {
+  const key = `stats:${user}`;
+  const cached = await db.get('kv', key);
+  if (!force && cached && Date.now() - cached.t < STATS_TTL) return cached.stats;
+  try {
+    const data = await fetchJson(`${API}/player/${encodeURIComponent(user)}/stats`);
+    const stats = {};
+    for (const [k, src] of Object.entries(STAT_KEYS)) {
+      const s = data && data[src];
+      const rating = s && s.last && Number(s.last.rating);
+      if (rating > 0) {
+        const rec = s.record || {};
+        stats[k] = {
+          rating: Math.round(rating),
+          best: s.best && Number(s.best.rating) > 0 ? Math.round(Number(s.best.rating)) : null,
+          games: (Number(rec.win) || 0) + (Number(rec.loss) || 0) + (Number(rec.draw) || 0),
+        };
+      } else stats[k] = null;
+    }
+    await db.put('kv', key, { t: Date.now(), stats });
+    return stats;
+  } catch (e) {
+    if (cached) return cached.stats;
+    return null;
+  }
+}

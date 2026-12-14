@@ -9,5 +9,15 @@ Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
 - Chess rules: chess.js 1.4.0 by Jeff Hlywa (https://github.com/jhlywa/chess.js). Licence: BSD-2-Clause.
 - Chess pieces: "cburnett" set by Colin M.L. Burnett. Licence: GPL v2 or later.
 - Opening names: lichess-org/chess-openings (https://github.com/lichess-org/chess-openings). Public domain (CC0).
+- Natural voice (optional): Kokoro-82M by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), ONNX build from
+  onnx-community/Kokoro-82M-v1.0-ONNX, downloaded from Hugging Face only when you turn it on. Licence: Apache-2.0.
+  Runs with kokoro-js 1.2.1 by Xenova (Apache-2.0, vendor/LICENSE-kokoro-js.txt), which includes Transformers.js 3.5.1
+  (Apache-2.0, vendor/LICENSE-transformers.js.txt), ONNX Runtime Web 1.22 (MIT, vendor/ort/) and phonemizer
+  (Apache-2.0) with eSpeak NG data (GPL v3, https://github.com/espeak-ng/espeak-ng).
 - Accuracy formula: based on the open Lichess accuracy method.
 - Everything else (design, code, coach text): written for this project.
+
+AI chat coach (optional download)
+- WebLLM by the MLC AI team, Apache License 2.0 (vendor/web-llm.js, vendor/LICENSE-web-llm.txt). https://github.com/mlc-ai/web-llm
+- Model libraries from mlc-ai/binary-mlc-llm-libs, Apache License 2.0 (vendor/mlc/).
+- Llama 3.2 1B Instruct by Meta, used under the Llama 3.2 Community License. "Built with Llama". The model weights are downloaded by the user's browser from huggingface.co/mlc-ai and are not part of this site. License: https://www.llama.com/llama3_2/license/ . Acceptable use policy: https://www.llama.com/llama3_2/use-policy/

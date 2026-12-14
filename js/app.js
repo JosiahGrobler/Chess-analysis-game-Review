@@ -2,7 +2,10 @@
 import { Chess } from '../vendor/chess.js';
 import { h, fmtDate, fmtClock, CancelledError, epd } from './util.js';
 import * as db from './db.js';
-import { cleanUsername, isValidUsername, loadMonth, monthLabel, ChessComError } from './chesscom.js';
+import { cleanUsername, isValidUsername, loadMonth, monthLabel, ChessComError, getStats } from './chesscom.js';
+import { milestone, levelNote } from './levels.js';
+import { parseMoveText, intentOf, moveFacts, checkMoveFacts, basicAnswer, aiMessages, cleanAiAnswer } from './coachchat.js';
+import { loadAi, aiState, aiProgress, onAiChange, askAi, aiSupported } from './llm.js';
 import { parsePgn, uciLineToSan, lineText } from './pgn.js';
 import { Board, badgeIcon } from './board.js';
 import { EvalGraph } from './graph.js';
@@ -11,16 +14,19 @@ import { analyseGame, evalPosition, judgeRetry, ANALYSIS_VERSION, LEVELS } from 
 import { loadBook } from './openings.js';
 import { LABELS, LABEL_ORDER, evalText, barFill, winPctWhite, toWhiteEval } from './winmath.js';
 import { explainMove, gameSummaryText } from './coach.js';
-import { play, soundForMove, unlockAudio, setSoundEnabled } from './sound.js';
-import { speak, stopSpeaking, speechSupported, englishVoices, setVoice, setRate, onVoicesChanged } from './speech.js';
+import { play, playAlways, soundForMove, unlockAudio, setSoundEnabled } from './sound.js';
+import { speak, stopSpeaking as stopSpeech, speechSupported, englishVoices, setVoice, setRate, onVoicesChanged, speakMonDieu, setVoiceEngine, usingNatural, prepareSpeech } from './speech.js';
+import { NATURAL_VOICES, naturalMode, loadNatural, naturalState, naturalProgress, onNaturalChange, unlockNatural, naturalSupported } from './voice.js';
 import { buildReport, reportSummaryText, PHASE_NAMES, TAG_INFO } from './habits.js';
 import { narrateLine, lineOutcome, describeMove } from './narrate.js';
-import { textToSpeech } from './coach.js';
+import { textToSpeech, plainMove } from './coach.js';
+const PM = (san) => san ? plainMove(san) : '';
+const CPM = (san) => { const t = PM(san); return t ? t[0].toUpperCase() + t.slice(1) : t; };
 import { icon } from './icons.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
 
 // ---------- settings ----------
-const DEFAULT_SETTINGS = { theme: 'forest', sound: true, voice: false, arrows: true, level: 'balanced', voiceURI: '', rate: 1, reportSize: 10, coachVoice: true, onlyMistakes: true };
+const DEFAULT_SETTINGS = { theme: 'forest', sound: true, voice: false, arrows: true, level: 'balanced', voiceURI: '', rate: 1, reportSize: 10, coachVoice: false, onlyMistakes: true, monDieu: true, appearance: 'light', voiceEngine: 'phone', naturalVoice: 'af_heart', aiCoach: false };
 function loadSettings() {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('jcr.settings') || '{}') }; } catch { return { ...DEFAULT_SETTINGS }; }
 }
@@ -28,10 +34,13 @@ const settings = loadSettings();
 function saveSettings() { try { localStorage.setItem('jcr.settings', JSON.stringify(settings)); } catch { /* ignore */ } applySettings(); }
 function applySettings() {
   document.documentElement.dataset.theme = settings.theme;
+  document.documentElement.dataset.appearance = settings.appearance === 'dark' ? 'dark' : 'light';
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = settings.appearance === 'dark' ? '#0f1115' : '#ffffff';
   setSoundEnabled(settings.sound);
   if (!LEVELS[settings.level]) settings.level = 'balanced';
   setVoice(settings.voiceURI);
   setRate(settings.rate);
+  setVoiceEngine(settings.voiceEngine, settings.naturalVoice);
 }
 
 function savedUsers() { try { return JSON.parse(localStorage.getItem('jcr.users') || '[]').filter(isValidUsername); } catch { return []; } }
@@ -112,6 +121,8 @@ async function openUser(raw, { force = false } = {}) {
   if (!isValidUsername(u)) { setHomeStatus('Type a Chess.com username (letters, numbers, - or _).', true); return; }
   S.user = u; S.games = []; S.monthIndex = null; S.hasOlder = false;
   $('report-cta').hidden = true;
+  $('level-card').hidden = true;
+  S.userRating = null;
   $('game-list').textContent = '';
   setHomeStatus(`Loading ${u}'s games…`);
   await loadGames(null, force);
@@ -132,11 +143,52 @@ async function loadGames(monthIndex, force = false) {
     await renderGameList();
     $('older-btn').hidden = !S.hasOlder;
     renderReportCta();
+    renderLevelCard();
   } catch (e) {
     setHomeStatus(e instanceof ChessComError ? e.message : 'Something went wrong loading games. Try again.', true);
   } finally {
     S.loadingGames = false;
   }
+}
+
+// ---------- rating level ("milestones") ----------
+function mainTimeClass() {
+  const counts = {};
+  for (const g of S.games) if (g.me && g.supported && ['rapid', 'blitz', 'bullet', 'daily'].includes(g.timeClass)) counts[g.timeClass] = (counts[g.timeClass] || 0) + 1;
+  return Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || 'rapid';
+}
+
+async function renderLevelCard() {
+  const box = $('level-card');
+  const user = S.user;
+  box.hidden = true;
+  if (!user || !S.games.some((g) => g.me)) return;
+  const stats = await getStats(user);
+  if (S.user !== user) return;
+  const tc = mainTimeClass();
+  // the real Chess.com rating; if Chess.com has no stats, use the rating from their newest game
+  let rating = stats && stats[tc] ? stats[tc].rating : null;
+  if (!rating) { const g = S.games.find((x) => x.me && x.timeClass === tc); rating = g ? g[g.me === 'w' ? 'white' : 'black'].rating : null; }
+  const ms = milestone(rating);
+  if (!ms) return;
+  S.userRating = { tc, rating };
+  const tcName = tc[0].toUpperCase() + tc.slice(1);
+  const others = stats ? ['rapid', 'blitz', 'bullet', 'daily'].filter((k) => k !== tc && stats[k]).map((k) => h('span', { class: 'pill', text: `${k[0].toUpperCase() + k.slice(1)} ${stats[k].rating}` })) : [];
+  const best = stats && stats[tc] && stats[tc].best;
+  box.textContent = '';
+  box.append(...[
+    h('div', { class: 'card-eyebrow', text: `Your level · ${tcName}` }),
+    h('div', { class: 'level-head' },
+      h('span', { class: 'level-rating', text: String(rating) }),
+      h('span', { class: 'level-name' }, h('strong', { text: ms.level.name }), h('span', { class: 'muted', text: best ? `Best ever: ${best}` : 'Chess.com rating' }))),
+    h('div', { class: 'level-track', attrs: { role: 'progressbar', 'aria-valuemin': String(ms.level.min), 'aria-valuemax': String(ms.next || rating), 'aria-valuenow': String(rating) } }, h('div', { class: 'level-fill', style: { width: `${ms.pct}%` } })),
+    h('div', { class: 'level-scale' }, h('span', { text: String(ms.level.min) }), h('span', { text: ms.next ? `${ms.toGo} to go → ${ms.next}` : 'Top level' })),
+    others.length ? h('div', { class: 'pills' }, h('span', { class: 'pills-label', text: 'Other ratings' }), others) : null,
+    h('p', { class: 'level-style', text: ms.level.style }),
+    h('h3', { class: 'level-sub', text: ms.next ? `How to break through to ${ms.next}` : 'How to keep improving' }),
+    h('ol', { class: 'level-focus' }, ms.level.focus.map((f) => h('li', { text: f }))),
+  ].filter(Boolean));
+  box.hidden = false;
 }
 
 function setHomeStatus(msg, isError = false) {
@@ -145,7 +197,7 @@ function setHomeStatus(msg, isError = false) {
   el.classList.toggle('error', isError);
 }
 
-function reviewKey(id, level) { return `${id}|${level}|v${ANALYSIS_VERSION}`; }
+function reviewKey(id, level, me = null) { return `${id}|${level}|v${ANALYSIS_VERSION}|${me || 'both'}`; }
 
 async function renderGameList() {
   const list = $('game-list');
@@ -160,7 +212,7 @@ async function renderGameList() {
     const resClass = res === 'W' ? 'win' : res === 'L' ? 'loss' : 'draw';
     const title = opp ? `vs ${opp.name}` : `${g.white.name} vs ${g.black.name}`;
     const sub = [g.timeClass && g.timeClass[0].toUpperCase() + g.timeClass.slice(1), fmtDate(g.endTime), g.how].filter(Boolean).join(' · ');
-    const reviewed = await db.get('reviews', reviewKey(g.id, settings.level));
+    const reviewed = await db.get('reviews', reviewKey(g.id, settings.level, g.me));
     const item = h('li', { class: 'game' + (g.supported ? '' : ' unsupported') },
       h('button', { class: 'game-btn', attrs: { type: 'button', disabled: !g.supported }, on: { click: () => openGame(g) } },
         h('span', { class: `res ${resClass}`, text: res }),
@@ -248,7 +300,7 @@ async function openGame(summary, { startPly = null } = {}) {
 
   if (!game.plies.length) { setCoach('No moves', 'This game ended before any moves were played, so there is nothing to review.', null); return; }
 
-  const key = reviewKey(game.id, settings.level);
+  const key = reviewKey(game.id, settings.level, game.me);
   const cached = await db.get('reviews', key);
   if (cached && cached.version === ANALYSIS_VERSION && cached.moves && cached.moves.length === game.plies.length) {
     S.review = cached;
@@ -270,6 +322,7 @@ async function runAnalysis(game, key) {
   try {
     const review = await analyseGame(game, {
       level: settings.level,
+      only: game.me || null,
       isCancelled: () => job !== S.job,
       onProgress: (done, total, partial) => {
         if (job !== S.job) return;
@@ -344,7 +397,7 @@ function currentView() {
   let arrows = [];
   let badge = null;
   const m = S.review && p >= 0 ? S.review.moves[p] : null;
-  if (m) {
+  if (m && isMine(p)) {
     badge = { square: ply.to, cls: m.cls };
     if (settings.arrows) {
       const bad = ['inaccuracy', 'mistake', 'blunder', 'miss'];
@@ -418,7 +471,7 @@ function renderPlayers() {
     // clock: time left after this colour's most recent move at the current point
     let clock = null;
     if (S.mode === 'main') for (let i = S.ply; i >= 0; i--) if (g.plies[i].color === color) { clock = g.plies[i].clock; break; }
-    const acc = S.review && S.review.accuracy[color];
+    const acc = S.review && (!S.perspective || color === S.perspective) ? S.review.accuracy[color] : null;
     const initial = (p.name || '?')[0].toUpperCase();
     el.append(...[
       h('span', { class: `avatar ${color === 'w' ? 'av-w' : 'av-b'}`, text: initial, attrs: { 'aria-hidden': 'true' } }),
@@ -439,7 +492,7 @@ function setCoach(title, text, cls, actions = []) {
   const head = h('div', { class: 'coach-head' });
   if (cls) head.appendChild(badgeIcon(cls));
   head.appendChild(h('strong', { class: `coach-title ${cls ? 'cls-text-' + cls : ''}`, text: title }));
-  if (speechSupported() && text) {
+  if (canSpeak() && text) {
     head.appendChild(h('button', { class: 'icon-btn speak', attrs: { type: 'button', 'aria-label': 'Read aloud', title: 'Read aloud' }, on: { click: () => { unlockAudio(); speak(`${title.replace(/^Moment \d+ of \d+: /, '')}. ${text}`); } } }, speakerIcon()));
   }
   card.appendChild(head);
@@ -449,6 +502,9 @@ function setCoach(title, text, cls, actions = []) {
 }
 
 function speakerIcon() { return icon('speaker'); }
+/** Only the searched player's moves get grades; the opponent's are just shown. */
+function isMine(i) { return !S.perspective || (S.game && S.game.plies[i] && S.game.plies[i].color === S.perspective); }
+function canSpeak() { return speechSupported() || usingNatural(); }
 
 function btn(text, onClick, cls = 'btn') {
   return h('button', { class: cls, text, attrs: { type: 'button' }, on: { click: onClick } });
@@ -494,6 +550,14 @@ function renderCoach() {
     ].filter(Boolean));
     return;
   }
+  if (!isMine(p)) {
+    const ply = g.plies[p];
+    const d = describeMove(ply.before, ply.uci, S.perspective);
+    const next = p + 1 < g.plies.length;
+    setCoach('Opponent\'s move', `${d ? d.text : `Your opponent played ${PM(ply.san)}.`}${next ? ' Your turn: what would you play here?' : ''}`, null,
+      next ? [btn('See my move ›', () => goto(p + 1), 'btn primary')] : []);
+    return;
+  }
   const ex = explainMove(g, S.review, p, S.perspective, S.report);
   const m = S.review.moves[p];
   const bad = ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(m.cls);
@@ -504,6 +568,7 @@ function renderCoach() {
   if (bad) actions.push(btn('Explain it to me', () => startLesson(p), 'btn primary'));
   if (ex.bestLine.length > 1 && m.cls !== 'book' && !bad) actions.push(btn('Show follow-up', () => startLine(g.plies[p].before, ex.bestLine, 'Best line', `Let's go back one move and play out the best line.`, p > 0 ? { from: g.plies[p - 1].from, to: g.plies[p - 1].to } : null, g.plies[p].color)));
   if (bad) actions.push(btn('Retry', () => startRetry(p)));
+  actions.push(btn('Ask coach', () => openChat(p), 'btn'));
   if (S.tour) {
     const T = S.tour;
     const atMoment = T.list[T.idx] === p;
@@ -607,14 +672,21 @@ async function runStep() {
   const my = ++L.token;
   const st = L.steps[L.idx];
   if (st.sound) play(st.sound);
+  const md = st.monDieu && settings.monDieu ? monDieu() : null;
   renderAll();
   if (!L.playing) return;
+  if (md) { await md; if (S.line !== L || my !== L.token || !L.playing || S.mode !== 'line') return; }
   const started = Date.now();
-  if (settings.coachVoice && speechSupported()) await speak(st.text);
+  if (settings.coachVoice && canSpeak()) {
+    const sp = speak(st.text);
+    const nx = L.steps[L.idx + 1];
+    if (nx) prepareSpeech(nx.text); // make the next step's audio while this one plays
+    await sp;
+  }
   // give time to look at the board (and to read when the voice is off)
-  const minTime = settings.coachVoice && speechSupported() ? 900 : Math.max(2200, wordy(st.text).length * 55);
+  const minTime = settings.coachVoice && canSpeak() ? 900 : Math.max(2200, wordy(st.text).length * 55);
   const wait = Math.max(500, minTime - (Date.now() - started));
-  await new Promise((r) => { L.timer = setTimeout(r, settings.coachVoice && speechSupported() ? 700 : wait); });
+  await new Promise((r) => { L.timer = setTimeout(r, settings.coachVoice && canSpeak() ? 700 : wait); });
   if (S.line !== L || my !== L.token || !L.playing || S.mode !== 'line') return;
   if (L.idx < L.steps.length - 1) { L.idx++; runStep(); }
   else {
@@ -629,6 +701,7 @@ function storyGo(k, playing = false) {
   if (!L) return;
   stopSpeaking();
   clearTimeout(L.timer);
+  monSeq++;
   L.idx = Math.max(0, Math.min(L.steps.length - 1, k));
   L.playing = playing;
   runStep();
@@ -647,22 +720,24 @@ function renderStoryCard() {
   const st = L.steps[L.idx];
   const card = $('coach');
   card.textContent = '';
-  const sections = [];
-  L.steps.forEach((x, k) => { if (!sections.length || sections[sections.length - 1].heading !== x.heading) sections.push({ heading: x.heading, first: k }); });
-  card.append(
+  const last = L.idx >= L.steps.length - 1;
+  const extra = L.extraActions ? L.extraActions() : [];
+  card.append(...[
     h('div', { class: 'story-top' },
       st.badge ? badgeIcon(st.badge.cls) : null,
       h('span', { class: 'story-title', text: L.title }),
-      h('span', { class: 'story-count', text: `${L.idx + 1} / ${L.steps.length}` })),
-    sections.length > 1 ? h('div', { class: 'story-sections' }, sections.map((sec) => h('button', {
-      class: 'story-sec' + (sec.heading === st.heading ? ' on' : ''), text: sec.heading, attrs: { type: 'button' }, on: { click: () => storyGo(sec.first, L.playing) } }))) : null,
+      h('button', { class: 'link-btn', text: 'Back to game', attrs: { type: 'button' }, on: { click: () => { S.tourActive = false; exitSandbox(); } } })),
+    h('div', { class: 'story-step' },
+      h('span', { class: 'story-sec-name', text: st.heading || '' }),
+      h('span', { class: 'story-count', text: `Step ${L.idx + 1} of ${L.steps.length}` })),
+    h('div', { class: 'story-progress' }, h('div', { class: 'story-progress-fill', style: { width: `${((L.idx + 1) / L.steps.length) * 100}%` } })),
     h('p', { class: 'story-text', text: wordy(st.text) }),
-    h('div', { class: 'story-dots' }, L.steps.map((_, k) => h('span', { class: 'dot' + (k === L.idx ? ' on' : k < L.idx ? ' done' : '') }))),
-    h('div', { class: 'coach-actions' },
-      btn(L.playing ? 'Pause' : (L.idx >= L.steps.length - 1 ? 'Replay' : 'Play'), toggleStoryPlay, 'btn'),
-      ...(L.extraActions ? L.extraActions() : []),
-      btn('Back to game', () => { S.tourActive = false; exitSandbox(); }, 'btn ghost')),
-  );
+    h('div', { class: 'story-controls' },
+      h('button', { class: 'ctl', attrs: { type: 'button', 'aria-label': 'Previous step', disabled: L.idx === 0 }, on: { click: () => storyGo(L.idx - 1, false) } }, icon('prev')),
+      h('button', { class: 'ctl ctl-main', attrs: { type: 'button' }, on: { click: toggleStoryPlay } }, icon(L.playing ? 'pause' : 'play'), h('span', { text: L.playing ? 'Pause' : last ? 'Replay' : 'Play' })),
+      h('button', { class: 'ctl', attrs: { type: 'button', 'aria-label': 'Next step', disabled: last }, on: { click: () => storyGo(L.idx + 1, false) } }, icon('next'))),
+    extra.length ? h('div', { class: 'coach-actions' }, extra) : null,
+  ].filter(Boolean));
   card.dataset.text = st.text;
 }
 
@@ -678,21 +753,21 @@ function lessonSteps(p) {
   const youPlayed = (!S.perspective || S.perspective === mover) ? (S.perspective ? 'You played' : `${mover === 'w' ? 'White' : 'Black'} played`) : 'Your opponent played';
   steps.push({ fen: ply.before, lastMove: prev ? { from: prev.from, to: prev.to } : null, arrows: [], heading: 'Your move',
     text: `Let's look at move ${Math.floor(p / 2) + Number(g.startFen.split(' ')[5] || 1)}, it's ${lbl === 'Inaccuracy' ? 'an inaccuracy' : lbl === 'Missed win' ? 'a missed win' : 'a ' + lbl.toLowerCase()}.` });
-  steps.push({ fen: ply.after, lastMove: { from: ply.from, to: ply.to }, arrows: played ? played.arrows.filter((a) => a.color !== 'move') : [], badge: { square: ply.to, cls: m.cls }, heading: 'Your move', sound: soundForMove(ply),
-    text: `${youPlayed} ${ply.san}. ${ex.text.replace(/^\S+ is (an? )?[a-z ]+\.\s*/i, '').replace(/ Tip: .*?(?= Now |$)/, '')}` });
+  steps.push({ fen: ply.after, lastMove: { from: ply.from, to: ply.to }, arrows: played ? played.arrows.filter((a) => a.color !== 'move') : [], badge: { square: ply.to, cls: m.cls }, heading: 'Your move', sound: soundForMove(ply), monDieu: isMonDieuMove(p),
+    text: `${youPlayed} ${PM(ply.san)}. ${ex.why || ''}` });
   if (m.replyPv.length) steps.push(...lineSteps(ply.after, m.replyPv, 'What can happen', 'Now watch what can happen next.', { from: ply.from, to: ply.to }, mover, 5));
   if (m.bestPv.length) {
     const bestDesc = describeMove(ply.before, m.bestPv[0], S.perspective);
     steps.push({ fen: ply.before, lastMove: prev ? { from: prev.from, to: prev.to } : null, arrows: [{ from: m.bestPv[0].slice(0, 2), to: m.bestPv[0].slice(2, 4), color: 'best' }], heading: 'Better move',
-      text: `Let's go back. A better move was ${ex.bestSan || 'the green arrow'}.` });
+      text: `Let's go back. A better move was ${PM(ex.bestSan) || 'the green arrow'}.` });
     if (bestDesc) steps.push(...lineSteps(ply.before, m.bestPv, 'Better move', null, null, mover, 5));
   }
   const tip = (m.tags || []).map((t) => TAG_INFO[t.tag]).find((x) => x && x.tip);
   const mine = !S.perspective || S.perspective === mover;
   const sideName = mover === 'w' ? 'White' : 'Black';
   const wrap = mine && S.perspective
-    ? `So next time, instead of ${ply.san}, think about ${ex.bestSan || 'the green arrow'}.${tip ? ' ' + tip.tip : ''}`
-    : `So ${S.perspective ? 'your opponent' : sideName} should have played ${ex.bestSan || 'the green arrow'} instead of ${ply.san}.${S.perspective ? ' Their slip was your chance.' : ''}`;
+    ? `So next time, instead of ${PM(ply.san)}, think about ${PM(ex.bestSan) || 'the green arrow'}.${tip ? ' ' + tip.tip : ''}`
+    : `So ${S.perspective ? 'your opponent' : sideName} should have played ${PM(ex.bestSan) || 'the green arrow'} instead of ${PM(ply.san)}.${S.perspective ? ' Their slip was your chance.' : ''}`;
   steps.push({ fen: ply.before, lastMove: prev ? { from: prev.from, to: prev.to } : null, arrows: m.bestUci ? [{ from: m.bestUci.slice(0, 2), to: m.bestUci.slice(2, 4), color: 'best' }] : [], heading: 'Remember', text: wrap });
   return steps;
 }
@@ -765,7 +840,7 @@ async function onRetryMove(from, to, promotion) {
   try { mv = new Chess(ply.before).move({ from, to, promotion }); } catch { return; }
   play(soundForMove(mv));
   R.fen = mv.after; R.last = { from, to }; R.busy = true;
-  R.message = `Checking ${mv.san}…`;
+  R.message = `Checking ${PM(mv.san)}…`;
   renderAll();
   const job = S.job;
   try {
@@ -776,10 +851,10 @@ async function onRetryMove(from, to, promotion) {
     else if (verdict.ok) {
       R.solved = true;
       const bestSan = (() => { try { const ms = S.review.moves[R.plyIndex]; return ms.bestUci ? new Chess(ply.before).move({ from: ms.bestUci.slice(0, 2), to: ms.bestUci.slice(2, 4), promotion: ms.bestUci[4] || undefined }).san : null; } catch { return null; } })();
-      R.message = verdict.best ? `Yes! ${verdict.san} is the best move.` : verdict.loss <= 0.02 ? `Good find! ${verdict.san} works just as well as the engine's choice.` : `Good, ${verdict.san} fixes the problem. The engine's top choice was ${bestSan || 'slightly different'}.`;
+      R.message = verdict.best ? `Yes! ${CPM(verdict.san)} is the best move.` : verdict.loss <= 0.02 ? `Good find! ${CPM(verdict.san)} works just as well as the engine's choice.` : `Good, ${PM(verdict.san)} fixes the problem. The engine's top choice was ${PM(bestSan) || 'slightly different'}.`;
       play('good');
     } else {
-      R.message = `${verdict.san} isn't the answer. Try again, or tap “Show answer”.`;
+      R.message = `${CPM(verdict.san)} isn't the answer. Try again, or tap “Show answer”.`;
       play('bad');
     }
   } catch (e) {
@@ -823,6 +898,125 @@ function exitSandbox() {
   renderAll();
 }
 
+// ---------- ask your coach (chat) ----------
+function chatMsg(kind, text, src) {
+  const el = h('div', { class: `msg ${kind}` }, h('span', { class: 'mtext', text }), src ? h('span', { class: 'src', text: src }) : null);
+  $('chat-log').appendChild(el);
+  $('chat-log').scrollTop = $('chat-log').scrollHeight;
+  return el;
+}
+
+async function renderChatAi() {
+  const box = $('chat-ai');
+  box.textContent = '';
+  const st = aiState(), pr = aiProgress();
+  $('chat-mode').textContent = st === 'ready' ? 'AI coach' : 'Built-in coach';
+  if (st === 'ready') { box.append(h('span', { text: 'The AI coach is on. Stockfish checks every move, the AI explains it.' })); return; }
+  if (st === 'loading') {
+    box.append(h('span', { text: `Getting the AI coach ready… ${pr.pct}%` }), h('div', { class: 'level-track' }, h('div', { class: 'level-fill', style: { width: `${pr.pct}%` } })));
+    return;
+  }
+  if (st === 'unsupported' || !(await aiSupported())) {
+    box.append(h('span', { text: 'This phone can\'t run the AI coach (it needs a newer phone with Chrome), so the built-in coach answers. It uses the same Stockfish facts.' }));
+    return;
+  }
+  box.append(
+    h('span', { text: st === 'failed' ? 'The AI coach couldn\'t start (not enough memory or no internet). The built-in coach answers for now.' : 'Built-in coach. For more natural, chatty answers, download the free AI coach (about 700 MB, once, best on Wi-Fi).' }),
+    h('div', {}, btn(st === 'failed' ? 'Try again' : 'Download AI coach', () => { settings.aiCoach = true; saveSettings(); loadAi(); renderChatAi(); }, 'btn small primary')));
+}
+
+function openChat(p) {
+  if (!S.review || p < 0 || !isMine(p)) return;
+  stopSpeaking();
+  S.chat = { p, history: [], busy: false };
+  $('chat-log').textContent = '';
+  const chips = $('chat-chips');
+  chips.textContent = '';
+  for (const q of ['Why?', 'What was better?', 'What\'s the plan?', 'How do I improve?']) {
+    chips.appendChild(h('button', { class: 'chip-q', text: q, attrs: { type: 'button' }, on: { click: () => askCoach(q) } }));
+  }
+  const ex = explainMove(S.game, S.review, p, S.perspective, S.report, { short: true });
+  chatMsg('coach', `${ex.text} Ask me anything about this move, or try "what about knight to f3?" and I'll check it with Stockfish.`);
+  if (settings.aiCoach && aiState() === 'off') loadAi(); // downloaded before: loads from the phone
+  renderChatAi();
+  $('chat-dialog').showModal();
+}
+
+async function askCoach(question) {
+  const C = S.chat;
+  const q = String(question || '').trim().slice(0, 200);
+  if (!C || !q || C.busy) return;
+  C.busy = true;
+  $('chat-input').value = '';
+  chatMsg('me', q);
+  const g = S.game, r = S.review, p = C.p;
+  const thinking = chatMsg('coach thinking', 'Thinking…');
+  try {
+    const base = moveFacts(g, r, p, S.perspective, S.report);
+    let intent = intentOf(q);
+    const typed = parseMoveText(g.plies[p].before, q);
+    let check = null;
+    if (typed && (intent === 'whatif' || intent === 'general' || intent === 'better')) {
+      intent = 'whatif';
+      thinking.querySelector('.mtext').textContent = `Checking ${wordy(typed.san)} with Stockfish…`;
+      check = await checkMoveFacts(g, r, p, typed, settings.level, S.perspective);
+    }
+    if (S.chat !== C) return;
+    const facts = check ? base.facts.concat(check.facts) : base.facts;
+    const rating = g[S.perspective === 'b' ? 'black' : 'white'].rating;
+    const unclear = !typed && /\b(knight|bishop|rook|queen|king|pawn|castl)|\b[a-h][1-8]\b/i.test(q);
+    if (unclear && intent === 'general') intent = 'whatif';
+    const ctx = { ...base, check, unclear, p, game: g, review: r, ms: milestone(rating), bestDesc: (base.facts.find((f) => f.startsWith('Better move:')) || '').replace(/^Better move: [^(]*\(?/, '').replace(/\)\.?$/, '.') };
+    let answer = null, src = 'Built-in coach · facts from Stockfish';
+    if (aiState() === 'ready') {
+      thinking.classList.remove('thinking');
+      const span = thinking.querySelector('.mtext');
+      try {
+        const raw = await askAi(aiMessages(q, facts, C.history, rating), { onToken: (t) => { span.textContent = t; $('chat-log').scrollTop = $('chat-log').scrollHeight; } });
+        answer = cleanAiAnswer(raw, facts);
+        if (answer) src = 'AI coach · facts from Stockfish';
+      } catch { answer = null; }
+    }
+    if (!answer) answer = basicAnswer(intent, ctx);
+    thinking.classList.remove('thinking');
+    thinking.querySelector('.mtext').textContent = answer;
+    thinking.appendChild(h('span', { class: 'src', text: src }));
+    C.history.push({ role: 'user', content: q }, { role: 'assistant', content: answer });
+    if (settings.coachVoice && canSpeak()) speak(answer);
+  } catch (e) {
+    thinking.classList.remove('thinking');
+    thinking.querySelector('.mtext').textContent = 'Sorry, I couldn\'t check that. Try asking in another way.';
+  } finally {
+    C.busy = false;
+  }
+}
+
+// ---------- "Mon Dieu !" ----------
+// Your own blunders, and your mistakes that throw away material, get a dramatic French reaction.
+const MON_DIEU_TAGS = ['hung_piece', 'lost_material', 'allowed_fork', 'allowed_mate'];
+let monSeq = 0;
+function stopSpeaking() { monSeq++; stopSpeech(); }
+function isMonDieuMove(p) {
+  if (!S.review || !S.game || p < 0) return false;
+  const m = S.review.moves[p], ply = S.game.plies[p];
+  if (!m || !ply) return false;
+  if (S.perspective && ply.color !== S.perspective) return false;
+  if (m.cls === 'blunder') return true;
+  return m.cls === 'mistake' && (m.tags || []).some((t) => MON_DIEU_TAGS.includes(t.tag));
+}
+/** Sting, then shout. Resolves true if it finished (false if switched off or interrupted). */
+async function monDieu() {
+  if (!settings.monDieu) return false;
+  const my = ++monSeq;
+  unlockAudio();
+  playAlways('drama');
+  await new Promise((r) => setTimeout(r, 1150));
+  if (my !== monSeq) return false;
+  window.__jcrMonDieu = (window.__jcrMonDieu || 0) + 1; // counted for the tests
+  if (speechSupported()) await speakMonDieu();
+  return my === monSeq;
+}
+
 // ---------- navigation ----------
 function goto(p, { sound = true, keepTour = false } = {}) {
   const g = S.game;
@@ -838,10 +1032,13 @@ function goto(p, { sound = true, keepTour = false } = {}) {
   S.ply = np;
   S.showBest = false;
   stopSpeaking();
+  monSeq++;
   if (sound && forwardOne && np >= 0) play(soundForMove(g.plies[np]));
   else if (sound && np !== -1) play('move');
   renderAll();
-  if (settings.voice && S.review && np >= 0 && !keepTour) speak(spokenCoachText());
+  const sayCoach = settings.voice && S.review && np >= 0 && !keepTour;
+  if (sound && settings.monDieu && isMonDieuMove(np)) monDieu().then((ok) => { if (ok && sayCoach && S.ply === np && S.mode === 'main') speak(spokenCoachText()); });
+  else if (sayCoach) speak(spokenCoachText());
 }
 
 function step(dir) {
@@ -915,19 +1112,33 @@ function renderSummary() {
   const g = S.game, r = S.review;
   if (!g) return;
   if (!r) { box.appendChild(h('p', { class: 'muted', text: S.analysing ? 'The summary appears when the check is finished.' : 'No review yet.' })); return; }
+  const me = S.perspective;
+  if (me) {
+    const tagCounts = {};
+    r.moves.forEach((m, i) => { if (g.plies[i].color === me) for (const t of m.tags || []) tagCounts[t.tag] = (tagCounts[t.tag] || 0) + 1; });
+    const note = levelNote(g[me === 'w' ? 'white' : 'black'].rating, tagCounts);
+    if (note) box.appendChild(h('div', { class: 'level-note' },
+      h('div', { class: 'card-eyebrow', text: `Your level: ${note.level.name}` }),
+      h('p', { text: note.text })));
+  }
   const table = h('table', { class: 'summary' });
-  const head = h('tr', {}, h('th', {}), h('th', { text: g.white.name }), h('th', { text: g.black.name }));
-  table.appendChild(h('thead', {}, head));
+  const cols = me ? [me] : ['w', 'b'];
+  const nameOf = (c) => (c === 'w' ? g.white.name : g.black.name);
+  table.appendChild(h('thead', {}, h('tr', {}, h('th', {}), ...cols.map((c) => h('th', { text: me ? 'You' : nameOf(c) })))));
   const body = h('tbody');
   const fmtAcc = (a) => (a == null ? '—' : `${a.toFixed(1)}%`);
-  body.appendChild(h('tr', { class: 'big' }, h('td', { text: 'Accuracy' }), h('td', { text: fmtAcc(r.accuracy.w) }), h('td', { text: fmtAcc(r.accuracy.b) })));
-  body.appendChild(h('tr', {}, h('td', { text: 'Game rating*' }), h('td', { text: r.rating.w ?? '—' }), h('td', { text: r.rating.b ?? '—' })));
+  body.appendChild(h('tr', { class: 'big' }, h('td', { text: 'Accuracy' }), ...cols.map((c) => h('td', { text: fmtAcc(r.accuracy[c]) }))));
+  body.appendChild(h('tr', {}, h('td', { text: 'Rating' }), ...cols.map((c) => h('td', { text: g[c === 'w' ? 'white' : 'black'].rating ?? '—' }))));
+  if (me) {
+    const op = me === 'w' ? g.black : g.white;
+    body.appendChild(h('tr', {}, h('td', { text: 'Opponent' }), h('td', { text: `${op.name}${op.rating ? ` (${op.rating})` : ''}` })));
+  }
   for (const cls of LABEL_ORDER) {
-    const w = r.counts.w[cls] || 0, b = r.counts.b[cls] || 0;
-    if (!w && !b && ['forced', 'miss'].includes(cls)) continue;
-    const row = h('tr', { class: 'count-row', on: { click: () => { const i = r.moves.findIndex((m) => m.cls === cls); if (i >= 0) goto(i); } } },
+    const n = cols.map((c) => r.counts[c][cls] || 0);
+    if (n.every((x) => !x) && ['forced', 'miss'].includes(cls)) continue;
+    const row = h('tr', { class: 'count-row', on: { click: () => { const i = r.moves.findIndex((m, k) => m.cls === cls && isMine(k)); if (i >= 0) goto(i); } } },
       h('td', {}, h('span', { class: 'cls-cell' }, badgeIcon(cls), h('span', { text: LABELS[cls].name }))),
-      h('td', { class: `n cls-text-${cls}`, text: w }), h('td', { class: `n cls-text-${cls}`, text: b }));
+      ...n.map((x) => h('td', { class: `n cls-text-${cls}`, text: x })));
     body.appendChild(row);
   }
   const names = ['Opening', 'Middlegame', 'Endgame'];
@@ -937,12 +1148,12 @@ function renderSummary() {
       if (!ph.grade) return h('td', { class: 'muted', text: '—' });
       return h('td', {}, h('span', { class: `phase phase-${ph.grade.key}`, text: ph.grade.text }));
     };
-    body.appendChild(h('tr', {}, h('td', { text: nm }), cell('w'), cell('b')));
+    body.appendChild(h('tr', {}, h('td', { text: nm }), ...cols.map(cell)));
   });
   table.appendChild(body);
   box.appendChild(table);
   if (r.opening) box.appendChild(h('p', { class: 'opening', text: `Opening: ${r.opening}` }));
-  box.appendChild(h('p', { class: 'fine', text: `*Game rating is our own rough estimate from accuracy. Grades come from Stockfish 19 (${LEVELS[r.level] ? LEVELS[r.level].label : ''} strength) on this phone and can differ a little from other sites.` }));
+  box.appendChild(h('p', { class: 'fine', text: `Ratings are the real Chess.com ratings at the time of this game. Grades come from Stockfish 19 (${LEVELS[r.level] ? LEVELS[r.level].label : ''} strength) on this phone and can differ a little from other sites.` }));
 }
 
 function renderMoves() {
@@ -963,7 +1174,7 @@ function renderMoves() {
     }
     const m = S.review && S.review.moves[i];
     const cell = h('button', { class: 'mv' + (i === S.ply && S.mode === 'main' ? ' active' : ''), attrs: { type: 'button', 'data-ply': i }, on: { click: () => goto(i) } },
-      m ? badgeIcon(m.cls) : null, h('span', { text: p.san }));
+      m && isMine(i) ? badgeIcon(m.cls) : null, h('span', { text: p.san }));
     row.appendChild(cell);
   });
   box.appendChild(list);
@@ -1053,7 +1264,7 @@ function renderAll(animate = true) {
   renderPlayers();
   renderCoach();
   renderProgress(Math.round(S.progress * (S.game.plies.length + 1)), S.game.plies.length + 1, 0);
-  if (S.review) graph.setData(S.review.whiteWins, S.review.moves.map((m) => m.cls));
+  if (S.review) graph.setData(S.review.whiteWins, S.review.moves.map((m, i) => (isMine(i) ? m.cls : null)));
   else graph.setData(S.partialWins || [], []);
   graph.setCursor(S.mode === 'main' ? S.ply : null);
   $('graph-wrap').hidden = !S.review && !(S.partialWins && S.partialWins.length);
@@ -1062,6 +1273,7 @@ function renderAll(animate = true) {
   $('mode-banner').hidden = S.mode === 'main' || S.mode === 'line';
   $('mode-banner-text').textContent = S.mode === 'retry' ? 'Retry mode' : S.mode === 'explore' ? 'Exploring your own moves' : '';
   renderNav();
+  document.body.classList.toggle('in-lesson', S.mode === 'line');
   $('sw-mistakes').checked = !!settings.onlyMistakes;
   $('sw-voice').checked = !!settings.coachVoice;
 }
@@ -1143,12 +1355,13 @@ async function runReport() {
       const parsed = parsePgn(g.pgn);
       if (!parsed.ok || parsed.plies.length < 8) continue; // skip aborted / tiny games
       const game = { ...g, ...parsed };
-      const key = reviewKey(g.id, settings.level);
+      const key = reviewKey(g.id, settings.level, g.me);
       let review = await db.get('reviews', key);
       if (!(review && review.version === ANALYSIS_VERSION && review.moves.length === game.plies.length)) {
         const jobLocal = S.job;
         review = await analyseGame(game, {
           level: settings.level,
+          only: g.me || null,
           isCancelled: () => job !== S.reportJob || jobLocal !== S.job,
           onProgress: (done, total, partial) => status(`Game ${k + 1} of ${list.length} (vs ${g.me === 'w' ? g.black.name : g.white.name}): ${partial.stage === 2 ? 'double-checking key moves' : 'checking moves'} ${done}/${total}. Keep this screen open.`, (k + done / total) / list.length),
         });
@@ -1185,7 +1398,7 @@ function renderReport(r) {
       h('p', { class: 'muted small', text: `Based on ${r.games} games · ${new Date(r.createdAt).toLocaleDateString()} · a habit = the same kind of mistake in ${r.patternMin}+ games` })),
     h('div', { class: 'coach' },
       h('div', { class: 'coach-head' }, h('strong', { class: 'coach-title', text: 'Coach summary' }),
-        speechSupported() ? h('button', { class: 'icon-btn speak', attrs: { type: 'button', 'aria-label': 'Read aloud' }, on: { click: () => { unlockAudio(); speak(summary); } } }, speakerIcon()) : null),
+        canSpeak() ? h('button', { class: 'icon-btn speak', attrs: { type: 'button', 'aria-label': 'Read aloud' }, on: { click: () => { unlockAudio(); speak(summary); } } }, speakerIcon()) : null),
       h('p', { class: 'coach-text', text: summary })),
     h('div', { class: 'r-stats' },
       h('div', { class: 'r-stat' }, h('b', { text: r.games }), h('span', { text: 'games' })),
@@ -1197,7 +1410,7 @@ function renderReport(r) {
     h('p', { class: 'seen', text: `In ${p.games} of ${r.games} games (${p.count} time${p.count === 1 ? '' : 's'})${p.mainPhase != null && p.phases && Math.max(...p.phases) > 0 ? `, mostly in the ${PHASE_NAMES[p.mainPhase]}` : ''}` }),
     h('p', { text: p.why }),
     h('p', { class: 'tip', text: `What to do: ${p.tip}` }),
-    p.examples && p.examples.length ? h('div', { class: 'examples' }, p.examples.map((ex) => btn(`vs ${ex.opp}: ${ex.moveNo ? 'move ' + ex.moveNo + ' ' : ''}${ex.san}`, () => openFromReport(r, ex)))) : null);
+    p.examples && p.examples.length ? h('div', { class: 'examples' }, p.examples.map((ex) => btn(`vs ${ex.opp}: ${ex.moveNo ? 'move ' + ex.moveNo + ', ' : ''}${PM(ex.san)}`, () => openFromReport(r, ex)))) : null);
   const sec1 = h('div', { class: 'r-section' }, h('h3', { text: r.patterns.length ? 'Habits to fix (most costly first)' : 'Habits to fix' }));
   if (r.patterns.length) r.patterns.forEach((p) => sec1.appendChild(habitCard(p, false)));
   else sec1.appendChild(h('p', { class: 'muted', text: 'No mistake repeated often enough to be called a habit. Nice!' }));
@@ -1238,15 +1451,43 @@ function openFromReport(r, ex) {
 function openSettings() {
   const dlg = $('settings-dialog');
   $('set-theme').value = settings.theme;
+  $('set-appearance').value = settings.appearance === 'dark' ? 'dark' : 'light';
   $('set-sound').checked = settings.sound;
+  $('set-mondieu').checked = !!settings.monDieu;
   $('set-voice').checked = settings.voice;
   $('set-voice').disabled = !speechSupported();
   $('set-arrows').checked = settings.arrows;
   $('set-level').value = settings.level;
   fillVoices();
+  $('set-engine').value = ['natural', 'natural-gpu'].includes(settings.voiceEngine) ? settings.voiceEngine : 'phone';
+  renderNaturalBox();
   $('set-rate').value = settings.rate;
   $('set-rate-val').textContent = `(${Number(settings.rate).toFixed(2)}×)`;
   dlg.showModal();
+}
+
+function renderNaturalBox() {
+  const natural = settings.voiceEngine === 'natural' || settings.voiceEngine === 'natural-gpu';
+  $('natural-box').hidden = !natural;
+  $('phone-voice-box').hidden = natural;
+  const sel = $('set-natvoice');
+  if (!sel.options.length) for (const v of NATURAL_VOICES) sel.appendChild(h('option', { text: v.label, attrs: { value: v.id } }));
+  sel.value = settings.naturalVoice || 'af_heart';
+  const st = naturalState(), pr = naturalProgress();
+  const msg = $('natural-status');
+  if (!naturalSupported()) msg.textContent = 'This browser can\'t run the natural voice. The phone voice will be used.';
+  else if (st === 'ready') msg.textContent = naturalMode() === 'webgpu' ? 'Natural voice is ready (using the graphics chip).' : 'Natural voice is ready.';
+  else if (st === 'loading') msg.textContent = pr.total ? `Downloading the voice… ${Math.round((pr.loaded / pr.total) * 100)}% of ${Math.round(pr.total / 1e6)} MB` : 'Getting the voice started…';
+  else if (st === 'failed') msg.textContent = 'The natural voice couldn\'t start (no internet, or not enough memory). The phone voice will be used. Tap "Try again" to retry.';
+  else msg.textContent = settings.voiceEngine === 'natural-gpu' ? 'One-time download of about 330 MB, best on Wi-Fi. Uses the graphics chip on newer phones, so it talks without pauses.' : 'One-time download of about 90 MB, best on Wi-Fi. On older phones there can be short pauses between sentences.';
+  $('natural-load').hidden = st === 'ready' || st === 'loading' || !naturalSupported();
+  $('natural-load').textContent = st === 'failed' ? 'Try again' : 'Download natural voice';
+}
+
+async function startNatural(sayHi = false) {
+  const ok = await loadNatural({ gpu: settings.voiceEngine === 'natural-gpu' });
+  if ($('settings-dialog').open) renderNaturalBox();
+  if (ok && sayHi && settings.voiceEngine !== 'phone') speak('Hi Josiah. This is my new voice. I will talk you through your games like this.');
 }
 
 function fillVoices() {
@@ -1260,12 +1501,21 @@ function fillVoices() {
 }
 
 function bindSettings() {
+  onNaturalChange(() => { if ($('settings-dialog').open) renderNaturalBox(); });
+  $('set-engine').addEventListener('change', (e) => {
+    settings.voiceEngine = e.target.value; saveSettings(); renderNaturalBox(); unlockNatural();
+    if (settings.voiceEngine !== 'phone') startNatural(true);
+  });
+  $('set-natvoice').addEventListener('change', (e) => { settings.naturalVoice = e.target.value; saveSettings(); unlockNatural(); if (usingNatural()) speak('Hi Josiah. This is how I will sound when I coach you.'); });
+  $('natural-load').addEventListener('click', () => { unlockNatural(); startNatural(true); renderNaturalBox(); });
   onVoicesChanged(() => { if ($('settings-dialog').open) fillVoices(); });
   $('set-voicepick').addEventListener('change', (e) => { settings.voiceURI = e.target.value; saveSettings(); speak('Hi Josiah. This is how I will sound when I coach you.'); });
   $('set-rate').addEventListener('input', (e) => { settings.rate = Number(e.target.value); $('set-rate-val').textContent = `(${settings.rate.toFixed(2)}×)`; saveSettings(); });
-  $('set-test-voice').addEventListener('click', () => { unlockAudio(); speak('Hi Josiah. You missed a free knight here. If you had played knight takes e5, you would have won a whole piece two moves later.'); });
+  $('set-test-voice').addEventListener('click', () => { unlockAudio(); unlockNatural(); speak('Hi Josiah. You missed a free knight here. If you had played knight takes e5, you would have won a whole piece two moves later.'); });
   $('set-theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); });
+  $('set-appearance').addEventListener('change', (e) => { settings.appearance = e.target.value; saveSettings(); graph && renderAll(false); });
   $('set-sound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); });
+  $('set-mondieu').addEventListener('change', (e) => { settings.monDieu = e.target.checked; saveSettings(); if (settings.monDieu) { stopSpeaking(); monDieu(); } else { monSeq++; stopSpeaking(); } });
   $('set-voice').addEventListener('change', (e) => { settings.voice = e.target.checked; saveSettings(); if (settings.voice) speak('The coach will now read explanations aloud.'); });
   $('set-arrows').addEventListener('change', (e) => { settings.arrows = e.target.checked; saveSettings(); renderAll(false); });
   $('set-level').addEventListener('change', (e) => { settings.level = e.target.value; saveSettings(); toast('New strength is used for the next game you open.'); });
@@ -1312,7 +1562,13 @@ function startApp() {
   $('nav-flip').addEventListener('click', () => { board.flip(); renderAll(false); });
   for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => setTab(t.dataset.tab));
   bindSettings();
+  $('chat-form').addEventListener('submit', (e) => { e.preventDefault(); askCoach($('chat-input').value); });
+  $('chat-close').addEventListener('click', () => { stopSpeaking(); S.chat = null; $('chat-dialog').close(); });
+  $('chat-dialog').addEventListener('close', () => { S.chat = null; });
+  onAiChange(() => { if ($('chat-dialog').open) renderChatAi(); });
   document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
+  document.addEventListener('pointerdown', () => { if (settings.voiceEngine !== 'phone') unlockNatural(); }, { capture: true });
+  if (settings.voiceEngine !== 'phone') startNatural(false); // already downloaded before: loads from the phone
   document.addEventListener('keydown', (e) => {
     if (!S.game || $('review').hidden || e.target.closest('input, textarea, select, dialog')) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); stopAutoplay(); step(-1); }
@@ -1329,4 +1585,4 @@ function startApp() {
 if (isUnlocked()) startApp(); else showGate();
 
 // for automated tests only
-window.__jcr = { S, settings, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };
+window.__jcr = { openChat, askCoach, get orientation() { return board && board.orientation; }, S, settings, isMonDieuMove, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };

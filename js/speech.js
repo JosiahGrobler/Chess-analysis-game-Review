@@ -2,6 +2,16 @@
 // We pick the most natural-sounding English voice the phone has (Google / "Enhanced" / "Premium" /
 // "Natural" voices first), and speak sentence by sentence (long single utterances get cut off on Android).
 import { textToSpeech } from './coach.js';
+import { naturalState, speakNatural, stopNatural, prefetchNatural } from './voice.js';
+
+let engine = 'phone'; // phone | natural
+let naturalVoice = 'af_heart';
+/** Which voice speaks: the phone's own, or the downloaded natural voice (falls back to the phone if not ready). */
+export function setVoiceEngine(kind, voiceId) { engine = kind === 'natural' || kind === 'natural-gpu' ? 'natural' : 'phone'; if (voiceId) naturalVoice = voiceId; }
+function splitSentences(text) { const spoken = textToSpeech(text); return (spoken.match(/[^.!?]+[.!?]*\s*/g) || [spoken]).map((x) => x.trim()); }
+/** Get the natural voice ready to say this text next (no sound yet). */
+export function prepareSpeech(text) { if (text && usingNatural()) prefetchNatural(splitSentences(text), { voice: naturalVoice, speed: rate }); }
+export function usingNatural() { return engine === 'natural' && naturalState() === 'ready'; }
 
 let chosenURI = null;
 let rate = 1;
@@ -46,6 +56,17 @@ export function onVoicesChanged(fn) {
 
 /** Speak text. Returns a promise that resolves when finished (or stopped). */
 export function speak(text) {
+  if (!text) return Promise.resolve();
+  if (usingNatural()) {
+    const my = ++token;
+    if (speechSupported()) try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+    const sentences = splitSentences(text);
+    return speakNatural(sentences, { voice: naturalVoice, speed: rate }).catch(() => (my === token ? speakPhone(text) : undefined));
+  }
+  return speakPhone(text);
+}
+
+function speakPhone(text) {
   if (!speechSupported() || !text) return Promise.resolve();
   const my = ++token;
   try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
@@ -75,5 +96,56 @@ export function speak(text) {
 
 export function stopSpeaking() {
   token++;
+  stopNatural();
   if (speechSupported()) try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+}
+
+// ---------- "Mon Dieu !" (just for fun) ----------
+// Shouted in French when you throw away a piece. Phones can't truly shout, so we make it as loud
+// and dramatic as the phone allows: full volume, the French voice (if the phone has one), a lower,
+// disappointed pitch, plus a short "dun-dun-DUN" sting from sound.js just before it.
+const MON_DIEU_LINES = ['Mon Dieu !', 'Mon Dieu !', 'Mon Dieu ! Non, non, non !', 'Mon Dieu ! Quelle horreur !', 'Mon Dieu ! Pourquoi ?'];
+
+export function frenchVoice() {
+  if (!speechSupported()) return null;
+  const list = (window.speechSynthesis.getVoices() || []).filter((v) => /^fr([-_]|$)/i.test(v.lang));
+  const score = (v) => {
+    const n = v.name.toLowerCase(); let s = 0;
+    if (/natural|neural|premium|enhanced|wavenet|studio/.test(n)) s += 40;
+    if (/^google/.test(n)) s += 30;
+    if (/thomas|amelie|audrey|aurelie|marie|daniel/.test(n)) s += 15;
+    if (/compact|espeak|robot/.test(n)) s -= 60;
+    if (/fr[-_]fr/i.test(v.lang)) s += 5;
+    return s;
+  };
+  return list.sort((a, b) => score(b) - score(a))[0] || null;
+}
+
+/** Pick the line to shout. `pick` (0..1) is only for tests. */
+export function monDieuLine(pick = Math.random()) {
+  return MON_DIEU_LINES[Math.min(MON_DIEU_LINES.length - 1, Math.floor(pick * MON_DIEU_LINES.length))];
+}
+
+/** Shout it. Resolves when done (or stopped). Uses the same stop token as speak(). */
+export function speakMonDieu(line = monDieuLine()) {
+  if (!speechSupported()) return Promise.resolve();
+  const my = ++token;
+  stopNatural();
+  try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+  const fr = frenchVoice();
+  // No French voice on this phone: spell it so an English voice says it the French way.
+  const text = fr ? line : line.replace(/Mon Dieu/g, 'Mohn Dyuh').replace(/Non, non, non/g, 'Noh, noh, noh').replace(/Quelle horreur/g, 'Kell orr-ur').replace(/Pourquoi/g, 'Poor-kwah');
+  return new Promise((resolve) => {
+    if (my !== token) { resolve(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    if (fr) { u.voice = fr; u.lang = fr.lang; } else { const v = currentVoice(); if (v) { u.voice = v; u.lang = v.lang; } }
+    u.volume = 1;      // as loud as the phone allows
+    u.pitch = 0.75;    // lower = more disappointed and stern
+    u.rate = 0.85;     // drawn out: "Mon... Dieu!"
+    let done = false;
+    const finish = () => { if (done) return; done = true; clearTimeout(guard); resolve(); };
+    const guard = setTimeout(finish, 2500 + text.length * 110);
+    u.onend = finish; u.onerror = finish;
+    try { window.speechSynthesis.speak(u); } catch { finish(); }
+  });
 }

@@ -45,56 +45,67 @@ export function explainMove(game, review, i, perspective, report = null, { short
     if (prev && prev.captured && prev.to === ply.to) return; // just taking back
     const line = [{ from: ply.from, to: ply.to, promotion: ply.promotion }, ...reply];
     const g = gainAlongLine(ply.before, line, mover, 6);
-    if (g && g.biggest && g.biggest !== 'p') parts.push(`It wins ${mover === perspective || !perspective ? (perspective ? 'their' : 'the') : 'the'} ${nameOf(g.biggest)}${g.movesLater > 1 ? ` within ${g.movesLater} moves` : ''}${reply.length ? `: ${lineText(ply.before, [ply.san, ...reply.slice(0, 5).map((x) => x.san)])}` : ''}.`);
+    if (g && g.biggest && g.biggest !== 'p') parts.push(`It wins ${mover === perspective || !perspective ? (perspective ? 'their' : 'the') : 'the'} ${nameOf(g.biggest)}${g.movesLater > 1 ? ` within ${g.movesLater} moves` : ''}.`);
   }
+
+  const P = (san) => plainMove(san); // "knight to f3" instead of "Nf3"
+  let why = [];
+  const you2 = you || !perspective;     // talking to the player directly?
+  const Your = you ? 'Your' : `${sideName(mover)}'s`;
 
   switch (m.cls) {
     case 'book': {
-      const nm = review.opening ? ` This is part of the ${review.opening.replace(/^[A-E]\d\d /, '')}.` : '';
-      parts.push(`${ply.san} is a well-known opening move.${nm}`);
+      const nm = review.opening ? ` It's part of the ${review.opening.replace(/^[A-E]\d\d /, '')}.` : '';
+      parts.push(`${cap(P(ply.san))}: a normal opening move.${nm}`);
       break;
     }
     case 'forced':
-      parts.push(`${ply.san} was the only legal move.`);
+      parts.push(`${cap(P(ply.san))} was the only legal move.`);
       break;
     case 'brilliant': {
       const hp = hangingPieces(ply.after, mover)[0];
-      const what = hp ? `the ${nameOf(hp.type)} on ${hp.square}` : 'material';
-      parts.push(pick([`Brilliant! ${ply.san} gives up ${what}, and it works.`, `What a find! ${ply.san} sacrifices ${what} for a strong attack.`], seed));
-      if (replyLineText && hp && reply[0] && reply[0].to === hp.square) parts.push(`If ${oppSubj === 'you' ? 'you take' : opp + ' takes'}, the follow-up is strong: ${replyLineText}.`);
-      else if (replyLineText) parts.push(`Best play continues: ${replyLineText}.`);
+      const what = hp ? `the ${nameOf(hp.type)}` : 'material';
+      parts.push(pick([`Brilliant! ${cap(P(ply.san))} gives away ${what} on purpose, and it works.`, `What a find! ${cap(P(ply.san))} sacrifices ${what} for a winning attack.`], seed));
+      if (reply[0]) parts.push(`Tap "Show follow-up" to see why taking it doesn't work for ${you ? 'them' : opp}.`);
       break;
     }
     case 'great':
-      parts.push(pick([`Great move! ${ply.san} was the only move that keeps things going well.`, `Great find. Every other move was clearly worse than ${ply.san}.`], seed));
+      parts.push(pick([`Great move! ${cap(P(ply.san))} was the only move that keeps things going well.`, `Great find. Every other move was clearly worse than ${P(ply.san)}.`], seed));
       winsNote();
       break;
     case 'best': {
-      if (m.terminal === 'checkmate') { parts.push(`${ply.san} is checkmate! Game over.`); break; }
-      parts.push(pick([`${ply.san} is the best move here.`, `${ply.san} is exactly what the engine wanted.`, `Spot on: ${ply.san} is the best move.`], seed));
+      if (m.terminal === 'checkmate') { parts.push(`${cap(P(ply.san))}. Checkmate! Game over.`); break; }
+      parts.push(pick([`${cap(P(ply.san))}. That's the best move.`, `${cap(P(ply.san))}. Exactly what a strong player would play.`, `Spot on: ${P(ply.san)} is the best move.`], seed));
       winsNote();
       const mi = mateIn(review.evals[i + 1].ev, mover);
-      if (mi && mi.forMe && mi.n > 0) { parts.push(`${subj === 'You' ? 'You have' : subj + ' has'} a forced checkmate in ${mi.n}.`); return finish(); }
+      if (mi && mi.forMe && mi.n > 0) { parts.push(`${you ? 'You have' : subj + ' has'} a forced checkmate in ${mi.n}.`); return finish(); }
       break;
     }
     case 'excellent':
-      parts.push(`${ply.san} is an excellent move.` + (bestSan && bestSan !== ply.san ? ` ${bestSan} was just a tiny bit better.` : ''));
+      parts.push(`${cap(P(ply.san))}. A strong move.` + (bestSan && bestSan !== ply.san ? ` ${cap(P(bestSan))} was only a tiny bit better.` : ''));
       break;
     case 'good':
-      parts.push(`${ply.san} is a decent move.` + (bestSan ? ` ${bestSan} was a little stronger.` : ''));
+      if (m.human === 'kept_queens') parts.push(`${cap(P(ply.san))} is fine. The engine wanted to trade queens here, but keeping the queens on is a perfectly good human choice. It keeps the game rich and gives you more chances.`);
+      else if (m.human === 'nitpick') parts.push(`${cap(P(ply.san))} is a good, solid move. The engine slightly prefers ${P(bestSan || '')}, but nothing is lost here.`.replace(' prefers ,', ','));
+      else parts.push(`${cap(P(ply.san))} is OK.` + (bestSan ? ` ${cap(P(bestSan))} was a bit stronger.` : ''));
       break;
     default: {
       const lead = {
-        inaccuracy: `${ply.san} is an inaccuracy.`,
-        mistake: `${ply.san} is a mistake.`,
-        blunder: `${ply.san} is a blunder.`,
-        miss: `${ply.san} misses a win.`,
-      }[m.cls] || `${ply.san}.`;
-      parts.push(lead);
-      parts.push(...reasons(ply, m, review, i, { subj, opp, oppSubj, you, best, reply, bestSan, bestLineText: short ? '' : bestLineText, replyLineText: short ? '' : replyLineText, mover, nameOf }));
+        inaccuracy: pick(['A small slip.', 'Not the best here.'], seed),
+        mistake: pick(['This one hurts.', 'This is a mistake.'], seed),
+        blunder: pick(['Ouch, this is a blunder.', 'Careful, this is a big mistake.'], seed),
+        miss: 'You had a winning chance here and let it go.',
+      }[m.cls] || '';
+      parts.push(`${cap(P(ply.san))}. ${m.cls === 'miss' && !you2 ? `${subj} had a winning chance here and let it go.` : lead}`);
+      why = reasons(ply, m, review, i, { subj, opp, oppSubj, you, best, reply, bestSan, mover, nameOf, P });
+      parts.push(...why);
       if (report && you) {
         const hit = (report.patterns || []).find((p) => (m.tags || []).some((t) => t.tag === p.tag && t.tag !== 'positional'));
-        if (hit) parts.push(`Careful, this is one of your habits: ${hit.title.toLowerCase()}, seen in ${hit.games} of your last ${report.games} games. Tip: ${hit.tip}`);
+        if (hit) {
+          const note = `This is one of your habits: ${hit.title.toLowerCase()}, seen in ${hit.games} of your last ${report.games} games.`;
+          parts.push(`${note} Tip: ${hit.tip}`);
+          why.push(note);
+        }
       }
     }
   }
@@ -107,7 +118,8 @@ export function explainMove(game, review, i, perspective, report = null, { short
   return finish();
   function finish() { return {
     title: label.name,
-    text: parts.join(' '),
+    text: parts.join(' ').replace(/\s+/g, ' ').trim(),
+    why: why.join(' '),
     cls: m.cls,
     bestSan,
     bestLine: best,
@@ -117,17 +129,33 @@ export function explainMove(game, review, i, perspective, report = null, { short
   }; }
 }
 
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** "Nf3" -> "knight to f3", "exd5" -> "pawn takes d5", "O-O" -> "castling kingside". */
+export function plainMove(san) {
+  if (!san) return '';
+  const tail = san.includes('#') ? ' for checkmate' : san.includes('+') ? ' with check' : '';
+  if (/^(O-O-O|0-0-0)/.test(san)) return 'castling queenside' + tail;
+  if (/^(O-O|0-0)/.test(san)) return 'castling kingside' + tail;
+  const m = /^([NBRQK])?([a-h])?([1-8])?(x)?([a-h][1-8])(=([NBRQ]))?/.exec(san);
+  if (!m) return san;
+  const piece = m[1] ? SPOKEN[m[1]] : 'pawn';
+  let s = `${piece} ${m[4] ? 'takes' : 'to'} ${m[5]}`;
+  if (m[7]) s += `, becoming a ${SPOKEN[m[7]]}`;
+  return s + tail;
+}
+
 function reasons(ply, m, review, i, ctx) {
-  const { subj, opp, oppSubj, you, best, reply, bestSan, bestLineText, replyLineText, mover, nameOf } = ctx;
+  const { subj, opp, oppSubj, you, best, reply, bestSan, mover, nameOf, P } = ctx;
   const out = [];
   const tags = m.tags && m.tags.length ? m.tags : [];
   const your = you ? 'your' : `${subj}'s`;
-  const yourP = you ? 'You' : subj;
-  const theyName = oppSubj === 'you' ? 'you' : opp;
+  const they = oppSubj === 'you' ? 'you' : you ? 'they' : opp;
+  const them = oppSubj === 'you' ? 'you' : you ? 'them' : opp;
   const theirs = oppSubj === 'you' ? 'your' : 'their';
-  const winWhat = (t) => (t.piece ? `${theirs === 'your' ? 'your' : 'their'} ${nameOf(t.piece)}` : t.gain >= 3 ? 'a piece' : 'material');
-  // (gainAlongLine already names only what is really won, not pieces that were just traded)
-  const laterText = (k) => (k <= 1 ? 'straight away' : `${k} moves later`);
+  const winWhat = (t) => (t.piece ? `${theirs} ${nameOf(t.piece)}` : t.gain >= 3 ? 'a piece' : 'some material');
+  const laterText = (k) => (k <= 1 ? 'right away' : `${k} moves later`);
+  const better = bestSan ? cap(P(bestSan)) : null;
   const used = new Set();
   const say = (tag) => {
     const t = tags.find((x) => x.tag === tag);
@@ -135,46 +163,47 @@ function reasons(ply, m, review, i, ctx) {
     used.add(tag);
     switch (tag) {
       case 'stalemate':
-        out.push(`It's stalemate: the other king has no legal move but is not in check, and that counts as a draw, even though ${you ? 'you were' : subj + ' was'} winning.`);
-        if (bestSan) out.push(`${bestSan} would have kept the win.`);
+        out.push(`That's stalemate: their king can't move but isn't in check, so the game is a draw, even though ${you ? 'you were' : subj + ' was'} winning.`);
+        if (better) out.push(`${better} would have kept the win. When you're way ahead, always leave the king a square to move to.`);
         break;
       case 'allowed_mate':
-        out.push(`It lets ${theyName} force checkmate in ${t.n}${t.by ? `, starting with ${t.by}` : ''}. Why: after that, ${your} king has no safe square left.`);
-        if (bestSan) out.push(`${bestSan} was needed to keep the king safe.`);
+        out.push(`This lets ${them} force checkmate in ${t.n}. ${cap(your)} king has no safe square left.`);
+        if (better) out.push(`${better} was needed to keep the king safe.`);
         break;
       case 'missed_mate':
-        out.push(`${yourP} had a forced checkmate in ${t.n}${bestLineText ? ': ' + bestLineText : ''}${bestLineText ? '' : `, starting with ${t.move}`}. Whatever the other side does, the king runs out of squares.`);
+        out.push(`${you ? 'You' : subj} had checkmate in ${t.n}, starting with ${P(t.move)}! Always look at every check first.`);
         break;
       case 'hung_piece':
-        out.push(`It leaves ${your} ${nameOf(t.piece)} on ${t.square} with no protection, so ${t.by} just takes it.`);
-        if (bestSan) out.push(`${bestSan} was safer.`);
+        out.push(`${cap(your)} ${nameOf(t.piece)} on ${t.square} has no defender, so ${they} can just take it with ${P(t.by)}.`);
+        if (better) out.push(`${better} was safer. Before every move, check: is everything still protected?`);
         break;
       case 'allowed_fork':
-        out.push(`It allows ${t.by}, a fork: one piece attacks ${your} ${nameOf(t.targets[0])} and ${nameOf(t.targets[1])} at the same time, and only one can be saved.`);
-        if (bestSan) out.push(`${bestSan} avoids that.`);
+        out.push(`This allows ${P(t.by)}, a fork: one piece attacks ${your} ${nameOf(t.targets[0])} and ${nameOf(t.targets[1])} at the same time, and only one can be saved.`);
+        if (better) out.push(`${better} avoids that.`);
         break;
       case 'allowed_pin':
-        out.push(`It allows ${t.by}, which pins ${your} ${nameOf(t.front)} to ${your} ${nameOf(t.back)}: the ${nameOf(t.front)} can't move away without exposing the ${nameOf(t.back)}, so it becomes a target.`);
+        out.push(`This allows ${P(t.by)}, which pins ${your} ${nameOf(t.front)}: if it moves, ${your} ${nameOf(t.back)} behind it is exposed.`);
+        if (better) out.push(`${better} was better.`);
         break;
       case 'missed_free_piece':
-        out.push(`${theyName === 'you' ? 'Your' : opp + "'s"} ${nameOf(t.piece)} on ${t.square} was unprotected. ${yourP} could have taken it for free with ${t.move}.`);
+        out.push(`${cap(theirs)} ${nameOf(t.piece)} on ${t.square} was free. ${cap(P(t.move))} would simply have won it.`);
         break;
       case 'missed_fork':
-        out.push(`${t.move} was a fork, attacking ${theirs} ${nameOf(t.targets[0])} and ${nameOf(t.targets[1])} at once.${bestLineText ? ` (${bestLineText})` : ''}`);
+        out.push(`${cap(P(t.move))} was a fork, attacking ${theirs} ${nameOf(t.targets[0])} and ${nameOf(t.targets[1])} at once.`);
         break;
       case 'missed_material':
-        out.push(`Better was ${t.move}.${bestLineText ? ` After ${bestLineText},` : ' With it,'} ${you ? 'you' : subj} would win ${winWhat(t)} ${laterText(t.movesLater)}.`);
+        out.push(`${cap(P(t.move))} would have won ${winWhat(t)} ${laterText(t.movesLater)}.`);
         break;
       case 'lost_material':
-        out.push(`After ${t.by}, ${theyName} ${theyName === 'you' ? 'win' : 'wins'} ${t.piece ? `${your} ${nameOf(t.piece)}` : 'material'} ${laterText(t.movesLater)}${replyLineText ? ': ' + replyLineText : ''}.`);
-        if (bestSan) out.push(`${bestSan} was better.`);
+        out.push(`After ${P(t.by)}, ${they} win${they === 'they' || they === 'you' ? '' : 's'} ${t.piece ? `${your} ${nameOf(t.piece)}` : 'material'} ${laterText(t.movesLater)}.`);
+        if (better) out.push(`${better} was better.`);
         break;
       case 'missed_win':
-        out.push(`${you ? 'You were' : subj + ' was'} winning here, but this lets ${theyName} back into the game.${bestSan ? ` ${bestSan} keeps the advantage.` : ''}`);
+        out.push(`${you ? 'You were' : subj + ' was'} winning, but this lets ${them} back into the game.${better ? ` ${better} keeps the advantage.` : ''}`);
         break;
       case 'positional':
-        out.push(`No piece is lost right away, but ${bestSan ? `${bestSan} was stronger${bestLineText ? ` (${bestLineText})` : ''}` : 'there was a stronger move'}. This move hands ${theyName} the easier position.`);
-        if (reply[0]) out.push(`${oppSubj === 'you' ? 'Your' : opp + "'s"} best reply is ${reply[0].san}.`);
+        out.push(`Nothing is lost right away, but this makes ${your} position harder to play.${better ? ` ${better} was the cleaner move.` : ''}`);
+        if (reply[0]) out.push(`Watch out for ${P(reply[0].san)} next.`);
         break;
       default: return false;
     }
@@ -187,11 +216,11 @@ function reasons(ply, m, review, i, ctx) {
   if (!out.length) say('missed_win');
   if (!out.length) say('positional');
   if (!out.length) {
-    if (bestSan) out.push(`The best move was ${bestSan}${best.length > 1 && bestLineText ? ` (${bestLineText})` : ''}.`);
-    if (reply[0]) out.push(`${oppSubj === 'you' ? 'Your' : opp + "'s"} best reply is ${reply[0].san}.`);
+    if (better) out.push(`${better} was the better move.`);
+    if (reply[0]) out.push(`Watch out for ${P(reply[0].san)} next.`);
   }
   const tt = tags.find((x) => x.tag === 'time_trouble');
-  if (tt) out.push(`${you ? 'You' : subj} had only ${Math.round(tt.clock)} seconds left, which makes slips like this much more likely.`);
+  if (tt) out.push(`${you ? 'You' : subj} had only ${Math.round(tt.clock)} seconds left, and that's when slips happen. Save time on the easy moves.`);
   return out;
 }
 
@@ -219,30 +248,14 @@ export function gameSummaryText(game, review, perspective) {
 const SPOKEN = { N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
 
 /** "Nxe5+" -> "knight takes e5, check" */
-export function sanToSpeech(san) {
-  if (!san) return '';
-  if (/^O-O-O/.test(san) || /^0-0-0/.test(san)) return 'castles queenside' + (san.includes('#') ? ', checkmate' : san.includes('+') ? ', check' : '');
-  if (/^O-O/.test(san) || /^0-0/.test(san)) return 'castles kingside' + (san.includes('#') ? ', checkmate' : san.includes('+') ? ', check' : '');
-  const m = /^([NBRQK])?([a-h])?([1-8])?(x)?([a-h][1-8])(=([NBRQ]))?([+#])?/.exec(san);
-  if (!m) return san;
-  const words = [];
-  if (m[1]) words.push(SPOKEN[m[1]]);
-  else if (m[2] && m[4]) words.push(m[2]);
-  if (m[1] && (m[2] || m[3])) words.push((m[2] || '') + (m[3] || ''));
-  if (m[4]) words.push('takes');
-  words.push(m[5]);
-  if (m[7]) words.push('promotes to', SPOKEN[m[7]]);
-  if (m[8] === '+') words.push(', check');
-  if (m[8] === '#') words.push(', checkmate');
-  return words.join(' ').replace(' ,', ',');
-}
+export function sanToSpeech(san) { return plainMove(san); }
 
 /** Convert coach text with chess notation into something a voice can read naturally. */
 export function textToSpeech(text) {
   return text
     .replace(/\b\d+\.\.\.\s*/g, '')
     .replace(/\b\d+\.\s+/g, '')
-    .replace(/(O-O-O|O-O|[NBRQK]?[a-h]?[1-8]?x?[a-h][1-8](?:=[NBRQ])?[+#]?)/g, (s) => sanToSpeech(s))
+    .replace(/(O-O-O|O-O|[NBRQK]?[a-h]?[1-8]?x?[a-h][1-8](?:=[NBRQ])?[+#]?)/g, (s) => (/^[a-h][1-8]$/.test(s) ? s : sanToSpeech(s)))
     .replace(/!!/g, '')
     .replace(/\s+/g, ' ')
     .trim();

@@ -40,6 +40,9 @@ function tone({ freq = 300, dur = 0.07, type = 'triangle', gain = 0.18, delay = 
 }
 
 /** kind: move | capture | check | castle | end | good | bad */
+/** Plays even when move sounds are off (used by the Mon Dieu switch, which has its own setting). */
+export function playAlways(kind) { const was = enabled; enabled = true; try { play(kind); } finally { enabled = was; } }
+
 export function play(kind) {
   if (!enabled) return;
   switch (kind) {
@@ -49,6 +52,13 @@ export function play(kind) {
     case 'end': tone({ freq: 523, dur: 0.18, type: 'sine', gain: 0.12 }); tone({ freq: 392, dur: 0.3, type: 'sine', gain: 0.12, delay: 0.16 }); break;
     case 'good': tone({ freq: 660, dur: 0.12, type: 'sine', gain: 0.12 }); tone({ freq: 990, dur: 0.18, type: 'sine', gain: 0.12, delay: 0.1 }); break;
     case 'bad': tone({ freq: 300, dur: 0.22, type: 'sine', gain: 0.12, slide: 0.7 }); break;
+    case 'drama': // "dun-dun-DUUUN" before Mon Dieu
+      tone({ freq: 196, dur: 0.16, type: 'sawtooth', gain: 0.22 });
+      tone({ freq: 185, dur: 0.16, type: 'sawtooth', gain: 0.22, delay: 0.2 });
+      tone({ freq: 147, dur: 0.75, type: 'sawtooth', gain: 0.28, delay: 0.42, slide: 0.94 });
+      tone({ freq: 73, dur: 0.75, type: 'square', gain: 0.14, delay: 0.42, slide: 0.94 });
+      tone({ freq: 400, dur: 0.3, noise: true, gain: 0.45, delay: 0.42 });
+      break;
     default: tone({ freq: 1500, dur: 0.06, noise: true, gain: 0.4 });
   }
 }
