@@ -111,7 +111,8 @@ async function play(msg, my) {
   // queueing it: queued audio would otherwise play later "out of nowhere".
   if (c.state !== 'running') {
     try { await Promise.race([c.resume(), new Promise((r) => setTimeout(r, 800))]); } catch { /* ignore */ }
-    if (c.state !== 'running' || my !== token) return;
+    if (my !== token) return;
+    if (c.state !== 'running') throw new Error('sound is paused'); // let the phone voice say it instead
   }
   return new Promise((resolve) => {
     if (my !== token) { resolve(); return; }

@@ -16,6 +16,10 @@ const P = {
   cross: '<path d="M7 7l10 10M17 7L7 17"/>',
   arrow: '<path d="M5 12h13M13 7l5 5-5 5"/>',
   book: '<path d="M4.5 5.5c2.3-.9 4.6-.9 7.5.8 2.9-1.7 5.2-1.7 7.5-.8v12.5c-2.3-.9-4.6-.9-7.5.8-2.9-1.7-5.2-1.7-7.5-.8z"/><path d="M12 6.3v12.5"/>',
+  chat: '<path d="M5 5.5h14a1.5 1.5 0 011.5 1.5v8.5a1.5 1.5 0 01-1.5 1.5H10l-4.5 3.5V17H5a1.5 1.5 0 01-1.5-1.5V7A1.5 1.5 0 015 5.5z"/>',
+  puzzle: '<path d="M10 4.5h4v2.2a1.8 1.8 0 103.3 1.3h2.2v4h-2.2a1.8 1.8 0 10-1.3 3.3v4.2h-4v-2.2a1.8 1.8 0 10-3.3-1.3H4.5v-4h2.2a1.8 1.8 0 101.3-3.3V4.5z"/>',
+  board: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><rect x="4" y="4" width="8" height="8" fill="currentColor" stroke="none" opacity=".35"/><rect x="12" y="12" width="8" height="8" fill="currentColor" stroke="none" opacity=".35"/>',
+  bulb: '<path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 00-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0012 3.5z"/>',
   target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
 };
 

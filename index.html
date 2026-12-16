@@ -134,6 +134,7 @@
       <div class="switches">
         <label class="switch"><input id="sw-mistakes" type="checkbox"><span class="track"><span class="thumb"></span></span><span class="sw-text">Mistakes only</span></label>
         <label class="switch"><input id="sw-voice" type="checkbox"><span class="track"><span class="thumb"></span></span><span class="sw-text">Coach voice</span></label>
+        <button id="ask-coach-btn" class="btn small primary ask-coach-btn" type="button">Talk to coach</button>
       </div>
       <nav class="navbar" aria-label="Move controls">
         <button id="nav-flip" class="nav-btn" type="button" aria-label="Flip board" data-icon="flip"></button>
@@ -157,7 +158,60 @@
       <div id="panel-engine" class="tab-panel" data-panel="engine" hidden></div>
       <div id="panel-share" class="tab-panel" data-panel="share" hidden></div>
     </section>
+    <!-- Train: your plan, puzzles, openings, replay your losses -->
+    <section id="train" class="screen" hidden>
+      <div id="train-body"></div>
+    </section>
+
+    <!-- Puzzle / opening practice / play-on board -->
+    <section id="pz" class="screen" hidden>
+      <div class="pz-head">
+        <div>
+          <h2 id="pz-title" class="pz-title"></h2>
+          <p id="pz-sub" class="pz-sub"></p>
+        </div>
+        <span id="pz-count" class="pill"></span>
+      </div>
+      <div class="board-row pz-board-row">
+        <div id="pz-evalbar" class="evalbar" aria-hidden="true" hidden>
+          <div id="pz-evalbar-white" class="evalbar-white"></div>
+          <span id="pz-evalbar-text" class="evalbar-text"></span>
+        </div>
+        <div id="pz-board" class="board-root"></div>
+      </div>
+      <div id="pz-msg" class="coach pz-msg" aria-live="polite"></div>
+      <div id="pz-actions" class="pz-actions"></div>
+      <section id="pz-chat" class="pz-chat card" aria-label="Talk to your coach">
+        <h3 class="pz-chat-title">Talk to your coach</h3>
+        <div id="pz-chat-log" class="chat-log" aria-live="polite"></div>
+        <div id="pz-chat-chips" class="chat-chips"></div>
+        <form id="pz-chat-form" class="chat-form" autocomplete="off">
+          <label for="pz-chat-input" class="sr-only">Your question</label>
+          <input id="pz-chat-input" type="text" maxlength="300" placeholder='e.g. "why is that the answer?"'>
+          <button class="btn primary" type="submit">Send</button>
+        </form>
+      </section>
+    </section>
+
+    <!-- Coach: chat that knows your games and puzzles -->
+    <section id="coachscreen" class="screen" hidden>
+      <div class="hero"><h2 class="hero-title">Your coach</h2><p class="hero-lead">Ask what to work on, why you lose, or argue about a move. Answers come from your own games, your puzzles and Stockfish.</p></div>
+      <div id="coach-context" class="card coach-context"></div>
+      <div id="coach-log" class="chat-log coach-log" aria-live="polite"></div>
+      <div id="coach-chips" class="chat-chips"></div>
+      <form id="coach-form" class="chat-form" autocomplete="off">
+        <label for="coach-input" class="sr-only">Your question</label>
+        <input id="coach-input" type="text" maxlength="300" placeholder='e.g. "what should I practise?"'>
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+    </section>
   </main>
+
+  <nav id="appbar" class="appbar" aria-label="Sections">
+    <button class="appbar-btn" type="button" data-go="home"><span data-icon="board"></span><span>Games</span></button>
+    <button class="appbar-btn" type="button" data-go="train"><span data-icon="puzzle"></span><span>Train</span></button>
+    <button class="appbar-btn" type="button" data-go="coachscreen"><span data-icon="chat"></span><span>Coach</span></button>
+  </nav>
 
   <dialog id="settings-dialog" class="dialog">
     <h2>Settings</h2>
@@ -212,7 +266,7 @@
       <button id="set-lock" class="btn ghost" type="button">Lock app</button>
       <button id="settings-close" class="btn primary" type="button">Done</button>
     </div>
-    <p class="fine">Version 2.4. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
+    <p class="fine">Version 3.0. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Puzzles: Lichess puzzle database (CC0). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
   </dialog>
 
 

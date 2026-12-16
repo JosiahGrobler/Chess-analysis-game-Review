@@ -213,7 +213,11 @@ function reasons(ply, m, review, i, ctx) {
         if (better) out.push(`${better} keeps everything protected.`);
         break;
       case 'missed_pawn':
-        out.push(`${better || cap(P(t.move))} would have won a pawn${t.square ? ` (the one on ${t.square})` : ''}${t.square ? ' a few moves later' : ' once the trades are done'}.`);
+        {
+          const dest = ((String(t.move || bestSan || '').match(/[a-h][1-8]/g) || []).pop()) || '';
+          const now = t.square && dest === t.square;
+          out.push(`${better || cap(P(t.move))} would have won a pawn${t.square ? ` (the one on ${t.square})` : ''}${now ? ' straight away' : t.square ? ' a few moves later' : ' once the trades are done'}.`);
+        }
         break;
       case 'king_weakened':
         if (t.how === 'castling') out.push(`Moving the king here gives up castling, so ${your} king stays in the middle where it is easier to attack.${better ? ` ${better} keeps the king safe.` : ''}`);
@@ -221,8 +225,12 @@ function reasons(ply, m, review, i, ctx) {
         break;
       case 'pawn_damage': {
         const bits = [];
-        if (t.doubled && t.doubled.length) bits.push(`doubled pawns on the ${t.doubled[0]}-file`);
-        if (t.isolated && t.isolated.length) bits.push(`a lonely (isolated) pawn on the ${t.isolated[0]}-file`);
+        const same = t.doubled && t.doubled.length && t.isolated && t.isolated.includes(t.doubled[0]);
+        if (same) bits.push(`doubled pawns on the ${t.doubled[0]}-file with no pawns beside them to help`);
+        else {
+          if (t.doubled && t.doubled.length) bits.push(`doubled pawns on the ${t.doubled[0]}-file`);
+          if (t.isolated && t.isolated.length) bits.push(`a lonely (isolated) pawn on the ${t.isolated[0]}-file`);
+        }
         out.push(`This leaves ${you ? 'you' : subj} with ${bits.join(' and ')}, ${bits.length === 1 && !/doubled/.test(bits[0]) ? 'which is weak and hard to protect' : 'which are weak and hard to protect'} later.${better ? ` ${better} keeps the pawns healthy.` : ''}`);
         break;
       }
@@ -273,6 +281,12 @@ function reasons(ply, m, review, i, ctx) {
       const good = lineWords(ply.before, m.bestPv, 4);
       const mine = lineWords(ply.after, m.replyPv, 3);
       if (good || mine) out.push(`That's not the whole story: Stockfish counts the difference as about ${diff}.${mine ? ` After ${you ? 'your' : `${subj}'s`} move, ${they} can play ${mine}.` : ''}${good ? ` The better line goes ${good}.` : ''}`);
+    } else if (m.bestWin != null && m.afterWin != null) {
+      // a small-looking loss that changes the result: say so
+      const zone = (w) => (w >= 70 ? 'winning' : w <= 30 ? 'losing' : 'about level');
+      const a = zone(m.bestWin), b2 = zone(m.afterWin);
+      const P2 = you ? 'you' : subj;
+      if (a !== b2) out.push(`That matters more than it looks here: with ${better || 'the better move'} ${P2} would be ${a === 'about level' ? 'holding the balance' : a}, and now ${P2} ${you ? 'are' : 'is'} ${b2 === 'about level' ? 'only about level' : b2}.`);
     }
   }
   // say the better move once: "X was better. X would have won..." -> "X was better. It would have won..."

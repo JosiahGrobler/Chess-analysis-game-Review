@@ -4,7 +4,8 @@ import { h, fmtDate, fmtClock, CancelledError, epd } from './util.js';
 import * as db from './db.js';
 import { cleanUsername, isValidUsername, loadMonth, monthLabel, ChessComError, getStats } from './chesscom.js';
 import { milestone, levelNote } from './levels.js';
-import { parseMoveText, castleWhyNot, intentOf, moveFacts, checkMoveFacts, worryFacts, basicAnswer, aiMessages, cleanAiAnswer } from './coachchat.js';
+import { argue, isArgument } from './coachbrain.js';
+import { parseMoveText, namedMoveProblem, castleWhyNot, intentOf, moveFacts, checkMoveFacts, worryFacts, basicAnswer, aiMessages, cleanAiAnswer } from './coachchat.js';
 import { loadAi, aiState, aiProgress, onAiChange, askAi, aiSupported } from './llm.js';
 import { parsePgn, uciLineToSan, lineText } from './pgn.js';
 import { Board, badgeIcon } from './board.js';
@@ -23,6 +24,7 @@ import { textToSpeech, plainMove } from './coach.js';
 const PM = (san) => san ? plainMove(san) : '';
 const CPM = (san) => { const t = PM(san); return t ? t[0].toUpperCase() + t.slice(1) : t; };
 import { icon } from './icons.js';
+import { initTrain, renderTrain, renderCoachScreen, startPuzzles, askPz, answerOnBoard, _T, _boardMove } from './trainui.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
 
 // ---------- settings ----------
@@ -686,9 +688,10 @@ async function runStep() {
     await sp;
   }
   // give time to look at the board (and to read when the voice is off)
-  const minTime = settings.coachVoice && canSpeak() ? 900 : Math.max(2200, wordy(st.text).length * 55);
-  const wait = Math.max(500, minTime - (Date.now() - started));
-  await new Promise((r) => { L.timer = setTimeout(r, settings.coachVoice && canSpeak() ? 700 : wait); });
+  // (with the voice on, also never less than the time the sentence takes to say: some phones cut speech short)
+  const minTime = settings.coachVoice && canSpeak() ? Math.min(12000, 400 + wordy(st.text).length * 55) : Math.max(2200, wordy(st.text).length * 55);
+  const wait = Math.max(settings.coachVoice && canSpeak() ? 700 : 500, minTime - (Date.now() - started));
+  await new Promise((r) => { L.timer = setTimeout(r, wait); });
   if (S.line !== L || my !== L.token || !L.playing || S.mode !== 'line') return;
   if (L.idx < L.steps.length - 1) { L.idx++; runStep(); }
   else {
@@ -978,7 +981,13 @@ async function askCoach(question) {
     let intent = intentOf(q);
     const typed = parseMoveText(g.plies[p].before, q);
     let check = null, worry = null;
-    if (intent === 'worry') {
+    let argued = null;
+    if (isArgument(q) && intent !== 'worry' && r.moves[p]) {
+      thinking.querySelector('.mtext').textContent = 'Fair enough, let me check that properly with Stockfish…';
+      const pl = g.plies[p];
+      argued = await argue({ startFen: g.startFen, prefix: g.plies.slice(0, p).map((x) => x.uci), fen: pl.before, color: pl.color, suggested: r.moves[p].bestUci || pl.uci, played: pl.uci }, q, { level: settings.level, parseMoveText, namedMoveProblem });
+      intent = 'argue';
+    } else if (intent === 'worry') {
       thinking.querySelector('.mtext').textContent = 'Checking that with Stockfish…';
       worry = await worryFacts(g, r, p, q, settings.level, S.perspective);
     } else if (typed && (intent === 'whatif' || intent === 'general' || intent === 'better')) {
@@ -989,11 +998,11 @@ async function askCoach(question) {
     if (S.chat !== C) return;
     const castle = !typed ? castleWhyNot(g.plies[p].before, q) : '';
     if (castle && intent !== 'worry') intent = 'whatif';
-    const facts = base.facts.concat(check ? check.facts : [], worry ? worry.facts : [], castle ? [`Castling: ${castle}`] : []);
+    const facts = base.facts.concat(check ? check.facts : [], worry ? worry.facts : [], castle ? [`Castling: ${castle}`] : [], argued ? argued.facts : []);
     const rating = g[S.perspective === 'b' ? 'black' : 'white'].rating;
     const unclear = !typed && /\b(knight|bishop|rook|queen|king|pawn|castl)|\b[a-h][1-8]\b/i.test(q);
     if (unclear && intent === 'general') intent = 'whatif';
-    const ctx = { ...base, check, worry, castle, unclear, p, game: g, review: r, ms: milestone(rating), bestDesc: (base.facts.find((f) => f.startsWith('Better move:')) || '').replace(/^Better move: [^(]*\(?/, '').replace(/\)\.?$/, '.').replace(/^You (move|play) the \w+ to [a-h][1-8]\.\s*/, '') };
+    const ctx = { ...base, question: q, moveProblem: !typed ? namedMoveProblem(g.plies[p].before, q) : '', check, worry, castle, unclear, p, game: g, review: r, ms: milestone(rating), bestDesc: (base.facts.find((f) => f.startsWith('Better move:')) || '').replace(/^Better move: [^(]*\(?/, '').replace(/\)\.?$/, '.').replace(/^You (move|play|take)s? [^.]*\.\s*/, '') };
     let answer = null, src = 'Built-in coach · facts from Stockfish';
     if (aiState() === 'ready') {
       thinking.classList.remove('thinking');
@@ -1004,7 +1013,7 @@ async function askCoach(question) {
         if (answer) src = 'AI coach · facts from Stockfish';
       } catch { answer = null; }
     }
-    if (!answer) answer = basicAnswer(intent, ctx);
+    if (!answer) answer = argued ? argued.text : basicAnswer(intent, ctx);
     thinking.classList.remove('thinking');
     thinking.querySelector('.mtext').textContent = answer;
     thinking.appendChild(h('span', { class: 'src', text: src }));
@@ -1111,7 +1120,16 @@ function toggleAutoplay() {
       if (run.stop || S.autoplay !== run || S.mode !== 'main') break;
       const np = S.ply + 1;
       // with the coach voice on, the next move waits until the coach has finished talking
-      await goto(np, { say: !S.perspective || isMine(np) });
+      const say = !S.perspective || isMine(np);
+      const t0 = Date.now();
+      await goto(np, { say });
+      // Never race ahead of the coach: if the voice finished suspiciously fast (a phone that skips
+      // or cuts speech), wait about as long as the sentence takes to say before the next move.
+      if (say && settings.coachVoice && canSpeak() && S.review) {
+        const need = Math.min(12000, 400 + spokenCoachText().length * 55);
+        const left = need - (Date.now() - t0);
+        if (left > 0) await new Promise((r) => setTimeout(r, left));
+      }
     }
     if (S.autoplay === run) { S.autoplay = null; renderNav(); }
   })();
@@ -1317,11 +1335,19 @@ function renderAll(animate = true) {
 
 // ---------- screens ----------
 function showScreen(name) {
-  $('home').hidden = name !== 'home';
-  $('review').hidden = name !== 'review';
-  $('report').hidden = name !== 'report';
-  $('back-btn').hidden = name === 'home';
+  for (const id of ['home', 'review', 'report', 'train', 'pz', 'coachscreen']) $(id).hidden = name !== id;
+  const top = ['home', 'train', 'coachscreen'].includes(name);
+  $('back-btn').hidden = top;
+  $('appbar').hidden = !top;
+  for (const b of document.querySelectorAll('.appbar-btn')) b.classList.toggle('active', b.dataset.go === name);
   document.body.dataset.screen = name;
+  if (name === 'train') renderTrain();
+  if (name === 'coachscreen') renderCoachScreen();
+  window.scrollTo(0, 0);
+}
+function goBack() {
+  if (document.body.dataset.screen === 'pz') { stopEverything(); showScreen('train'); return; }
+  goHome();
 }
 
 function goHome() {
@@ -1362,7 +1388,7 @@ async function collectReportGames(count) {
   // newest games first; load older months (one at a time) until we have enough
   let mine = S.games.filter((g) => g.supported && g.me && g.pgn);
   let extra = 0;
-  while (mine.length < count && S.hasOlder && extra < 4) {
+  while (mine.length < count && S.hasOlder && extra < (count >= 40 ? 12 : 4)) {
     extra++;
     await loadGames(S.monthIndex - 1);
     mine = S.games.filter((g) => g.supported && g.me && g.pgn);
@@ -1370,11 +1396,11 @@ async function collectReportGames(count) {
   return mine.slice(0, count);
 }
 
-async function runReport() {
+async function runReport(forced = null, { onDone = null } = {}) {
   if (!S.user) return;
   stopEverything();
-  const count = Number($('report-size').value) || 15;
-  settings.reportSize = count; saveSettings();
+  const count = forced || Number($('report-size').value) || 15;
+  if (!forced) { settings.reportSize = count; saveSettings(); }
   const job = ++S.reportJob;
   showScreen('report');
   $('report-body').textContent = '';
@@ -1412,10 +1438,12 @@ async function runReport() {
     const report = buildReport(S.user, entries);
     report.refs = Object.fromEntries(entries.map((e) => [e.game.id, { ...S.games.find((x) => x.id === e.game.id) }]));
     await db.put('kv', `report:${S.user}`, report);
+    if (count >= 40) await db.put('kv', `report50:${S.user}`, report);
     S.report = report;
     $('report-progress').hidden = true;
     keepAwake(false);
     play('good');
+    if (onDone) { onDone(report); return; }
     renderReport(report);
   } catch (e) {
     keepAwake(false);
@@ -1583,7 +1611,18 @@ function startApp() {
   $('report-cancel').addEventListener('click', () => { S.reportJob++; engine.cancelAll(); keepAwake(false); goHome(); });
   $('pgn-form').addEventListener('submit', submitPastedPgn);
   $('pgn-cancel').addEventListener('click', () => $('pgn-dialog').close());
-  $('back-btn').addEventListener('click', goHome);
+  $('back-btn').addEventListener('click', goBack);
+  for (const b of document.querySelectorAll('.appbar-btn')) b.addEventListener('click', () => { unlockAudio(); if (b.dataset.go === 'home') goHome(); else { stopEverything(); showScreen(b.dataset.go); } });
+  $('ask-coach-btn').addEventListener('click', () => { unlockAudio(); if (S.game) openChat(Math.max(0, S.ply)); });
+  initTrain({
+    settings, canSpeak, speak,
+    user: () => S.user, games: () => S.games,
+    myRating: () => (S.userRating && S.userRating.rating) || null,
+    show: showScreen, stopOthers: stopEverything,
+    reviewKey: (id, me) => reviewKey(id, settings.level, me),
+    runReport,
+    levelText: () => { const ms = milestone(S.userRating && S.userRating.rating); return ms && ms.next ? `You're ${ms.toGo} points from ${ms.next}. At your level the key is: ${ms.level.focus[0]}` : ''; },
+  });
   $('settings-btn').addEventListener('click', openSettings);
   $('mode-banner-exit').addEventListener('click', exitSandbox);
   $('nav-first').addEventListener('click', () => { stopAutoplay(); if (S.mode !== 'main') exitSandbox(); goto(-1); });
@@ -1620,6 +1659,7 @@ function startApp() {
 }
 
 if (isUnlocked()) startApp(); else showGate();
+window.__boardMove = (f, t, p) => _boardMove(f, t, p);
 
 // for automated tests only
-window.__jcr = { startLesson, storyGo, openChat, askCoach, get orientation() { return board && board.orientation; }, S, settings, isMonDieuMove, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };
+window.__jcr = { startPuzzles, askPz, answerOnBoard, T: _T, showScreen, startLesson, storyGo, openChat, askCoach, get orientation() { return board && board.orientation; }, S, settings, isMonDieuMove, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };

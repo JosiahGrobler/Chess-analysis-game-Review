@@ -51,6 +51,8 @@ export function parseMoveText(fen, text) {
     const cands = legal.filter((x) => x.piece === piece && x.to === to);
     if (cands.length >= 1) return cands[0];
   }
+  // a piece was named but it can't go to that square: don't guess another piece
+  if (/\b(knight|horse|night|bishop|rook|tower|queen|king)\b[^a-h]*?\b[a-h][1-8]\b/.test(words)) return null;
   // 4. a bare square: the only piece that can go there (pawn first)
   const sq = words.match(/\b([a-h][1-8])\b/g) || [];
   for (const s of sq) {
@@ -70,6 +72,7 @@ export function intentOf(q) {
   if (/\bwhy\b/.test(t)) return 'why';
   if (/what (if|about)|instead of|could i (have )?play|can i play|should i (have )?play .+\?|is .+ (good|bad|ok)|how about/.test(t)) return 'whatif';
   if (/\bwhy\b|what('?s| is| was) wrong|bad move|explain|mistake|blunder|inaccura/.test(t)) return 'why';
+  if (/get better|improve (my|at)|how (do|can) i improve|practi[cs]e|train/.test(t)) return 'improve';
   if (/better|best|should (i|have)|instead|right move|correct move/.test(t)) return 'better';
   if (/plan|idea|next|now what|what now|strateg|what do i do/.test(t)) return 'plan';
   if (/opening/.test(t)) return 'opening';
@@ -127,7 +130,7 @@ export async function checkMoveFacts(game, review, p, move, level, perspective) 
   const loss = Math.max(0, m.bestWin - afterWin);
   const verdict = mv.lan === m.bestUci || loss < 2 ? 'as good as the best move' : loss < 5 ? 'a good move' : loss < 10 ? 'playable, but a bit worse than the best move' : loss < 20 ? 'a mistake' : 'a big mistake';
   const d = describeMove(ply.before, mv.from + mv.to + (mv.promotion || ''), perspective);
-  const what = d ? d.text.replace(/^You (move|take|castle)s? /, (x, v) => `It ${v}s `).replace(/^It castles/, 'It castles') : '';
+  const what = d ? d.text.replace(/^You (move|take|castle)s? /, (x, v) => `It ${v}s `).replace(/^It castles/, 'It castles').replace(/^It moves the \w+ to [a-h][1-8]\.\s*/, '') : '';
   const whatUseful = what && !/^It moves the \w+ to [a-h][1-8]\.$/.test(what) ? what : '';
   let answerText = null;
   if (reply && reply[0]) { const rd = describeMove(c.fen(), reply[0], perspective); if (rd) answerText = rd.text.replace(/^Your opponent /, 'They ').replace(/^They (\w+)/, (x, v) => `They would ${v.replace(/s$/, '')}`); }
@@ -185,15 +188,30 @@ export async function worryFacts(game, review, p, question, level, perspective) 
   const afterReply = new Chess(B);
   afterReply.move({ from: reply.from, to: reply.to, promotion: reply.promotion || undefined });
   const ans = uciLineToSan(afterReply.fen(), pv, 3).map((x) => plainMove(x.san));
-  const net = (lineMaterial(B, [reply.from + reply.to + (reply.promotion || ''), ...pv.slice(0, 5)], color, 6) || {}).net || 0;
+  const net = (lineMaterial(ply.before, [firstUci, reply.from + reply.to + (reply.promotion || ''), ...pv.slice(0, 5)], color, 7) || {}).net || 0;
   const replyWords = plainMove(reply.san);
   const works = win != null && win < m.bestWin - 8;
   const line = ans.length >= 3 ? `you play ${ans[0]}, they play ${ans[1]}, and you play ${ans[2]}` : ans.length ? `you play ${ans.join(', then ')}` : '';
   const result = net >= 3 ? 'You come out a piece ahead.' : net >= 1 ? 'You come out ahead.' : net <= -3 ? 'You lose material in the end.' : net <= -1 ? 'You end up a pawn down.' : 'Material stays level.';
-  const verdict = works ? `That reply is a real problem for you.` : `That doesn't work well for them.`;
+  const verdict = works ? `That reply is a real problem for you.`
+    : net <= -1 ? `But Stockfish says your position stays good anyway, so it's not a real worry.`
+    : `That doesn't work well for them.`;
   const text = `${cap(intro)}, if they play ${replyWords}, ${line || 'Stockfish has no good answer'}. ${result} ${verdict}`.replace(/\s+/g, ' ').trim();
   const facts = [`The player asks what happens if the opponent plays ${replyWords} ${intro}.`, `Stockfish's answer: ${line || 'none'}. ${result} ${verdict}`];
   return { facts, answerText: text };
+}
+
+/** "Your queen can't go to h5 here." when a named piece can't make the named move, else ''. */
+export function namedMoveProblem(fen, text) {
+  const words = String(text || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
+  const m = /\b(knight|horse|night|bishop|rook|tower|queen|king|pawn)\b[^a-h]*?\b([a-h][1-8])\b/.exec(words);
+  if (!m) return '';
+  let c; try { c = new Chess(fen); } catch { return ''; }
+  const piece = WORD_PIECE[m[1]];
+  if (c.moves({ verbose: true }).some((x) => x.piece === piece && x.to === m[2])) return '';
+  const name = NAMES[piece];
+  const have = c.findPiece({ type: piece, color: c.turn() }).length;
+  return have ? `Your ${name} can't go to ${m[2]} in this position. Which move did you mean?` : `You don't have a ${name} that could go to ${m[2]} here. Which move did you mean?`;
 }
 
 /**
@@ -244,12 +262,19 @@ export function basicAnswer(intent, ctx) {
       return ex.why || ex.text;
     case 'whatif':
       if (!check && ctx.castle) return ctx.castle;
+      if (!check && ctx.moveProblem) return ctx.moveProblem;
       if (!check) return ctx.unclear
         ? 'I can\'t find that move in this position. It may not be possible here. Try another one, for example "what about knight to f3?".'
         : 'Tell me the move, for example "what about knight to f3?", and I\'ll check it with Stockfish.';
       return [`${cap(plainMove(check.san))} is ${check.verdict}, ${check.compare}.`, check.what, check.answerText].filter(Boolean).join(' ');
-    case 'why':
-      return [ex.why || ex.text, ctx.bestDesc && best && !/better|stronger/.test(ex.why || '') ? (/^It /.test(ctx.bestDesc) ? ctx.bestDesc.replace(/^It /, `${cap(best)} was better: it `) : `${cap(best)} was better. ${ctx.bestDesc}`) : ''].filter(Boolean).join(' ');
+    case 'why': {
+      const named = (String(ctx.question || '').toLowerCase().match(/inaccura|mistake|blunder/) || [])[0];
+      const real = { inaccuracy: 'inaccura', mistake: 'mistake', blunder: 'blunder', miss: 'mistake' }[m.cls];
+      const gradeName = LABELS[m.cls] ? LABELS[m.cls].name.toLowerCase() : m.cls;
+      const fix = named && real !== named ? (real ? `Small correction: this was graded ${/^[aeiou]/.test(gradeName) ? 'an' : 'a'} ${gradeName}, not ${named === 'inaccura' ? 'an inaccuracy' : `a ${named}`}. ` : `Actually, this move wasn't a mistake: it was graded ${gradeName}. `) : '';
+      const bestIn = best && (ex.why || '').toLowerCase().includes(best.toLowerCase());
+      return fix + [ex.why || ex.text, ctx.bestDesc && best && !bestIn && !/better|stronger/.test(ex.why || '') ? (/^It /.test(ctx.bestDesc) ? ctx.bestDesc.replace(/^It /, `${cap(best)} was better: it `) : `${cap(best)} was better. ${ctx.bestDesc}`) : ''].filter(Boolean).join(' ');
+    }
     case 'better':
       if (!best || m.bestUci === ply.uci) return `${cap(plainMove(ply.san))} was already the best move here. Nice!`;
       return `${cap(best)} was the better move. ${ctx.bestDesc || ''} Tap "Explain it to me" to watch it on the board.`.replace(/\s+/g, ' ').trim();

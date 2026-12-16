@@ -69,28 +69,47 @@ export function speak(text) {
 function speakPhone(text) {
   if (!speechSupported() || !text) return Promise.resolve();
   const my = ++token;
-  try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+  const ss = window.speechSynthesis;
+  // Android Chrome drops (or instantly "interrupts") a sentence that is started right after cancel().
+  // So only cancel when something is actually talking, and give the phone a moment before speaking.
+  let busy = false;
+  try { busy = ss.speaking || ss.pending; if (busy) ss.cancel(); } catch { /* ignore */ }
   const spoken = textToSpeech(text);
   const sentences = spoken.match(/[^.!?]+[.!?]*\s*/g) || [spoken];
   const voice = currentVoice();
   return new Promise((resolve) => {
     let k = 0;
-    const next = () => {
+    const next = (retry = false) => {
       if (my !== token || k >= sentences.length) { resolve(); return; }
-      const sentence = sentences[k++].trim();
+      const sentence = sentences[retry ? k - 1 : k++].trim();
       const u = new SpeechSynthesisUtterance(sentence);
       if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
       u.rate = rate;
       u.pitch = 1;
+      const est = 600 + (sentence.length * 75) / rate; // roughly how long the sentence takes to say
+      const t0 = Date.now();
       // Safety net: some phones never report "finished"; never let the coach get stuck waiting.
       let done = false;
       const finish = () => { if (done) return; done = true; clearTimeout(guard); next(); };
       const guard = setTimeout(finish, 2500 + (sentence.length * 95) / rate);
-      u.onend = finish;
-      u.onerror = () => { if (done) return; done = true; clearTimeout(guard); resolve(); };
-      try { window.speechSynthesis.speak(u); } catch { done = true; clearTimeout(guard); resolve(); }
+      u.onend = () => {
+        // Some phones report "finished" straight away without saying anything: then wait the
+        // sentence's normal length, so the game never races ahead of the voice.
+        const left = est * 0.6 - (Date.now() - t0);
+        if (left > 0 && my === token) { clearTimeout(guard); setTimeout(() => { done = false; finish(); }, left); done = true; } else finish();
+      };
+      u.onerror = () => {
+        if (done) return;
+        if (my !== token) { done = true; clearTimeout(guard); resolve(); return; }
+        // Still our turn to talk: a phone glitch, not a stop. Try the sentence once more, then move on
+        // only after the time it would have taken.
+        done = true; clearTimeout(guard);
+        if (!retry && Date.now() - t0 < 500) { setTimeout(() => next(true), 250); return; }
+        setTimeout(() => { if (my === token) next(); else resolve(); }, Math.max(0, est - (Date.now() - t0)));
+      };
+      try { ss.speak(u); } catch { done = true; clearTimeout(guard); resolve(); }
     };
-    next();
+    if (busy) setTimeout(() => next(), 200); else next();
   });
 }
 

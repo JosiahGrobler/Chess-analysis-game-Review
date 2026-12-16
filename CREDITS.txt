@@ -14,6 +14,8 @@ Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
   Runs with kokoro-js 1.2.1 by Xenova (Apache-2.0, vendor/LICENSE-kokoro-js.txt), which includes Transformers.js 3.5.1
   (Apache-2.0, vendor/LICENSE-transformers.js.txt), ONNX Runtime Web 1.22 (MIT, vendor/ort/) and phonemizer
   (Apache-2.0) with eSpeak NG data (GPL v3, https://github.com/espeak-ng/espeak-ng).
+- Puzzles: the Lichess puzzle database (https://database.lichess.org/#puzzles), via huggingface.co/datasets/Lichess/chess-puzzles.
+  Public domain (CC0). 51,882 puzzles are included in data/puzzles/.
 - Accuracy formula: based on the open Lichess accuracy method.
 - Everything else (design, code, coach text): written for this project.
 

@@ -186,6 +186,7 @@ export function buildReport(user, entries) {
 
   return {
     user, games: n, patternMin, createdAt: Date.now(),
+    allTags: Object.fromEntries(ranked.map((t) => [t.tag, { games: t.games, count: t.count, phases: t.phases }])),
     accuracy: mean(accs),
     results,
     patterns: patterns.filter((p) => TAG_INFO[p.tag]).map((p) => ({ ...p, ...TAG_INFO[p.tag], mainPhase: p.phases.indexOf(Math.max(...p.phases)) })),
