@@ -5,7 +5,7 @@
 import { Chess } from '../vendor/chess.js';
 
 // tags that mean something concrete went wrong (material, tactics, mate, a missed win)
-const CONCRETE = ['hung_piece', 'allowed_fork', 'allowed_pin', 'allowed_mate', 'missed_mate', 'missed_free_piece', 'missed_fork', 'missed_material', 'lost_material', 'missed_win', 'stalemate'];
+const CONCRETE = ['hung_piece', 'allowed_fork', 'allowed_pin', 'allowed_mate', 'missed_mate', 'missed_free_piece', 'missed_fork', 'missed_material', 'lost_material', 'missed_win', 'stalemate', 'lost_pawn', 'missed_pawn', 'king_weakened'];
 
 function queens(chess) {
   let w = 0, b = 0;
@@ -43,7 +43,14 @@ export function humanize(game, i, m, phase) {
     m.engineCls = m.cls; m.cls = 'good'; m.human = 'kept_queens'; m.tags = [];
     return;
   }
-  // 2. Small engine nitpick: an "inaccuracy" where nothing was lost and the position is still fine.
+  // 2. Nothing changed for the game: still clearly winning (or still clearly losing) and nothing concrete lost.
+  //    A coach lets these go; the engine's preference is shown as "slightly stronger", not as an error.
+  const zone = (w) => (w >= 70 ? 'win' : w <= 30 ? 'lose' : 'open');
+  if (m.cls === 'inaccuracy' && !concrete && zone(m.bestWin) !== 'open' && zone(m.bestWin) === zone(m.afterWin)) {
+    m.engineCls = m.cls; m.cls = 'good'; m.human = zone(m.bestWin) === 'win' ? 'still_winning' : 'still_losing'; m.tags = [];
+    return;
+  }
+  // 3. Small engine nitpick: an "inaccuracy" where nothing was lost and the position is still fine.
   if (m.cls === 'inaccuracy' && !concrete && m.afterWin >= 40 && loss <= 8) {
     m.engineCls = m.cls; m.cls = 'good'; m.human = 'nitpick'; m.tags = [];
   }

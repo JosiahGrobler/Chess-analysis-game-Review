@@ -103,18 +103,27 @@ export function prefetchNatural(sentences, { voice = 'af_heart', speed = 1 } = {
   for (const s of sentences.filter((x) => x && x.trim()).slice(0, 3)) synth(s, voice, speed);
 }
 
-function play(msg, my) {
+const live = new Set(); // every sound started, so "stop" really silences all of them
+async function play(msg, my) {
+  if (my !== token) return;
+  const c = audioCtx();
+  // If the phone has paused sound, try to wake it. If it stays paused, skip this sentence instead of
+  // queueing it: queued audio would otherwise play later "out of nowhere".
+  if (c.state !== 'running') {
+    try { await Promise.race([c.resume(), new Promise((r) => setTimeout(r, 800))]); } catch { /* ignore */ }
+    if (c.state !== 'running' || my !== token) return;
+  }
   return new Promise((resolve) => {
     if (my !== token) { resolve(); return; }
-    const c = audioCtx();
     const buf = c.createBuffer(1, msg.data.length, msg.rate);
     buf.copyToChannel(msg.data, 0);
     const src = c.createBufferSource();
     src.buffer = buf;
     src.connect(c.destination);
     current = src;
+    live.add(src);
     let done = false;
-    const finish = () => { if (done) return; done = true; clearTimeout(guard); if (current === src) current = null; resolve(); };
+    const finish = () => { if (done) return; done = true; clearTimeout(guard); live.delete(src); try { src.stop(); } catch { /* ignore */ } if (current === src) current = null; resolve(); };
     const guard = setTimeout(finish, buf.duration * 1000 + 1500);
     src.onended = finish;
     src.start();
@@ -138,7 +147,7 @@ export async function speakNatural(sentences, { voice = 'af_heart', speed = 1 } 
   }
 }
 
-function stopAudio() { if (current) { try { current.stop(); } catch { /* ignore */ } current = null; } }
+function stopAudio() { for (const x of live) { try { x.stop(); } catch { /* ignore */ } } live.clear(); current = null; }
 export function stopNatural() { token++; stopAudio(); }
 
 // for automated tests only

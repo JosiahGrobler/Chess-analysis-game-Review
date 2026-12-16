@@ -147,6 +147,13 @@ const TAG_WORDS = {
   lost_material: 'lost material to a trick',
   missed_win: 'let a winning position slip',
   positional: 'made a quiet move that weakened the position',
+  lost_pawn: 'dropped a pawn',
+  missed_pawn: 'missed a free pawn',
+  king_weakened: 'weakened their own king',
+  pawn_damage: 'damaged their pawn structure',
+  allowed_threat: 'missed the opponent\'s threat',
+  missed_attack: 'played a passive move when an attacking one was there',
+  missed_checks: 'missed an attack on the king',
   time_trouble: 'rushed a move when short on time',
 };
 

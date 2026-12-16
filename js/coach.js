@@ -86,18 +86,24 @@ export function explainMove(game, review, i, perspective, report = null, { short
       break;
     case 'good':
       if (m.human === 'kept_queens') parts.push(`${cap(P(ply.san))} is fine. The engine wanted to trade queens here, but keeping the queens on is a perfectly good human choice. It keeps the game rich and gives you more chances.`);
+      else if (m.human === 'still_winning') parts.push(`${cap(P(ply.san))} is good. You stay clearly on top.${bestSan ? ` The engine likes ${P(bestSan)} a little more, but it doesn't change the game.` : ''}`);
+      else if (m.human === 'still_losing') parts.push(`${cap(P(ply.san))} is OK. The position was already difficult and this doesn't make it worse in any real way.${bestSan ? ` The engine slightly prefers ${P(bestSan)}.` : ''}`);
       else if (m.human === 'nitpick') parts.push(`${cap(P(ply.san))} is a good, solid move. The engine slightly prefers ${P(bestSan || '')}, but nothing is lost here.`.replace(' prefers ,', ','));
       else parts.push(`${cap(P(ply.san))} is OK.` + (bestSan ? ` ${cap(P(bestSan))} was a bit stronger.` : ''));
       break;
     default: {
       const lead = {
-        inaccuracy: pick(['A small slip.', 'Not the best here.'], seed),
+        inaccuracy: (m.tags || []).some((t) => ['hung_piece', 'lost_material', 'lost_pawn', 'allowed_fork', 'allowed_pin', 'allowed_mate', 'king_weakened'].includes(t.tag))
+          ? pick(['A small slip.', 'Careful here.'], seed)
+          : pick(['Good idea, but there was something stronger.', 'Not bad, but there was a better move.'], seed),
         mistake: pick(['This one hurts.', 'This is a mistake.'], seed),
         blunder: pick(['Ouch, this is a blunder.', 'Careful, this is a big mistake.'], seed),
         miss: 'You had a winning chance here and let it go.',
       }[m.cls] || '';
       parts.push(`${cap(P(ply.san))}. ${m.cls === 'miss' && !you2 ? `${subj} had a winning chance here and let it go.` : lead}`);
       why = reasons(ply, m, review, i, { subj, opp, oppSubj, you, best, reply, bestSan, mover, nameOf, P });
+      const w = worrySentence(m, ply, P, you);
+      if (w) why.push(w);
       parts.push(...why);
       if (report && you) {
         const hit = (report.patterns || []).find((p) => (m.tags || []).some((t) => t.tag === p.tag && t.tag !== 'positional'));
@@ -153,7 +159,8 @@ function reasons(ply, m, review, i, ctx) {
   const they = oppSubj === 'you' ? 'you' : you ? 'they' : opp;
   const them = oppSubj === 'you' ? 'you' : you ? 'them' : opp;
   const theirs = oppSubj === 'you' ? 'your' : 'their';
-  const winWhat = (t) => (t.piece ? `${theirs} ${nameOf(t.piece)}` : t.gain >= 3 ? 'a piece' : 'some material');
+  const amountWords = (g) => (g >= 9 ? 'a queen\'s worth of material' : g >= 5 ? 'a rook\'s worth of material' : g >= 3 ? 'a piece' : g >= 2 ? 'two pawns\' worth of material' : 'a pawn');
+  const winWhat = (t) => (t.piece ? `${theirs} ${nameOf(t.piece)}` : amountWords(t.gain || 0));
   const laterText = (k) => (k <= 1 ? 'right away' : `${k} moves later`);
   const better = bestSan ? cap(P(bestSan)) : null;
   const used = new Set();
@@ -192,29 +199,91 @@ function reasons(ply, m, review, i, ctx) {
         out.push(`${cap(P(t.move))} was a fork, attacking ${theirs} ${nameOf(t.targets[0])} and ${nameOf(t.targets[1])} at once.`);
         break;
       case 'missed_material':
-        out.push(`${cap(P(t.move))} would have won ${winWhat(t)} ${laterText(t.movesLater)}.`);
+        out.push(`${cap(P(t.move))} would have won ${winWhat(t)}${t.movesLater ? ' ' + laterText(t.movesLater) : ', compared to what happens after your move'}.`.replace('your move', you ? 'your move' : 'the move played'));
         break;
       case 'lost_material':
-        out.push(`After ${P(t.by)}, ${they} win${they === 'they' || they === 'you' ? '' : 's'} ${t.piece ? `${your} ${nameOf(t.piece)}` : 'material'} ${laterText(t.movesLater)}.`);
+        out.push(`${t.by ? `After ${P(t.by)}, ` : ''}${they} win${they === 'they' || they === 'you' ? '' : 's'} ${t.piece ? `${your} ${nameOf(t.piece)}` : amountWords(t.gain || 0)}${t.movesLater ? ' ' + laterText(t.movesLater) : ''}.`.replace(/^./, (x) => x.toUpperCase()));
         if (better) out.push(`${better} was better.`);
         break;
       case 'missed_win':
         out.push(`${you ? 'You were' : subj + ' was'} winning, but this lets ${them} back into the game.${better ? ` ${better} keeps the advantage.` : ''}`);
         break;
-      case 'positional':
-        out.push(`Nothing is lost right away, but this makes ${your} position harder to play.${better ? ` ${better} was the cleaner move.` : ''}`);
-        if (reply[0]) out.push(`Watch out for ${P(reply[0].san)} next.`);
+      case 'lost_pawn':
+        out.push(t.square ? `This costs ${you ? 'you' : subj} a pawn${t.by ? `: ${they} can play ${P(t.by)}` : ''} and win the pawn on ${t.square}.` : `This costs ${you ? 'you' : subj} a pawn${t.by ? `: after ${P(t.by)}, the trades leave ${you ? 'you' : subj} a pawn down` : ''}.`);
+        if (better) out.push(`${better} keeps everything protected.`);
         break;
+      case 'missed_pawn':
+        out.push(`${better || cap(P(t.move))} would have won a pawn${t.square ? ` (the one on ${t.square})` : ''}${t.square ? ' a few moves later' : ' once the trades are done'}.`);
+        break;
+      case 'king_weakened':
+        if (t.how === 'castling') out.push(`Moving the king here gives up castling, so ${your} king stays in the middle where it is easier to attack.${better ? ` ${better} keeps the king safe.` : ''}`);
+        else out.push(`This weakens ${your} king: ${t.by ? `after ${P(t.by)}, ` : ''}the pawns that protect it get broken up, and ${they} can attack it more easily.${better ? ` ${better} keeps the king's shelter intact.` : ''}`);
+        break;
+      case 'pawn_damage': {
+        const bits = [];
+        if (t.doubled && t.doubled.length) bits.push(`doubled pawns on the ${t.doubled[0]}-file`);
+        if (t.isolated && t.isolated.length) bits.push(`a lonely (isolated) pawn on the ${t.isolated[0]}-file`);
+        out.push(`This leaves ${you ? 'you' : subj} with ${bits.join(' and ')}, ${bits.length === 1 && !/doubled/.test(bits[0]) ? 'which is weak and hard to protect' : 'which are weak and hard to protect'} later.${better ? ` ${better} keeps the pawns healthy.` : ''}`);
+        break;
+      }
+      case 'allowed_threat':
+        out.push(`It gives ${them} a strong reply: ${String(t.text || '').replace(/^Your opponent (\w+?)s /, 'they $1 ').replace(/^Your opponent /, 'they ').replace(/^You /, 'you ').replace(/^(?!I\b)[A-Z](?=[a-z])/, (x) => x.toLowerCase())}`);
+        if (better) out.push(`${better} doesn't allow that.`);
+        break;
+      case 'missed_attack': {
+        const atk = (String(t.text || '').match(/(This attacks[^.]*\.|Now it attacks[^.]*\.|That's a fork[^.]*\.|That's a discovered[^.]*\.)/) || [])[0];
+        if (!atk) break;
+        if (/^That's/.test(atk)) { out.push(atk); break; }
+        const clean = atk.replace(/^This attacks /, 'attacks ').replace(/^Now it attacks /, 'attacks ').replace(/ \(which is unprotected\)/g, ', which has no defender');
+        out.push(out.length ? `It also ${clean}` : `${better || 'The better move'} ${clean}`);
+        break;
+      }
+      case 'missed_checks':
+        out.push(`${better || 'The better move'} started an attack on ${theirs} king, with ${t.n} checks in a row.`);
+        break;
+      case 'positional': {
+        // nothing simple to name: show the two lines themselves, in words
+        const mine = lineWords(ply.after, m.replyPv, 3);
+        const good = lineWords(ply.before, m.bestPv, 3);
+        const diff = pawnsBetter(m, review, i, mover);
+        if (good) out.push(`${better ? `${better} was better` : 'There was a better move'}${diff ? `, about ${diff} better by Stockfish's count` : ''}. It would go ${good}.`);
+        if (mine) out.push(`After ${you ? 'your' : `${subj}'s`} move, ${they} can play ${mine}, and ${they} get the easier game.`);
+        break;
+      }
       default: return false;
     }
     return true;
   };
   // what went wrong first, then what was missed
-  for (const tag of ['stalemate', 'allowed_mate', 'hung_piece', 'allowed_fork', 'allowed_pin', 'lost_material']) if (say(tag)) break;
-  const missedOrder = ['missed_mate', 'missed_free_piece', 'missed_fork', 'missed_material'];
+  for (const tag of ['stalemate', 'allowed_mate', 'hung_piece', 'allowed_fork', 'allowed_pin', 'lost_material', 'lost_pawn', 'king_weakened']) if (say(tag)) break;
+  const missedOrder = ['missed_mate', 'missed_free_piece', 'missed_fork', 'missed_material', 'missed_pawn'];
   if (!used.has('stalemate') && !used.has('allowed_mate')) for (const tag of missedOrder) if (say(tag)) break;
   if (!out.length) say('missed_win');
-  if (!out.length) say('positional');
+  if (!out.length) {
+    for (const tag of ['pawn_damage', 'allowed_threat', 'missed_checks', 'missed_attack']) if (say(tag)) break;
+  } else if (out.length < 3) {
+    say('missed_attack'); // the attack is often the real reason the better move works
+  }
+  // nothing simple to name: show the two lines themselves, in words
+  if (!out.length) { tags.push({ tag: 'positional' }); say('positional'); }
+  else if (['mistake', 'blunder', 'miss'].includes(m.cls) && !used.has('positional') && !tags.some((x) => /mate|stalemate/.test(x.tag) || (x.gain || x.amount || 0) >= 2 || ['hung_piece', 'allowed_fork', 'missed_free_piece', 'missed_fork', 'lost_material', 'missed_material'].includes(x.tag))) {
+    // a big swing explained only by something small: show the lines too, so the size of the error makes sense
+    const diff = pawnsBetter(m, review, i, mover);
+    if (diff === 'two pawns' || diff === 'a piece') {
+      const good = lineWords(ply.before, m.bestPv, 4);
+      const mine = lineWords(ply.after, m.replyPv, 3);
+      if (good || mine) out.push(`That's not the whole story: Stockfish counts the difference as about ${diff}.${mine ? ` After ${you ? 'your' : `${subj}'s`} move, ${they} can play ${mine}.` : ''}${good ? ` The better line goes ${good}.` : ''}`);
+    }
+  }
+  // say the better move once: "X was better. X would have won..." -> "X was better. It would have won..."
+  if (better) {
+    let seen = false;
+    for (let k = 0; k < out.length; k++) {
+      if (!out[k].includes(better)) continue;
+      if (seen) out[k] = out[k].replace(new RegExp(`(^|\\. )${better.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (would|keeps|was|doesn't|avoids)`, 'g'), (x, a, v) => `${a}It ${v}`);
+      seen = true;
+    }
+  }
   if (!out.length) {
     if (better) out.push(`${better} was the better move.`);
     if (reply[0]) out.push(`Watch out for ${P(reply[0].san)} next.`);
@@ -222,6 +291,54 @@ function reasons(ply, m, review, i, ctx) {
   const tt = tags.find((x) => x.tag === 'time_trouble');
   if (tt) out.push(`${you ? 'You' : subj} had only ${Math.round(tt.clock)} seconds left, and that's when slips happen. Save time on the easy moves.`);
   return out;
+}
+
+/** A short line of moves in words: "bishop takes f3, queen takes f3 and queen takes f3". */
+function lineWords(fen, pv, n = 3) {
+  const sans = uciLineToSan(fen, pv || [], n).map((x) => plainMove(x.san));
+  if (!sans.length) return '';
+  return sans.length === 1 ? sans[0] : `${sans.slice(0, -1).join(', ')} and then ${sans[sans.length - 1]}`;
+}
+
+/** "a pawn", "half a pawn", "two pawns": the engine's difference between the best move and the move played. */
+function pawnsBetter(m, review, i, mover) {
+  const a = m.bestEv, b = review.evals[i + 1] && review.evals[i + 1].ev;
+  if (!a || !b || a.cp == null || b.cp == null) return '';
+  const d = Math.abs(((a.cp - b.cp) * (mover === 'w' ? 1 : -1)) / 100);
+  if (d < 0.35) return '';
+  if (d < 0.75) return 'half a pawn';
+  if (d < 1.5) return 'a pawn';
+  if (d < 2.5) return 'two pawns';
+  return 'a piece';
+}
+
+/** The answer to the obvious worry about the better move, checked by the engine during the review. */
+export function worrySentence(m, ply, P, you) {
+  const w = m.worry;
+  if (!w || !w.capture || !w.reply || !w.reply.length) return '';
+  if (!(w.result >= 1)) return ''; // only when the answer visibly wins something back
+  const fen = afterBest(ply.before, m.bestUci);
+  if (!fen) return '';
+  const c = new Chess(fen);
+  let cap0;
+  try { cap0 = c.move({ from: w.capture.slice(0, 2), to: w.capture.slice(2, 4), promotion: w.capture[4] || undefined }); } catch { return ''; }
+  const raw = uciLineToSan(c.fen(), w.reply, 3);
+  const answer = raw.map((x) => P(x.san));
+  if (!answer.length) return '';
+  const nm = PIECE_NAMES[cap0.captured] || 'piece';
+  const bestSan = (uciLineToSan(ply.before, [m.bestUci], 1)[0] || {}).san || '';
+  const result = w.result >= 3 ? ` and ${you ? 'you' : 'they'} come out ${w.result >= 5 ? 'a lot' : 'a piece'} ahead` : w.result >= 1 ? ` and ${you ? 'you' : 'they'} come out ahead` : '';
+  const me = you ? 'you' : 'they';
+  const retake = raw[0] && raw[0].to === cap0.to;
+  const ans = retake ? `${me} simply take back with ${answer[0]}`
+    : answer.length === 1 ? `${me} answer with ${answer[0]}`
+    : answer.length === 2 ? `${me} play ${answer[0]}, and after ${answer[1]} the position is good for ${you ? 'you' : 'them'}`
+    : `${me} play ${answer[0]} first. After ${answer[1]}, ${me} ${/x/.test(raw[2].san) ? 'take back with' : 'continue with'} ${answer[2]}`;
+  return `${you ? 'You might worry' : 'It looks like'} that after ${P(bestSan)} they can take ${you ? 'your' : 'the'} ${nm} with ${P(cap0.san)}${w.kingOnly ? `, and ${you ? 'you' : 'they'}'d have to take back with the king` : ''}. That doesn't work for them: ${ans}${result}.`.replace('after  they', 'after that they');
+}
+function afterBest(fen, uci) {
+  if (!uci) return null;
+  try { const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined }); return c.fen(); } catch { return null; }
 }
 
 /** Overall summary paragraph for the review start. */

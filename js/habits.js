@@ -77,6 +77,41 @@ export const TAG_INFO = {
     why: 'A king left in the middle, with queens still on the board, is easy to attack once the centre opens.',
     tip: 'Aim to castle within your first 10 moves. Develop the knight and bishop on one side, then castle there.',
   },
+  lost_pawn: {
+    title: 'Dropping pawns',
+    why: 'A pawn here and a pawn there adds up. One extra pawn is often enough to win the endgame.',
+    tip: 'Before you move a piece away, check which pawns it was protecting. Count attackers and defenders on your loose pawns.',
+  },
+  missed_pawn: {
+    title: 'Missing free pawns',
+    why: 'Your opponent left a pawn that could be won, and the chance went by.',
+    tip: 'After each opponent move, look for pawns they left unprotected, and for moves that attack two of their weak pawns at once.',
+  },
+  king_weakened: {
+    title: 'Weakening your king',
+    why: 'The pawns in front of your king are its shield. Once they are broken up or gone, attacks come quickly.',
+    tip: 'Avoid pushing or swapping the pawns in front of your castled king unless you have a clear reason. Keep a knight or bishop near the king for defence.',
+  },
+  pawn_damage: {
+    title: 'Damaging your pawn structure',
+    why: 'Doubled and lonely (isolated) pawns are hard to protect and become targets later in the game.',
+    tip: 'When you trade pieces, prefer to take back towards the centre, and think twice before allowing doubled pawns.',
+  },
+  allowed_threat: {
+    title: 'Missing your opponent\'s threats',
+    why: 'Your move let the opponent attack something with tempo, so they gained time or material.',
+    tip: 'Before every move, ask: "What does my opponent want to do next?" Look at their checks, captures and attacks first.',
+  },
+  missed_attack: {
+    title: 'Playing passively',
+    why: 'There was an active move that attacked something, and a quieter move was played instead.',
+    tip: 'When you have a choice, prefer moves that attack: a piece, a weak pawn or the king. Active pieces win games.',
+  },
+  missed_checks: {
+    title: 'Missing attacks on the king',
+    why: 'There was a chance to attack the enemy king with checks, and it was missed.',
+    tip: 'Every move, look at all your checks first, even the ones that look silly. Checks are the most forcing moves in chess.',
+  },
   positional: {
     title: 'Slow or aimless moves',
     why: 'No piece was lost straight away, but the move made the position worse: a weaker pawn structure, a worse piece, or lost time.',
@@ -153,8 +188,8 @@ export function buildReport(user, entries) {
     user, games: n, patternMin, createdAt: Date.now(),
     accuracy: mean(accs),
     results,
-    patterns: patterns.map((p) => ({ ...p, ...TAG_INFO[p.tag], mainPhase: p.phases.indexOf(Math.max(...p.phases)) })),
-    watch: watch.map((p) => ({ ...p, ...TAG_INFO[p.tag] })),
+    patterns: patterns.filter((p) => TAG_INFO[p.tag]).map((p) => ({ ...p, ...TAG_INFO[p.tag], mainPhase: p.phases.indexOf(Math.max(...p.phases)) })),
+    watch: watch.filter((p) => TAG_INFO[p.tag]).map((p) => ({ ...p, ...TAG_INFO[p.tag] })),
     phases: phaseAvg.map((a, k) => ({ name: PHASE_NAMES[k], accuracy: a, errors: phaseErr[k] })),
     weakestPhase: weakest,
     mostLostPiece: mostLostPiece ? { piece: PIECE[mostLostPiece[0]], times: mostLostPiece[1] } : null,

@@ -87,6 +87,26 @@
 
     <!-- Review -->
     <section id="review" class="screen" hidden>
+      <aside id="chat-panel" class="chat-panel" aria-label="Ask your coach" hidden>
+        <div class="chat-head">
+          <button id="chat-min" class="chat-head-main" type="button" aria-expanded="true">
+            <strong class="chat-title">Ask your coach</strong>
+            <span id="chat-about" class="chat-about"></span>
+          </button>
+          <span id="chat-mode" class="pill"></span>
+          <button id="chat-close" class="icon-btn" type="button" aria-label="Close chat" data-icon="cross"></button>
+        </div>
+        <div class="chat-body">
+          <div id="chat-ai" class="chat-ai"></div>
+          <div id="chat-log" class="chat-log" aria-live="polite"></div>
+          <div id="chat-chips" class="chat-chips"></div>
+          <form id="chat-form" class="chat-form" autocomplete="off">
+            <label for="chat-input" class="sr-only">Your question</label>
+            <input id="chat-input" type="text" maxlength="200" placeholder='Ask, e.g. "what about knight to f3?"'>
+            <button class="btn primary" type="submit">Ask</button>
+          </form>
+        </div>
+      </aside>
       <div class="board-area">
         <div id="player-top" class="player"></div>
         <div class="board-row">
@@ -185,7 +205,6 @@
     <button id="set-test-voice" class="btn small" type="button">Test voice</button>
     <p class="fine" id="voice-hint">Tip: for the most natural voice, on Android install "Speech Services by Google" and pick a Google voice. On iPhone go to Settings › Accessibility › Spoken Content › Voices › English and download an "Enhanced" or "Premium" voice.</p>
     <label class="toggle"><input id="set-sound" type="checkbox"> Move sounds</label>
-    <label class="toggle"><input id="set-voice" type="checkbox"> Coach reads aloud automatically</label>
     <label class="toggle"><input id="set-mondieu" type="checkbox"> Shout "Mon Dieu!" when I throw away a piece</label>
     <label class="toggle"><input id="set-arrows" type="checkbox"> Show arrows</label>
     <div class="dialog-actions">
@@ -193,24 +212,9 @@
       <button id="set-lock" class="btn ghost" type="button">Lock app</button>
       <button id="settings-close" class="btn primary" type="button">Done</button>
     </div>
-    <p class="fine">Version 2.2. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
+    <p class="fine">Version 2.4. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
   </dialog>
 
-  <dialog id="chat-dialog" class="dialog chat-dialog" aria-label="Ask your coach">
-    <div class="chat-head">
-      <strong class="chat-title">Ask your coach</strong>
-      <span id="chat-mode" class="pill"></span>
-      <button id="chat-close" class="icon-btn" type="button" aria-label="Close" data-icon="cross"></button>
-    </div>
-    <div id="chat-ai" class="chat-ai"></div>
-    <div id="chat-log" class="chat-log" aria-live="polite"></div>
-    <div id="chat-chips" class="chat-chips"></div>
-    <form id="chat-form" class="chat-form" autocomplete="off">
-      <label for="chat-input" class="sr-only">Your question</label>
-      <input id="chat-input" type="text" maxlength="200" placeholder='Ask, e.g. "what about knight to f3?"'>
-      <button class="btn primary" type="submit">Ask</button>
-    </form>
-  </dialog>
 
   <dialog id="pgn-dialog" class="dialog">
     <form id="pgn-form">

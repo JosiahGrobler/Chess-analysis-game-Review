@@ -4,7 +4,8 @@ import { Chess } from '../vendor/chess.js';
 import { PIECE_VALUES as V } from './util.js';
 import { mateSign } from './winmath.js';
 import { uciLineToSan } from './pgn.js';
-import { hangingPieces, forkTargets, pinsBy, gainAlongLine, freeCaptureValue } from './tactics.js';
+import { hangingPieces, forkTargets, pinsBy, freeCaptureValue } from './tactics.js';
+import { compareLines } from './why.js';
 
 export const ERROR_CLASSES = ['inaccuracy', 'mistake', 'blunder', 'miss'];
 
@@ -56,13 +57,27 @@ export function moveTags(game, i, m, evalAfter, phase) {
     if (free >= 2 && !playedSame) tags.push({ tag: 'missed_free_piece', piece: best[0].captured, square: best[0].to, move: best[0].san });
     const fork = forkTargets(best[0].after, best[0].to).filter((t) => t.square !== best[0].to);
     if (fork.length >= 2 && !tags.some((t) => t.tag === 'missed_free_piece')) tags.push({ tag: 'missed_fork', move: best[0].san, targets: fork.slice(0, 2).map((t) => t.type) });
-    const g = gainAlongLine(ply.before, best, mover, 6);
-    if (g && !tags.some((t) => t.tag === 'missed_free_piece' || t.tag === 'missed_mate')) tags.push({ tag: 'missed_material', move: best[0].san, gain: g.gain, movesLater: g.movesLater, piece: g.biggest });
   }
-  if (reply.length) {
-    const opp = mover === 'w' ? 'b' : 'w';
-    const g = gainAlongLine(ply.after, reply, opp, 6);
-    if (g && !tags.some((t) => ['hung_piece', 'allowed_fork', 'allowed_mate'].includes(t.tag))) tags.push({ tag: 'lost_material', by: reply[0].san, gain: g.gain, movesLater: g.movesLater, piece: g.biggest });
+  // Compare the line after the played move with the line after the better move, fairly:
+  // material is counted at the end of both lines, so a recapture both moves make doesn't count as a "win".
+  const has = (...names) => tags.some((t) => names.includes(t.tag));
+  const cmp = compareLines(ply.before, ply.uci, m.replyPv, m.bestPv, mover);
+  // a "free piece" only counts if the better line really ends up ahead of what was played
+  const netGain = cmp.filter((f) => /material|pawn/.test(f.kind)).reduce((x, f) => Math.max(x, f.amount || 0), 0);
+  if (has('missed_free_piece') && netGain < 2) tags.splice(tags.findIndex((t) => t.tag === 'missed_free_piece'), 1);
+  // "left unprotected" / "walked into a fork" only when the played line really ends a piece down compared to the better line
+  const netLoss = cmp.filter((f) => f.kind === 'lost_material').reduce((x, f) => Math.max(x, f.amount || 0), 0);
+  for (const name of ['hung_piece', 'allowed_fork']) if (has(name) && netLoss < 2 && !has('allowed_mate')) tags.splice(tags.findIndex((t) => t.tag === name), 1);
+  for (const f of cmp) {
+    if (f.kind === 'lost_material' && !has('hung_piece', 'allowed_fork', 'allowed_mate')) tags.push({ tag: 'lost_material', by: f.by ? f.by.san : (reply[0] && reply[0].san), gain: f.amount, piece: f.piece, square: f.square });
+    else if (f.kind === 'missed_material' && !has('missed_free_piece', 'missed_mate', 'missed_fork') && best[0]) tags.push({ tag: 'missed_material', move: best[0].san, gain: f.amount, piece: f.piece, square: f.square });
+    else if (f.kind === 'lost_pawn' && !has('hung_piece', 'allowed_fork', 'allowed_mate', 'lost_material')) tags.push({ tag: 'lost_pawn', by: f.by ? f.by.san : null, square: f.taken === 'p' ? f.square : null });
+    else if (f.kind === 'missed_pawn' && !has('missed_free_piece', 'missed_mate', 'missed_material', 'missed_fork') && best[0]) tags.push({ tag: 'missed_pawn', move: best[0].san, square: f.taken === 'p' ? f.square : null });
+    else if (f.kind === 'king_weakened') tags.push({ tag: 'king_weakened', how: f.how, by: f.by ? f.by.san : null });
+    else if (f.kind === 'pawn_damage') tags.push({ tag: 'pawn_damage', doubled: f.doubled, isolated: f.isolated });
+    else if (f.kind === 'allowed_threat' && !has('allowed_fork', 'allowed_pin', 'hung_piece')) tags.push({ tag: 'allowed_threat', text: f.text, uci: f.uci });
+    else if (f.kind === 'missed_attack' && !has('missed_fork', 'missed_free_piece')) tags.push({ tag: 'missed_attack', text: f.text, uci: f.uci });
+    else if (f.kind === 'missed_checks' && !has('missed_mate')) tags.push({ tag: 'missed_checks', n: f.n });
   }
   if (m.cls === 'miss') tags.push({ tag: 'missed_win' });
   const base = baseTime(game.timeControl || (game.headers && game.headers.TimeControl));

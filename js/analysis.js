@@ -9,8 +9,9 @@ import { inBook, nameAt, loadBook } from './openings.js';
 import { isSacrifice, isSimpleCapture } from './tactics.js';
 import { humanize } from './human.js';
 import { moveTags, gameTags } from './motifs.js';
+import { worryCaptures, lineMaterial } from './why.js';
 
-export const ANALYSIS_VERSION = 8;
+export const ANALYSIS_VERSION = 10;
 
 export const LEVELS = {
   quick: { depth: 11, movetime: 600, label: 'Quick' },
@@ -19,6 +20,16 @@ export const LEVELS = {
 };
 
 /** Second, deeper look at the moves that matter (errors, great/brilliant candidates, close calls). */
+// Pass 3: every move still graded as an error is checked again, deeper, before it gets its label.
+export const VERIFY = {
+  quick: { depth: 18, movetime: 2500, maxMoves: 8 },
+  balanced: { depth: 20, movetime: 3500, maxMoves: 10 },
+  deep: { depth: 22, movetime: 6000, maxMoves: 20 },
+};
+// Pass 4: the obvious worry about the better move ("but then they take my bishop?") is checked too.
+const WORRY = { depth: 16, movetime: 1500 };
+const ERRORS = ['inaccuracy', 'mistake', 'blunder', 'miss'];
+
 export const RECHECK = {
   quick: { depth: 15, movetime: 1000, maxPositions: 14 },
   balanced: { depth: 18, movetime: 2000, maxPositions: 24 },
@@ -68,7 +79,7 @@ function backRankSparse(chess) {
  * only: 'w' | 'b' | null. With a colour, only that player's moves are graded in depth
  * (the opponent's positions still get one quick look, because judging your move needs them).
  */
-export async function analyseGame(game, { level = 'balanced', onProgress, isCancelled = () => false, only = null } = {}) {
+export async function analyseGame(game, { level = 'balanced', onProgress, isCancelled = () => false, only = null, thorough = true } = {}) {
   await loadBook();
   const { startFen, plies } = game;
   const n = plies.length;
@@ -140,9 +151,70 @@ export async function analyseGame(game, { level = 'balanced', onProgress, isCanc
     if (r.lines.length) evals[idx] = { lines: r.lines, ev: r.lines[0].ev, terminal: null, deep: true };
     if (onProgress) onProgress(n + 1 + k + 1, total, { evals, stage: 2 });
   }
-  const review = buildReview(game, evals, finalTerminal, level, only);
-  review.rechecked = positions.length;
+  let review = buildReview(game, evals, finalTerminal, level, only);
+  // The multi-game weakness report skips passes 3 and 4 (they cost seconds per mistake);
+  // a game opened on its own is finished properly the first time it is looked at.
+  if (!thorough) { review.thorough = false; review.rechecked = positions.length; return review; }
+
+  // Pass 3: verify every error at a deeper level, so labels and "better moves" are right.
+  const VF = VERIFY[level] || VERIFY.balanced;
+  const sev = { blunder: 4, miss: 4, mistake: 3, inaccuracy: 2 };
+  const errs = review.moves.map((m, i) => ({ m, i }))
+    .filter(({ m, i }) => (!only || plies[i].color === only) && (ERRORS.includes(m.cls) || ERRORS.includes(m.engineCls)))
+    .sort((a, b) => (sev[b.m.cls] || 1) - (sev[a.m.cls] || 1)).slice(0, VF.maxMoves);
+  const vpos = [];
+  for (const { i } of errs) for (const idx of [i, i + 1]) if (!vpos.includes(idx) && !evals[idx].terminal) vpos.push(idx);
+  vpos.sort((a, b) => a - b);
+  const total3 = total + vpos.length + errs.length;
+  for (let k = 0; k < vpos.length; k++) {
+    if (isCancelled()) throw new CancelledError();
+    const idx = vpos[k];
+    const fen = fens[idx];
+    const repeated = (seen.get(epd(fen)) || 0) > 1;
+    const stm = fen.split(' ')[1];
+    const r = await evalPosition(startFen, uciAll.slice(0, idx), fen, level, { useCache: !repeated, multipv: only && stm !== only ? 1 : 3, spec: VF });
+    if (r.lines.length) evals[idx] = { lines: r.lines, ev: r.lines[0].ev, terminal: null, deep: true, verified: true };
+    if (onProgress) onProgress(total + k + 1, total3, { evals, stage: 3 });
+  }
+  if (vpos.length) review = buildReview(game, evals, finalTerminal, level, only);
+
+  // Pass 4: answer the obvious worry about the better move with a real engine line.
+  let done4 = 0;
+  for (let i = 0; i < n; i++) {
+    const m = review.moves[i];
+    if (!ERRORS.includes(m.cls) || !m.bestUci || m.bestUci === plies[i].uci) continue;
+    if (only && plies[i].color !== only) continue;
+    if (done4 >= VF.maxMoves) break;
+    if (isCancelled()) throw new CancelledError();
+    const color = plies[i].color;
+    const scary = worryCaptures(plies[i].before, m.bestUci, color)[0];
+    if (!scary) continue;
+    // the engine's own line already answers it when the capture is its main line
+    const c = new Chess(plies[i].before);
+    try { c.move({ from: m.bestUci.slice(0, 2), to: m.bestUci.slice(2, 4), promotion: m.bestUci[4] || undefined }); c.move({ from: scary.uci.slice(0, 2), to: scary.uci.slice(2, 4), promotion: scary.uci[4] || undefined }); } catch { continue; }
+    done4++;
+    let r;
+    try { r = await evalPosition(startFen, uciAll.slice(0, i).concat([m.bestUci, scary.uci]), c.fen(), level, { multipv: 1, spec: WORRY }); } catch { continue; }
+    if (!r.lines.length) continue;
+    const win = winPctFor(r.lines[0].ev, color);
+    if (win < m.bestWin - 8) continue; // the capture is a real problem; the engine's main line shows the way
+    const net = lineNet(afterUci(plies[i].before, m.bestUci), [scary.uci, ...r.lines[0].pv.slice(0, 5)], color);
+    m.worry = { capture: scary.uci, reply: r.lines[0].pv.slice(0, 4), win, result: net, kingOnly: !!scary.kingOnly };
+    if (onProgress) onProgress(total3, total3, { evals, stage: 4 });
+  }
+  review.rechecked = positions.length + vpos.length;
+  review.thorough = true;
   return review;
+}
+
+function afterUci(fen, uci) {
+  const c = new Chess(fen);
+  c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined });
+  return c.fen();
+}
+function lineNet(fen, ucis, color) {
+  const r = lineMaterial(fen, ucis, color, 6);
+  return r ? r.net : 0;
 }
 
 /** Grade all moves and build the summary from position evals. */
