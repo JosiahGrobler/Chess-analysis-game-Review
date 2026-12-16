@@ -67,6 +67,10 @@
         </div>
         <button id="report-open" class="btn ghost small" type="button" hidden>Open my last report</button>
       </div>
+      <div class="quick-row" aria-label="Shortcuts">
+        <button class="quick-btn" type="button" data-go="train"><span data-icon="puzzle"></span><span><strong>Puzzles</strong><small>Solve puzzles for your level</small></span></button>
+        <button class="quick-btn" type="button" data-go="coachscreen"><span data-icon="chat"></span><span><strong>Coach</strong><small>Ask about your chess</small></span></button>
+      </div>
       <ul id="game-list" class="game-list"></ul>
       <div class="home-actions">
         <button id="older-btn" class="btn" type="button" hidden>Load older games</button>
@@ -208,8 +212,8 @@
   </main>
 
   <nav id="appbar" class="appbar" aria-label="Sections">
-    <button class="appbar-btn" type="button" data-go="home"><span data-icon="board"></span><span>Games</span></button>
-    <button class="appbar-btn" type="button" data-go="train"><span data-icon="puzzle"></span><span>Train</span></button>
+    <button class="appbar-btn" type="button" data-go="home"><span data-icon="board"></span><span>My games</span></button>
+    <button class="appbar-btn" type="button" data-go="train"><span data-icon="puzzle"></span><span>Puzzles</span></button>
     <button class="appbar-btn" type="button" data-go="coachscreen"><span data-icon="chat"></span><span>Coach</span></button>
   </nav>
 
@@ -266,7 +270,7 @@
       <button id="set-lock" class="btn ghost" type="button">Lock app</button>
       <button id="settings-close" class="btn primary" type="button">Done</button>
     </div>
-    <p class="fine">Version 3.0. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Puzzles: Lichess puzzle database (CC0). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
+    <p class="fine">Version 3.2. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Puzzles: Lichess puzzle database (CC0). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
   </dialog>
 
 

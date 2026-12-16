@@ -123,6 +123,17 @@ export const TAG_INFO = {
  * Build the report from a list of { game, review, color } (color = the user's side).
  * Pattern = the same habit in at least `patternMin` different games (about 1 in 3 games).
  */
+/** "Queen's Pawn Game: Accelerated London System" -> "London System"; "Caro-Kann Defense: Advance Variation" -> "Caro-Kann Defense". */
+export function openingFamily(full) {
+  if (!full) return null;
+  const [fam, rest] = full.split(':').map((x) => x && x.trim());
+  if (rest && /^(Queen's Pawn Game|King's Pawn Game|Indian Defense|Zukertort Opening|Van't Kruijs Opening)$/.test(fam)) {
+    const v = rest.split(',')[0].replace(/^(Accelerated|Mason|Modern|Symmetrical) /, '').trim();
+    if (/London/.test(v)) return 'London System';
+  }
+  return fam;
+}
+
 export function buildReport(user, entries) {
   const n = entries.length;
   const patternMin = Math.max(2, Math.round(n / 3));
@@ -133,6 +144,8 @@ export function buildReport(user, entries) {
   const openings = new Map();
   const results = { win: 0, draw: 0, loss: 0 };
   const accs = [];
+  const gameList = []; // every game: opening, result, opponent (for the opening stats and "win it back")
+  const spots = []; // positions from your own games where you went wrong (for "puzzles from my games")
 
   for (const { game, review, color } of entries) {
     const acc = review.accuracy[color];
@@ -146,6 +159,26 @@ export function buildReport(user, entries) {
     o.games++; o.score += res === 'win' ? 1 : res === 'draw' ? 0.5 : 0;
     if (review.phaseSummary[color][0].accuracy != null) o.accs.push(review.phaseSummary[color][0].accuracy);
     openings.set(okey, o);
+
+    const opp = color === 'w' ? game.black : game.white;
+    const full = (review.opening || '').replace(/^[A-E]\d\d /, '');
+    const entry = { id: game.id, color, res, opening: full || null, family: openingFamily(full),
+      first: game.plies.slice(0, 2).map((p) => p.san), opp: { name: opp.name, rating: opp.rating || null }, n: game.plies.length,
+      endTime: game.endTime || null, timeClass: game.timeClass || null };
+    if (res === 'loss') {
+      entry.startFen = game.startFen;
+      entry.ucis = game.plies.map((p) => p.uci);
+      // places where you were still fine (40%+ winning chances) and then went wrong: "win it back" starts here
+      entry.starts = review.moves.map((m, i) => i).filter((i) => game.plies[i].color === color && review.moves[i].bestWin >= 40 && ['mistake', 'blunder', 'miss', 'inaccuracy'].includes(review.moves[i].cls));
+    }
+    gameList.push(entry);
+    review.moves.forEach((m, i) => {
+      if (game.plies[i].color !== color || !['mistake', 'blunder', 'miss'].includes(m.cls) || !m.bestUci || m.bestUci === game.plies[i].uci) return;
+      if (m.bestWin - m.afterWin < 8) return; // only clear chances
+      spots.push({ id: game.id, i, fen: game.plies[i].before, played: game.plies[i].uci, best: m.bestUci, pv: (m.bestPv || []).slice(0, 6),
+        cls: m.cls, tags: (m.tags || []).map((t) => t.tag), phase: review.phases[i], bestWin: Math.round(m.bestWin), afterWin: Math.round(m.afterWin),
+        color, opp: opp.name, oppRating: opp.rating || null, moveNo: Math.floor(i / 2) + 1, opening: entry.family });
+    });
 
     const seenInGame = new Set();
     const add = (tag, ex) => {
@@ -185,7 +218,7 @@ export function buildReport(user, entries) {
   const mostLostPiece = Object.entries(pieceLost).sort((a, b) => b[1] - a[1])[0];
 
   return {
-    user, games: n, patternMin, createdAt: Date.now(),
+    user, games: n, patternMin, createdAt: Date.now(), version: 3, gameList, spots,
     allTags: Object.fromEntries(ranked.map((t) => [t.tag, { games: t.games, count: t.count, phases: t.phases }])),
     accuracy: mean(accs),
     results,

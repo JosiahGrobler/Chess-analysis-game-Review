@@ -5,7 +5,8 @@ import * as db from './db.js';
 import { cleanUsername, isValidUsername, loadMonth, monthLabel, ChessComError, getStats } from './chesscom.js';
 import { milestone, levelNote } from './levels.js';
 import { argue, isArgument } from './coachbrain.js';
-import { parseMoveText, namedMoveProblem, castleWhyNot, intentOf, moveFacts, checkMoveFacts, worryFacts, basicAnswer, aiMessages, cleanAiAnswer } from './coachchat.js';
+import { groundFrom, pieceList } from './ground.js';
+import { parseMoveText, namedMoveProblem, castleWhyNot, intentOf, moveFacts, checkMoveFacts, worryFacts, basicAnswer, rewordMessages, checkReword } from './coachchat.js';
 import { loadAi, aiState, aiProgress, onAiChange, askAi, aiSupported } from './llm.js';
 import { parsePgn, uciLineToSan, lineText } from './pgn.js';
 import { Board, badgeIcon } from './board.js';
@@ -572,7 +573,8 @@ function renderCoach() {
   if (bad) actions.push(btn('Explain it to me', () => startLesson(p), 'btn primary'));
   if (ex.bestLine.length > 1 && m.cls !== 'book' && !bad) actions.push(btn('Show follow-up', () => startLine(g.plies[p].before, ex.bestLine, 'Best line', `Let's go back one move and play out the best line.`, p > 0 ? { from: g.plies[p - 1].from, to: g.plies[p - 1].to } : null, g.plies[p].color)));
   if (bad) actions.push(btn('Retry', () => startRetry(p)));
-  actions.push(btn('Ask coach', () => openChat(p), 'btn'));
+  if (bad && isMine(p)) actions.unshift(btn('I disagree', () => { unlockAudio(); openChat(p, { disagree: true }); }, 'btn disagree'));
+  actions.push(btn('Talk to coach', () => openChat(p), 'btn'));
   if (S.tour) {
     const T = S.tour;
     const atMoment = T.list[T.idx] === p;
@@ -720,6 +722,11 @@ function toggleStoryPlay() {
   storyGo(L.idx >= L.steps.length - 1 ? 0 : L.idx, true);
 }
 
+function pauseStory() {
+  const L = S.line;
+  if (L && L.playing) { L.playing = false; L.token++; clearTimeout(L.timer); renderAll(); }
+}
+
 function renderStoryCard() {
   const L = S.line;
   const st = L.steps[L.idx];
@@ -787,8 +794,12 @@ function startLesson(p, { tour = false } = {}) {
   });
   if (S.line) S.line.extraActions = () => {
     const nxt = mistakeList().find((x) => x > p);
-    if (nxt != null) return [btn('Next mistake ›', () => { stopSpeaking(); S.tourActive = tour; startLesson(nxt, { tour }); }, 'btn primary')];
-    return tour ? [btn('Finish', () => { stopSpeaking(); nextLesson(p); }, 'btn primary')] : [];
+    const talk = isMine(p) ? [
+      btn('I disagree', () => { unlockAudio(); pauseStory(); openChat(p, { disagree: true }); }, 'btn disagree'),
+      btn('Talk to coach', () => { unlockAudio(); pauseStory(); openChat(p); }, 'btn'),
+    ] : [];
+    if (nxt != null) return [...talk, btn('Next mistake ›', () => { stopSpeaking(); S.tourActive = tour; startLesson(nxt, { tour }); }, 'btn primary')];
+    return [...talk, ...(tour ? [btn('Finish', () => { stopSpeaking(); nextLesson(p); }, 'btn primary')] : [])];
   };
   renderCoach();
 }
@@ -901,6 +912,8 @@ function exitSandbox() {
   stopSpeaking();
   S.mode = 'main'; S.line = null; S.retry = null; S.explore = null;
   S.liveEval = null;
+  if (S.chatAutoMin && S.chat) setChatMin(false);
+  S.chatAutoMin = false;
   renderAll();
 }
 
@@ -912,38 +925,32 @@ function chatMsg(kind, text, src) {
   return el;
 }
 
+// The coach answers only from Stockfish and the real board. (The optional phone AI was tested on
+// Josiah's games and made things up every time, even when only asked to re-word, so it is switched off.)
+const AI_COACH_ON = false;
 async function renderChatAi() {
   const box = $('chat-ai');
   box.textContent = '';
-  const st = aiState(), pr = aiProgress();
-  $('chat-mode').textContent = st === 'ready' ? 'AI coach' : 'Built-in coach';
-  if (st === 'ready') { box.append(h('span', { text: 'The AI coach is on. Stockfish checks every move, the AI explains it.' })); return; }
-  if (st === 'loading') {
-    box.append(h('span', { text: `Getting the AI coach ready… ${pr.pct}%` }), h('div', { class: 'level-track' }, h('div', { class: 'level-fill', style: { width: `${pr.pct}%` } })));
-    return;
-  }
-  if (st === 'unsupported' || !(await aiSupported())) {
-    box.append(h('span', { text: 'This phone can\'t run the AI coach (it needs a newer phone with Chrome), so the built-in coach answers. It uses the same Stockfish facts.' }));
-    return;
-  }
-  box.append(
-    h('span', { text: st === 'failed' ? 'The AI coach couldn\'t start (not enough memory or no internet). The built-in coach answers for now.' : 'Built-in coach. For more natural, chatty answers, download the free AI coach (about 700 MB, once, best on Wi-Fi).' }),
-    h('div', {}, btn(st === 'failed' ? 'Try again' : 'Download AI coach', () => { settings.aiCoach = true; saveSettings(); loadAi(); renderChatAi(); }, 'btn small primary')));
+  $('chat-mode').textContent = 'Coach';
+  box.append(h('span', { text: 'Every answer is checked with Stockfish on the real board. Tap "Show" under an answer to watch it.' }));
 }
 
-function openChat(p) {
+function openChat(p, { disagree = false } = {}) {
   if (!S.review || p < 0 || !isMine(p)) return;
   stopSpeaking();
   S.chat = { p, history: [], busy: false };
   $('chat-log').textContent = '';
   const chips = $('chat-chips');
   chips.textContent = '';
-  for (const q of ['Why?', 'What was better?', 'What\'s the plan?', 'How do I improve?']) {
+  for (const q of ['I disagree, my move was fine', 'Why?', 'What was better?', 'What\'s the plan?', 'How do I improve?']) {
     chips.appendChild(h('button', { class: 'chip-q', text: q, attrs: { type: 'button' }, on: { click: () => askCoach(q) } }));
   }
   const ex = explainMove(S.game, S.review, p, S.perspective, S.report, { short: true });
-  chatMsg('coach', `${ex.text} Ask me anything about this move, or try "what about knight to f3?" and I'll check it with Stockfish.`);
-  if (settings.aiCoach && aiState() === 'off') loadAi(); // downloaded before: loads from the phone
+  const played = PM(S.game.plies[p].san);
+  if (disagree) chatMsg('coach', `Tell me why you played ${played}. For example: "if I didn't, they would take my pawn", or "I think bishop to c4 is better". I'll check your reason with Stockfish and tell you honestly if you're right.`);
+  else chatMsg('coach', `${ex.text} Ask me anything about this move. If you don't agree, tell me why (for example "if I didn't, they would take my pawn") and I'll check it with Stockfish.`);
+  $('chat-input').placeholder = disagree ? `Why did you play ${played}?` : 'Ask, or tell me why you disagree';
+  if (disagree) setTimeout(() => $('chat-input').focus(), 300);
   renderChatAi();
   const ply = S.game.plies[p];
   $('chat-about').textContent = `About move ${Math.floor(p / 2) + Number(S.game.startFen.split(' ')[5] || 1)}: ${PM(ply.san)}`;
@@ -956,6 +963,17 @@ function openChat(p) {
     window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
 }
+// "Show on board" under a coach answer: plays the line on the main board, with arrows, while the chat stays open.
+function showLineFromChat(sh, color) {
+  unlockAudio();
+  stopSpeaking();
+  const title = sh.label.replace(/^Show /, '');
+  startLine(sh.fen, sh.uci.slice(0, 8), cap1(title), null, sh.last || null, color);
+  if (S.line) S.line.onDone = () => { if (S.chatAutoMin && S.chat) { setChatMin(false); S.chatAutoMin = false; } };
+  if (window.innerWidth < 900) { setChatMin(true); S.chatAutoMin = true; } // phones: tuck the chat away so the board is visible; it comes back after
+}
+const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+
 function setChatMin(min) {
   $('chat-panel').classList.toggle('min', min);
   $('chat-min').setAttribute('aria-expanded', String(!min));
@@ -998,25 +1016,36 @@ async function askCoach(question) {
     if (S.chat !== C) return;
     const castle = !typed ? castleWhyNot(g.plies[p].before, q) : '';
     if (castle && intent !== 'worry') intent = 'whatif';
-    const facts = base.facts.concat(check ? check.facts : [], worry ? worry.facts : [], castle ? [`Castling: ${castle}`] : [], argued ? argued.facts : []);
+    const pl = g.plies[p], mv = r.moves[p];
+    const facts = [`BOARD before the move: ${pieceList(pl.before)}`, `BOARD after the move: ${pieceList(pl.after)}`, `The player is ${pl.color === 'w' ? 'White' : 'Black'}.`]
+      .concat(base.facts, check ? check.facts : [], worry ? worry.facts : [], castle ? [`Castling: ${castle}`] : [], argued ? argued.facts : []);
+    // the lines the coach can show on the board, and that the AI may talk about
+    const shows = argued && argued.show ? argued.show
+      : check && check.line ? [{ label: `Show ${wordy(check.san)}`, fen: pl.before, uci: check.line }]
+        : [mv.bestUci && mv.bestUci !== pl.uci && mv.bestPv.length ? { label: 'Show the better move', fen: pl.before, uci: mv.bestPv } : null,
+          mv.replyPv && mv.replyPv.length ? { label: 'Show what can happen', fen: pl.after, uci: mv.replyPv, last: { from: pl.from, to: pl.to } } : null].filter(Boolean);
+    const G = groundFrom(pl.before, [{ fen: pl.before, uci: mv.bestPv || [] }, { fen: pl.after, uci: mv.replyPv || [] }, ...shows], { color: pl.color, extraFens: [pl.after] });
     const rating = g[S.perspective === 'b' ? 'black' : 'white'].rating;
     const unclear = !typed && /\b(knight|bishop|rook|queen|king|pawn|castl)|\b[a-h][1-8]\b/i.test(q);
     if (unclear && intent === 'general') intent = 'whatif';
     const ctx = { ...base, question: q, moveProblem: !typed ? namedMoveProblem(g.plies[p].before, q) : '', check, worry, castle, unclear, p, game: g, review: r, ms: milestone(rating), bestDesc: (base.facts.find((f) => f.startsWith('Better move:')) || '').replace(/^Better move: [^(]*\(?/, '').replace(/\)\.?$/, '.').replace(/^You (move|play|take)s? [^.]*\.\s*/, '') };
-    let answer = null, src = 'Built-in coach · facts from Stockfish';
-    if (aiState() === 'ready') {
-      thinking.classList.remove('thinking');
-      const span = thinking.querySelector('.mtext');
+    // the answer always comes from Stockfish and the board; the AI (if downloaded) only re-words it
+    let answer = argued ? argued.text : basicAnswer(intent, ctx), src = 'Coach · checked with Stockfish';
+    if (AI_COACH_ON && aiState() === 'ready') {
+      thinking.querySelector('.mtext').textContent = 'Writing your answer…';
       try {
-        const raw = await askAi(aiMessages(q, facts, C.history, rating), { onToken: (t) => { span.textContent = t; $('chat-log').scrollTop = $('chat-log').scrollHeight; } });
-        answer = cleanAiAnswer(raw, facts);
-        if (answer) src = 'AI coach · facts from Stockfish';
-      } catch { answer = null; }
+        const nice = checkReword(await askAi(rewordMessages(answer, q, rating), { maxTokens: 200 }), answer, G);
+        if (nice) { answer = nice; src = 'AI coach · checked with Stockfish'; }
+      } catch { /* keep the checked answer */ }
     }
-    if (!answer) answer = argued ? argued.text : basicAnswer(intent, ctx);
     thinking.classList.remove('thinking');
     thinking.querySelector('.mtext').textContent = answer;
     thinking.appendChild(h('span', { class: 'src', text: src }));
+    if (shows.length) {
+      thinking.appendChild(h('div', { class: 'msg-actions' }, ...shows.slice(0, 2).map((sh) =>
+        btn(sh.label.replace(/^Show (.)/, (x, c) => 'Show ' + c), () => showLineFromChat(sh, pl.color), 'btn small show-board'))));
+      $('chat-log').scrollTop = $('chat-log').scrollHeight;
+    }
     C.history.push({ role: 'user', content: q }, { role: 'assistant', content: answer });
     if (settings.coachVoice && canSpeak()) speak(answer);
   } catch (e) {
@@ -1338,8 +1367,9 @@ function showScreen(name) {
   for (const id of ['home', 'review', 'report', 'train', 'pz', 'coachscreen']) $(id).hidden = name !== id;
   const top = ['home', 'train', 'coachscreen'].includes(name);
   $('back-btn').hidden = top;
-  $('appbar').hidden = !top;
-  for (const b of document.querySelectorAll('.appbar-btn')) b.classList.toggle('active', b.dataset.go === name);
+  $('appbar').hidden = false; // always there: Games, Puzzles and Coach are one tap away from every screen
+  const tab = name === 'review' || name === 'report' ? 'home' : name === 'pz' ? 'train' : name;
+  for (const b of document.querySelectorAll('.appbar-btn')) b.classList.toggle('active', b.dataset.go === tab);
   document.body.dataset.screen = name;
   if (name === 'train') renderTrain();
   if (name === 'coachscreen') renderCoachScreen();
@@ -1612,13 +1642,15 @@ function startApp() {
   $('pgn-form').addEventListener('submit', submitPastedPgn);
   $('pgn-cancel').addEventListener('click', () => $('pgn-dialog').close());
   $('back-btn').addEventListener('click', goBack);
-  for (const b of document.querySelectorAll('.appbar-btn')) b.addEventListener('click', () => { unlockAudio(); if (b.dataset.go === 'home') goHome(); else { stopEverything(); showScreen(b.dataset.go); } });
+  for (const b of document.querySelectorAll('.quick-btn')) b.addEventListener('click', () => { unlockAudio(); stopEverything(); showScreen(b.dataset.go); });
+  for (const b of document.querySelectorAll('.appbar-btn')) b.addEventListener('click', () => { unlockAudio(); if (b.dataset.go === 'home') goHome(); else { stopEverything(); if (b.dataset.go === 'train') _T.returnSub = null; showScreen(b.dataset.go); } });
   $('ask-coach-btn').addEventListener('click', () => { unlockAudio(); if (S.game) openChat(Math.max(0, S.ply)); });
   initTrain({
     settings, canSpeak, speak,
     user: () => S.user, games: () => S.games,
     myRating: () => (S.userRating && S.userRating.rating) || null,
     show: showScreen, stopOthers: stopEverything,
+    linkUser: async (name) => { await openUser(name); },
     reviewKey: (id, me) => reviewKey(id, settings.level, me),
     runReport,
     levelText: () => { const ms = milestone(S.userRating && S.userRating.rating); return ms && ms.next ? `You're ${ms.toGo} points from ${ms.next}. At your level the key is: ${ms.level.focus[0]}` : ''; },

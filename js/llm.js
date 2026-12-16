@@ -15,7 +15,7 @@ let progress = { pct: 0, text: '' };
 let loading = null;
 const listeners = new Set();
 const emit = () => { for (const fn of listeners) try { fn(state, progress); } catch { /* ignore */ } };
-export const aiState = () => state;
+export const aiState = () => (globalThis.__testAi ? 'ready' : state); // __testAi: the stress test plugs in the same model running on the test computer
 export const aiProgress = () => progress;
 export function onAiChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
@@ -69,8 +69,9 @@ export async function loadAi(opts = {}) {
 
 /** Ask the model. messages = [{role, content}]. onToken(textSoFar) streams the answer. */
 export async function askAi(messages, { onToken, maxTokens = 180 } = {}) {
+  if (globalThis.__testAi) return String(await globalThis.__testAi(messages, { maxTokens })).trim();
   if (state !== 'ready' || !engine) throw new Error('AI coach not ready');
-  const chunks = await engine.chat.completions.create({ messages, stream: true, temperature: 0.4, max_tokens: maxTokens });
+  const chunks = await engine.chat.completions.create({ messages, stream: true, temperature: 0.3, frequency_penalty: 0.5, presence_penalty: 0.3, repetition_penalty: 1.1, max_tokens: maxTokens });
   let text = '';
   for await (const c of chunks) {
     const d = c.choices && c.choices[0] && c.choices[0].delta && c.choices[0].delta.content;

@@ -269,6 +269,8 @@ export class Board {
       if (d.moved) {
         const to = this._squareFromEvent(e);
         if (!(to && this._tryMove(d.from, to))) this._place(d.piece, true);
+        // the move was legal but the screen refused it (e.g. not the opening move): snap the piece back
+        else requestAnimationFrame(() => { if (d.piece.el.isConnected && /px/.test(d.piece.el.style.transform)) this._place(d.piece, true); });
       }
     };
     this.el.addEventListener('pointerup', end);

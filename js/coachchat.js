@@ -10,6 +10,7 @@ import { describeWin, winPctFor, LABELS } from './winmath.js';
 import { evalPosition } from './analysis.js';
 import { milestone } from './levels.js';
 import { TAG_INFO } from './habits.js';
+import { groundAnswer } from './ground.js';
 import { uciLineToSan } from './pgn.js';
 import { lineMaterial } from './why.js';
 import { PIECE_VALUES as PV } from './util.js';
@@ -138,7 +139,8 @@ export async function checkMoveFacts(game, review, p, move, level, perspective) 
   const facts = [`The player asks about ${plainMove(mv.san)} instead.`, `Stockfish says ${plainMove(mv.san)} is ${verdict}, ${compare}.`];
   if (d) facts.push(`What it does: ${d.text}`);
   if (answerText) facts.push(`The opponent's best answer to it: ${answerText}`);
-  return { facts, verdict, compare, what: whatUseful, answerText, san: mv.san, loss };
+  const uci = mv.from + mv.to + (mv.promotion || '');
+  return { facts, verdict, compare, what: whatUseful, answerText, san: mv.san, loss, line: [uci, ...(reply || [])] };
 }
 
 /**
@@ -299,6 +301,7 @@ export function aiMessages(question, facts, history = [], level = null) {
     'If the FACTS do not answer the question, say so simply and suggest asking "what about <move>?" so the engine can check it.',
     'Talk like a real coach: short (2 to 4 sentences), simple words, one clear idea and one practical tip.',
     'Write moves in words like "knight to f3", never in chess notation. No lists, no headings.',
+    'The BOARD fact lists every piece and its square. Never say a piece is on a square unless the BOARD says so. Never repeat a sentence or idea.',
   ].join(' ');
   return [
     { role: 'system', content: `${system}\n\nFACTS:\n- ${facts.join('\n- ')}` },
@@ -307,13 +310,53 @@ export function aiMessages(question, facts, history = [], level = null) {
   ];
 }
 
-/** Light safety check on what the AI wrote: no notation and no squares that aren't in the facts. */
-export function cleanAiAnswer(text, facts) {
+/**
+ * Safety check on what the AI wrote: notation turned into words, then every piece, square and move it
+ * names is checked against the real board (G from groundFrom), and repeated sentences are dropped.
+ * Returns null when the answer can't be trusted (the built-in coach answers instead).
+ */
+export function cleanAiAnswer(text, facts, G = null) {
   let t = String(text || '').replace(/\*\*?|#+ /g, '').trim();
-  const known = new Set((facts.join(' ').match(/\b[a-h][1-8]\b/g) || []));
-  const squares = t.match(/\b[a-h][1-8]\b/g) || [];
-  const invented = squares.filter((s) => !known.has(s));
-  if (invented.length) return null; // the AI mentioned a square the engine never talked about: don't trust it
   t = t.replace(/\b(O-O-O|O-O|[NBRQK][a-h]?[1-8]?x?[a-h][1-8](?:=[NBRQ])?[+#]?)/g, (s) => plainMove(s));
-  return t || null;
+  const knownSquares = new Set((facts.join(' ').match(/\b[a-h][1-8]\b/g) || []));
+  const r = groundAnswer(t, G || { boards: [], color: null }, { knownSquares });
+  return r.text;
+}
+
+/**
+ * The AI coach only re-words an answer that was already checked with Stockfish and the board.
+ * (A small phone-sized AI can't be trusted to reason about chess itself: it invents pieces.)
+ */
+export function rewordMessages(answer, question, level = null) {
+  return [
+    { role: 'system', content: [
+      'You are a warm, encouraging chess coach' + (level ? ` for a player rated about ${level}` : '') + '.',
+      'Rewrite the CHECKED ANSWER so it sounds friendly and natural, like a real coach talking. Keep its meaning exactly.',
+      'Keep every move, piece and square exactly as written. Do not add any new moves, pieces, squares, numbers or chess ideas.',
+      'Use 2 to 4 short sentences, simple words, no lists, no quotes, no chess notation. Speak to the player as "you" and call the other player "your opponent".',
+    ].join(' ') },
+    { role: 'user', content: `The player asked: ${question}\n\nCHECKED ANSWER: ${answer}\n\nRewrite it.` },
+  ];
+}
+
+const SQS = (t) => new Set((String(t).toLowerCase().match(/\b[a-h][1-8]\b/g) || []));
+const NUMS = (t) => new Set((String(t).match(/\b\d+\b/g) || []));
+/** Accept the AI's rewording only if it keeps the facts and adds none. Returns the text or null. */
+export function checkReword(rewritten, answer, G = null) {
+  let t = String(rewritten || '').replace(/\*\*?|#+ |["“”]/g, '').replace(/^(here'?s|sure|okay)[^:]*:\s*/i, '').replace(/\s+/g, ' ').trim();
+  t = t.replace(/\b(O-O-O|O-O|[NBRQK][a-h]?[1-8]?x?[a-h][1-8](?:=[NBRQ])?[+#]?)/g, (s) => plainMove(s));
+  if (!t) return null;
+  const a = SQS(answer), b = SQS(t);
+  for (const sq of b) if (!a.has(sq)) return null; // a new square: invented
+  if (a.size && [...a].filter((sq) => b.has(sq)).length < Math.ceil(a.size * 0.6)) return null; // dropped the facts
+  for (const n of NUMS(t)) if (!NUMS(answer).has(n)) return null; // new numbers
+  if (/\b[A-H][1-8]\b|'[^']{2,}'|\bagainst me\b|\bmy opponent\b|\bI said\b|\bour conversation\b|\bboard (wasn't|isn't|is not) shown\b/.test(t)) return null;
+  if (t.length > answer.length * 1.6 + 60 || t.length < Math.min(40, answer.length * 0.4)) return null;
+  // a move the answer didn't mention ("knight to d5") is a new idea
+  const moves = (x) => new Set((x.toLowerCase().match(/\b(pawn|knight|bishop|rook|queen|king)s?\s+(?:to|takes)\s+[a-h][1-8]/g) || []).map((m) => m.replace(/s?\s+(to|takes)\s+/, ' ')));
+  const am = moves(answer);
+  for (const m of moves(t)) if (!am.has(m)) return null;
+  const r = groundAnswer(t, G || { boards: [], color: null }, { knownSquares: a, maxSentences: 5 });
+  if (!r.text || r.removed) return null;
+  return r.text;
 }

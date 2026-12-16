@@ -19,7 +19,7 @@ export const DEEP = { depth: 16, movetime: 3000 };
 /** Does the message push back on the coach? ("I disagree", "but that loses my bishop", "I think Nf3 is better") */
 export function isArgument(q) {
   const t = String(q || '').toLowerCase();
-  return /disagree|don'?t agree|do not agree|not (a )?good (move|idea|suggestion)|you'?re wrong|you are wrong|that'?s wrong|that is wrong|makes no sense|doesn'?t make sense|i think .*(better|good|wins|works)|i feel|i believe|wouldn'?t .* better|isn'?t .* better|why not just|but (then|what about|if|that|it|he|she|they)|that loses|that drops|it loses|it hangs|that hangs|no,? |nope|are you sure|really\?|i still think/.test(t);
+  return /disagree|don'?t agree|do not agree|not (a )?good (move|idea|suggestion)|you'?re wrong|you are wrong|that'?s wrong|that is wrong|makes no sense|doesn'?t make sense|i think .*(better|good|wins|works)|i feel|i believe|wouldn'?t .* better|isn'?t .* better|why not just|but (then|what about|if|that|it|he|she|they)|that loses|that drops|it loses|it hangs|that hangs|no,? |nope|are you sure|really\?|i still think|\bif i (didn'?t|did not|don'?t|hadn'?t|had not)\b|otherwise|\bbecause\b|the reason|my idea|i wanted to|i was trying|i played (it|that)|my move (was|is) (fine|ok|good|better|right)|not (that|so) bad/.test(t);
 }
 
 /** Find a move in text, for the given position (same rules as the chat's move reader). */
@@ -85,14 +85,14 @@ export async function argue(pos, question, { level = 'balanced', parseMoveText, 
     const sugMat = sug ? ((lineMaterial(fen, sug.pv.slice(0, 7), color, 7) || {}).net || 0) : 0;
     if (diff <= 3) {
       return {
-        conceded: true, newBest: u,
+        conceded: true, newBest: u, show: [{ label: `Show ${tw}`, fen, uci: [u, ...w.pv] }],
         text: `You're right. I checked ${tw} more deeply, and it's just as good as ${sugWords || 'my move'}${diff < -3 ? ' (actually a little better)' : ''}. Either move is fine here, so don't count this one against you.`,
         facts: [`Deep check: ${tw} is as good as ${sugWords}. The coach agrees with the player.`],
       };
     }
     if (diff <= 8) {
       return {
-        conceded: false,
+        conceded: false, show: [{ label: `Show ${tw}`, fen, uci: [u, ...w.pv] }, sug ? { label: `Show ${sugWords}`, fen, uci: sug.pv } : null].filter(Boolean),
         text: `Fair point: ${tw} is playable, only a little worse than ${sugWords || 'the engine\'s move'}. ${replyT.length ? `After it, ${lineText(replyT)}.` : ''} ${sugWords ? `${cap(sugWords)} is a bit more precise, but your idea isn't a mistake.` : ''}`.replace(/\s+/g, ' ').trim(),
         facts: [`Deep check: ${tw} is slightly worse (${Math.round(diff)} percent) than ${sugWords}.`],
       };
@@ -100,7 +100,7 @@ export async function argue(pos, question, { level = 'balanced', parseMoveText, 
     const why = mat - sugMat <= -1 ? ` In that line you end up ${pawns(sugMat - mat)} down compared to ${sugWords || 'the better move'}.`
       : ` Stockfish gives you about ${Math.round(w.win)}% winning chances there, against ${Math.round(ref)}% with ${sugWords || 'the better move'}.`;
     return {
-      conceded: false,
+      conceded: false, show: [{ label: `Show ${tw}`, fen, uci: [u, ...w.pv] }, sug ? { label: `Show ${sugWords}`, fen, uci: sug.pv } : null].filter(Boolean),
       text: `I checked ${tw} properly, and I still prefer ${sugWords || 'the engine\'s move'}. After ${tw}, ${replyT.length ? lineText(replyT) : 'they have a strong reply'}.${why} If you see something I'm missing, tell me the move you're worried about.`.replace(/\s+/g, ' ').trim(),
       facts: [`Deep check: ${tw} is clearly worse than ${sugWords}. Reply line: ${lineText(reply)}.`],
     };
@@ -118,7 +118,7 @@ export async function argue(pos, question, { level = 'balanced', parseMoveText, 
       const V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
       reply = caps.sort((a, b) => V[b.captured] - V[a.captured])[0] || null;
       if (!reply && want) {
-        return { conceded: false, text: `I checked: after ${sugWords}, nothing of theirs can take your ${NAMES[want]}, so it's safe.`, facts: [`After ${sugWords}, the ${NAMES[want]} can't be taken.`] };
+        return { conceded: false, show: [{ label: `Show ${sugWords}`, fen, uci: sug.pv }], text: `I checked: after ${sugWords}, nothing of theirs can take your ${NAMES[want]}, so it's safe.`, facts: [`After ${sugWords}, the ${NAMES[want]} can't be taken.`] };
       }
     }
     if (reply) {
@@ -136,7 +136,7 @@ export async function argue(pos, question, { level = 'balanced', parseMoveText, 
       if (win != null && win >= sug.win - 8) {
         const res = net >= 1 ? `, and you come out ${pawns(net)} ahead` : net <= -1 ? '. Even though you give back some material, your position stays good' : ', and material stays level';
         return {
-          conceded: false,
+          conceded: false, show: [{ label: `Show ${sugWords}, ${rw}`, fen, uci: [suggested, ru, ...pv] }],
           text: `Good thinking, but I checked ${rw} after ${sugWords}. It doesn't work for them: ${ans.length ? lineText(ans) : 'you have a good answer'}${res}. So I still think ${sugWords} is right here.`,
           facts: [`After ${sugWords} and ${rw}, the answer is ${lineText(ans)}. ${sugWords} still holds.`],
         };
@@ -146,6 +146,7 @@ export async function argue(pos, question, { level = 'balanced', parseMoveText, 
       const altWords = alt ? plainMove(san(fen, alt.uci)) : null;
       return {
         conceded: true, newBest: alt ? alt.uci : null,
+        show: [{ label: `Show ${rw}`, fen, uci: [suggested, ru, ...pv] }, alt ? { label: `Show ${altWords}`, fen, uci: alt.pv } : null].filter(Boolean),
         text: `You're right, I didn't see that. After ${sugWords}, ${rw} is a real problem${ans.length ? `: the best you have is ${lineText(ans)}` : ''}. Good catch.${altWords ? ` So the better plan here is ${altWords}${alt.pv.length > 2 ? `: ${lineText(turnWords(fen, alt.pv, 4, color))}` : ''}.` : ''}`,
         facts: [`The player found a real problem with ${sugWords}: ${rw}. Better: ${altWords}.`],
       };
@@ -156,7 +157,7 @@ export async function argue(pos, question, { level = 'balanced', parseMoveText, 
   const bw = sug ? plainMove(san(fen, sug.uci)) : plainMove(san(fen, lines[0].uci));
   const bl = lineText(turnWords(fen, (sug || lines[0]).pv, 5, color));
   return {
-    conceded: false,
+    conceded: false, show: [{ label: `Show ${bw}`, fen, uci: (sug || lines[0]).pv }],
     text: `Let's check it together. Tell me the move you'd rather play, or the reply you're worried about, for example "what if they take my bishop?". Here's why I like ${bw}. The main line goes: ${bl}.`,
     facts: [`Main line: ${bl}.`],
   };
@@ -165,7 +166,7 @@ export async function argue(pos, question, { level = 'balanced', parseMoveText, 
 /** What to train, from the 50-game check and puzzle results, in plain words. */
 export function trainingAdvice(report, plan, stats) {
   const out = [];
-  if (!report) return 'Run "Check my last 50 games" in the Train tab first. Then I can tell you exactly which kinds of mistakes you repeat and which puzzles fix them.';
+  if (!report) return 'Run "Check my last 50 games" in the Puzzles tab first. Then I can tell you exactly which kinds of mistakes you repeat and which puzzles fix them.';
   const top = plan[0];
   const habits = topHabits(report, TAG_INFO).slice(0, 3).map((p) => `${p.title.toLowerCase()} (in ${p.games} of ${report.games} games)`);
   if (habits.length) out.push(`From your last ${report.games} games, your biggest habits are ${habits.length > 1 ? habits.slice(0, -1).join(', ') + ' and ' + habits[habits.length - 1] : habits[0]}.`);

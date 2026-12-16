@@ -99,6 +99,41 @@ export const OPENINGS = [
     plans: ['Put the bishop on g7 (behind the g6 pawn) and castle.', 'Strike in the centre with the pawn to e5.', 'When the centre closes, push the f-pawn to f5 and attack on the kingside.'],
     trap: 'Grabbing the e4 pawn too early with your knight often just loses the knight after White takes back.',
   },
+  {
+    id: 'alapin', name: 'Alapin (against the Sicilian)', side: 'w', tag: 'Sicilian_Defense', family: ['Sicilian Defense'], against: 'Sicilian Defense',
+    moves: ['e4', 'c5', 'c3', 'd5', 'exd5', 'Qxd5', 'd4', 'Nf6', 'Nf3', 'e6', 'Be2', 'Nc6', 'O-O'],
+    idea: 'Against the Sicilian, push the pawn to c3 first, then the pawn to d4. You get a strong centre and avoid the long, tricky Sicilian main lines.',
+    plans: ['Pawn to c3, then pawn to d4: two pawns in the centre.', 'If their queen comes to d5 early, develop with gain of time (knight to f3, bishop to e2, castle).', 'Later, knight to c3 can chase the queen away.'],
+    trap: 'Don\'t bring your queen out early to chase theirs: develop your knights and bishops first and castle.',
+  },
+  {
+    id: 'advfrench', name: 'Advance (against the French)', side: 'w', tag: 'French_Defense', family: ['French Defense'], against: 'French Defense',
+    moves: ['e4', 'e6', 'd4', 'd5', 'e5', 'c5', 'c3', 'Nc6', 'Nf3', 'Qb6', 'a3'],
+    idea: 'Against the French, push your e-pawn to e5 to grab space. Black\'s light-squared bishop gets stuck behind its own pawns.',
+    plans: ['Support the pawn on d4 with the pawn to c3 and knight to f3.', 'Push the pawn to a3, then b4, to gain space on the queenside.', 'Keep the pawn chain on d4 and e5 strong: everything Black does attacks d4.'],
+    trap: 'Black\'s queen on b6 hits b2 and d4. Don\'t leave d4 short of defenders, or it falls.',
+  },
+  {
+    id: 'advcaro', name: 'Advance (against the Caro-Kann)', side: 'w', tag: 'Caro-Kann_Defense', family: ['Caro-Kann Defense'], against: 'Caro-Kann Defense',
+    moves: ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3', 'e6', 'Be2', 'c5', 'Be3'],
+    idea: 'Against the Caro-Kann, push the pawn to e5 for space, develop calmly and castle. Simple and safe.',
+    plans: ['Knight to f3, bishop to e2 and castle.', 'Bishop to e3 protects the pawn on d4.', 'Later, the pawn to c4 can open the centre on your terms.'],
+    trap: 'If Black pushes the pawn to c5 and you take on c5 too early, your e5 pawn can become weak. Keep it supported.',
+  },
+  {
+    id: 'vsscandi', name: 'Against the Scandinavian', side: 'w', tag: 'Scandinavian_Defense', family: ['Scandinavian Defense'], against: 'Scandinavian Defense',
+    moves: ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qa5', 'd4', 'Nf6', 'Nf3', 'Bf5', 'Bc4', 'e6', 'Bd2', 'c6'],
+    idea: 'Take the pawn on d5, then hit their queen with the knight to c3. Every time the queen has to move, you get a free developing move.',
+    plans: ['Knight to c3 with tempo on the queen.', 'Pawn to d4, knight to f3, bishop to c4 and castle.', 'Bishop to d2 can set up a discovered attack on the queen on a5.'],
+    trap: 'With bishop to d2, a knight jump to d5 or b5 can uncover an attack on the queen on a5. Look for it.',
+  },
+  {
+    id: 'vslondon', name: 'Against the London System', side: 'b', tag: 'Queens_Pawn_Game', family: ['London System', "Queen's Pawn Game"], against: 'London System',
+    moves: ['d4', 'd5', 'Bf4', 'Nf6', 'e3', 'c5', 'c3', 'Nc6', 'Nd2', 'e6', 'Ngf3', 'Bd6', 'Bg3', 'O-O', 'Bd3'],
+    idea: 'Against the London, hit the centre with the pawn to c5 and get your knights and bishops out quickly. Offer to trade your bishop on d6 for their strong bishop.',
+    plans: ['Pawn to d5 and pawn to c5: pressure on d4.', 'Bishop to d6 to trade off the London bishop.', 'Queen to b6 can hit b2 if White forgets it.'],
+    trap: 'If White plays knight to e5 and you ignore it, the attack with queen to f3 and h4 can come fast. Castle in time and trade the knight.',
+  },
 ];
 
 /** Check the move lists once (used by the tests): every move must be legal in order. */

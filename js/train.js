@@ -166,15 +166,16 @@ export function topHabits(report, infos) {
 }
 
 /** Pick puzzles for a theme near a rating, the ones you haven't solved first. */
-export function pickPuzzles(all, { theme = null, opening = null, rating = 1200, n = 10, done = {}, spread = 150 } = {}) {
-  const fit = all.filter((p) => (!theme || p.themes.includes(theme)) && (!opening || p.opening === opening));
+export function pickPuzzles(all, { theme = null, themes = null, phase = null, opening = null, rating = 1200, n = 10, done = {}, spread = 150, random = false } = {}) {
+  const fit = all.filter((p) => (!theme || p.themes.includes(theme)) && (!themes || themes.some((t) => p.themes.includes(t)))
+    && (!phase || p.themes.includes(phase)) && (!opening || p.opening === opening));
   const fresh = fit.filter((p) => !(p.id in done));
   const pool = fresh.length >= n ? fresh : fit;
   const near = pool.filter((p) => Math.abs(p.rating - rating) <= spread);
   const use = near.length >= n ? near : pool.slice().sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating)).slice(0, Math.max(n * 3, 30));
   // shuffle in a stable way per day, so a session feels fresh but a reload doesn't reshuffle mid-set
   const seed = Math.floor(Date.now() / 864e5);
-  const keyed = use.map((p) => ({ p, k: hash(p.id + seed) }));
+  const keyed = use.map((p) => ({ p, k: random ? Math.random() : hash(p.id + seed) }));
   keyed.sort((a, b) => a.k - b.k);
   return keyed.slice(0, n).map((x) => x.p).sort((a, b) => a.rating - b.rating);
 }
@@ -279,13 +280,19 @@ export function weakThemes(stats, min = 4) {
  * almost always picks the best move; a weaker one sometimes picks the 2nd or 3rd. Never a move that
  * throws away more than the rating allows. lines: [{ uci, win }] for the side to move, best first.
  */
-export function chooseHumanMove(lines, rating = 1300, rnd = Math.random) {
+export function chooseHumanMove(lines, rating = 1300, rnd = Math.random, style = null) {
   if (!lines.length) return null;
   const bestWin = lines[0].win;
   const maxDrop = rating >= 2200 ? 2 : rating >= 1800 ? 5 : rating >= 1400 ? 9 : rating >= 1000 ? 14 : 20;
   const temp = rating >= 2200 ? 1 : rating >= 1800 ? 2.2 : rating >= 1400 ? 3.5 : rating >= 1000 ? 5 : 7;
   const ok = lines.filter((l) => bestWin - l.win <= maxDrop);
-  const weights = ok.map((l) => Math.exp(-(bestWin - l.win) / temp));
+  // style: an attacking opponent prefers checks and captures, a solid one prefers quiet moves (among moves of similar strength)
+  const lean = (l) => {
+    if (!style) return 1;
+    const sharp = l.check || l.capture;
+    return style.aggression >= 0.6 ? (sharp ? 2 : 1) : style.aggression <= 0.35 ? (sharp ? 0.6 : 1) : 1;
+  };
+  const weights = ok.map((l) => Math.exp(-(bestWin - l.win) / temp) * lean(l));
   const sum = weights.reduce((a, b) => a + b, 0);
   let r = rnd() * sum;
   for (let i = 0; i < ok.length; i++) { r -= weights[i]; if (r <= 0) return ok[i].uci; }
@@ -300,4 +307,28 @@ export function replayStart(game, review, color) {
     if (['blunder', 'mistake', 'miss'].includes(m.cls)) return i;
   }
   return -1;
+}
+
+/**
+ * How an opponent played in a game: share of checks and captures, early queen moves, pawn pushes.
+ * aggression 0..1 (about 0.45 is normal). Returns plain words too.
+ */
+export function opponentStyle(startFen, ucis, oppColor) {
+  const c = new Chess(startFen);
+  let n = 0, sharp = 0, checks = 0, caps = 0, queenEarly = 0;
+  ucis.forEach((u, i) => {
+    let mv;
+    try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); } catch { return; }
+    if (mv.color !== oppColor) return;
+    n++;
+    if (/[+#]/.test(mv.san)) checks++;
+    if (mv.captured) caps++;
+    if (/[+#]/.test(mv.san) || mv.captured) sharp++;
+    if (mv.piece === 'q' && i < 20) queenEarly++;
+  });
+  const share = n ? sharp / n : 0;
+  // most club games have checks or captures on roughly a quarter to a third of moves
+  const aggression = Math.max(0, Math.min(1, 0.45 + (share - 0.25) * 2 + (queenEarly >= 2 ? 0.15 : 0)));
+  const words = aggression >= 0.6 ? 'likes to attack: lots of checks and captures' : aggression <= 0.35 ? 'plays it safe and quiet' : 'plays a normal, balanced game';
+  return { aggression: Math.round(aggression * 100) / 100, words, checks, captures: caps, moves: n, queenEarly };
 }
