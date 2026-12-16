@@ -6,6 +6,7 @@ import { cleanUsername, isValidUsername, loadMonth, monthLabel, ChessComError, g
 import { milestone, levelNote } from './levels.js';
 import { argue, isArgument } from './coachbrain.js';
 import { groundFrom, pieceList } from './ground.js';
+import { canListen, listenOnce, stopListening } from './listen.js';
 import { parseMoveText, namedMoveProblem, castleWhyNot, intentOf, moveFacts, checkMoveFacts, worryFacts, basicAnswer, rewordMessages, checkReword } from './coachchat.js';
 import { loadAi, aiState, aiProgress, onAiChange, askAi, aiSupported } from './llm.js';
 import { parsePgn, uciLineToSan, lineText } from './pgn.js';
@@ -917,6 +918,48 @@ function exitSandbox() {
   renderAll();
 }
 
+// ---------- talk instead of typing ----------
+// The words go into the box first; it sends by itself after a moment unless you tap the box to fix something.
+function bindMics() {
+  if (!canListen()) return;
+  for (const mb of document.querySelectorAll('.mic-btn')) {
+    mb.hidden = false;
+    const input = $(mb.dataset.mic);
+    const form = input.form;
+    let timer = null;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = null; form.classList.remove('sending'); } };
+    input.addEventListener('focus', cancel);
+    input.addEventListener('keydown', cancel);
+    mb.addEventListener('click', async () => {
+      unlockAudio();
+      cancel();
+      if (mb.classList.contains('listening')) { stopListening(); return; }
+      stopSpeaking();
+      mb.classList.add('listening');
+      mb.setAttribute('aria-label', 'Stop listening');
+      const ph = input.placeholder;
+      input.placeholder = 'Listening… talk now';
+      input.value = '';
+      try {
+        const text = await listenOnce({ onText: (t) => { input.value = t; } });
+        input.value = text;
+        if (text && document.activeElement === input) toast('Check it, then tap Send.');
+        else if (text) {
+          form.classList.add('sending');
+          toast(`Heard: "${text}". Sending… tap the box to change it.`);
+          timer = setTimeout(() => { timer = null; form.classList.remove('sending'); form.requestSubmit(); }, 2200);
+        }
+      } catch (e) {
+        toast(e.message || 'The microphone did not work. You can still type.');
+      } finally {
+        mb.classList.remove('listening');
+        mb.setAttribute('aria-label', 'Talk instead of typing');
+        input.placeholder = ph;
+      }
+    });
+  }
+}
+
 // ---------- ask your coach (chat) ----------
 function chatMsg(kind, text, src) {
   const el = h('div', { class: `msg ${kind}` }, h('span', { class: 'mtext', text }), src ? h('span', { class: 'src', text: src }) : null);
@@ -1669,6 +1712,7 @@ function startApp() {
   for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => setTab(t.dataset.tab));
   bindSettings();
   $('chat-form').addEventListener('submit', (e) => { e.preventDefault(); askCoach($('chat-input').value); });
+  bindMics();
   $('chat-close').addEventListener('click', closeChat);
   $('chat-min').addEventListener('click', () => { if (window.innerWidth < 900) setChatMin(!$('chat-panel').classList.contains('min')); });
   onAiChange(() => { if (!$('chat-panel').hidden) renderChatAi(); });

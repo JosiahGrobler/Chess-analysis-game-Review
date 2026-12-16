@@ -14,6 +14,7 @@ import { lineMaterial } from './why.js';
 import { play, soundForMove, unlockAudio } from './sound.js';
 import { THEME_INFO, buildPlan, loadPuzzles, loadIndex, pickPuzzles, PuzzleRun, loadStats, saveStats, recordResult, chooseHumanMove, replayStart, weakThemes, topHabits, opponentStyle } from './train.js';
 import { openingTable, topThree, bestForYou } from './openingstats.js';
+import { safetyCheck, moveWarning, development, materialDiff, aggressionScore } from './safety.js';
 import { OPENINGS } from './openings-practice.js';
 import { argue, isArgument, trainingAdvice, explainPosition } from './coachbrain.js';
 import { parseMoveText, namedMoveProblem, rewordMessages, checkReword } from './coachchat.js';
@@ -74,7 +75,7 @@ export async function renderTrain(sub) {
     h('span', { class: 'pt-icon' }, icon(ic)), h('span', { class: 'pt-text' }, h('strong', { text: title }), h('small', { text }))));
   tile('random', 'dice', 'Random puzzle', 'Any kind of puzzle at your level. Tap and go.', () => startPuzzles({ random: true, title: 'Random puzzles', why: 'A random mix from 51,882 puzzles at your level.' }), true);
   tile('weak', 'target', 'My weak spots', T.report ? `Picked for your mistakes: ${T.plan.slice(0, 2).map((p) => p.name.toLowerCase()).join(', ') || 'a mix'}.` : 'Check my last 50 games, then train what I get wrong.', () => (T.report ? startPuzzles({ mixed: true, title: 'My weak spots', why: 'A mix of the puzzle types that fix your most common mistakes.' }) : renderTrain('check')));
-  tile('mygames', 'board', 'Puzzles from my games', 'Positions from your own games where you missed something.', () => (hasSpots() ? startGamePuzzles({ title: 'Puzzles from my games' }) : renderTrain('check')));
+  tile('mygames', 'board', 'Puzzles from my games', hasSpots() ? `${T.report.spots.length} positions from your own games where you missed the best move.` : 'Positions from your own games where you missed something.', () => renderTrain(hasSpots() ? 'mygames' : 'check'));
   tile('winback', 'flag', 'Win back my lost games', 'Start inside a game you lost. Stockfish plays like that opponent.', () => renderTrain('winback'));
   tile('openings', 'book', 'Openings', 'Learn openings move by move, plus opening traps.', () => renderTrain('openings'));
   tile('middlegame', 'puzzle', 'Middlegame', 'Tactics with lots of pieces on the board.', () => renderTrain('middlegame'));
@@ -157,11 +158,35 @@ async function renderSub(box, sub, user) {
     subHead(box, 'Openings', 'Learn the first moves, the plans behind them, and the traps.');
     const list = h('div', { class: 'practice-list' });
     list.append(choice('My opening stats', 'What your opponents play most, how you score, and what to play back.', () => renderTrain('openstats'), true, 'stats'));
+    list.append(choice('Survive aggressive players (as White)', 'Stockfish plays like a lower-rated attacker: early queen raids, grabbing anything loose. Get your pieces out safely.', () => startSurvive('w'), false, 'survive-w'));
+    list.append(choice('Survive aggressive players (as Black)', 'The same, with Black. Learn to defend f7 and still finish your opening.', () => startSurvive('b'), false, 'survive-b'));
     list.append(choice('Opening trap puzzles', 'Tricks and traps from the first moves.', () => startPuzzles({ phase: 'opening', title: 'Opening puzzles', why: 'Tactics from the first moves of the game.', random: true }), false, 'puzzles'));
     const spots = mySpots({ phase: 0 });
     list.append(choice(`From my games (${spots.length})`, spots.length ? 'Opening positions from your own games where you went wrong.' : 'Needs your 50-game check first.', () => (spots.length ? startGamePuzzles({ phase: 0, title: 'Openings: from my games' }) : renderTrain('check')), false, 'mine'));
     box.append(list);
     box.append(openingsCard());
+    return;
+  }
+  if (sub === 'mygames') {
+    subHead(box, 'Puzzles from my games', `Real positions from your last ${T.report ? T.report.games : ''} games where you missed the best move. Positions you don't solve cleanly come back until you do.`);
+    const all = mySpots();
+    const st = T.stats.spots || {};
+    const unsolved = all.filter((x) => st[`${x.id}:${x.i}`] === 2);
+    const fresh = all.filter((x) => !st[`${x.id}:${x.i}`]);
+    const solved = all.length - unsolved.length - fresh.length;
+    box.append(h('p', { class: 'fine', text: `${all.length} positions: ${solved} solved, ${unsolved.length} to try again, ${fresh.length} not tried yet.` }));
+    const list = h('div', { class: 'practice-list' });
+    list.append(choice('Start', 'Ten positions: new ones first, then the ones you missed.', () => startGamePuzzles({ title: 'Puzzles from my games' }), true, 'start'));
+    if (unsolved.length) list.append(choice(`Try my missed ones again (${unsolved.length})`, 'Only the positions you got wrong or needed help with.', () => startGamePuzzles({ unsolved: true, title: 'My missed positions' }), false, 'again'));
+    const ph = [['Openings', 0], ['Middlegame', 1], ['Endgame', 2]];
+    for (const [nm, p] of ph) { const n = mySpots({ phase: p }).length; if (n) list.append(choice(`${nm} (${n})`, `Only ${nm.toLowerCase()} positions.`, () => startGamePuzzles({ phase: p, title: `${nm}: from my games` }), false, 'ph' + p)); }
+    const na = mySpots({ attack: true }).length;
+    if (na) list.append(choice(`Attacks (${na})`, 'Positions where you missed an attack on the king or a winning combination.', () => startGamePuzzles({ attack: true, title: 'Attacks: from my games' }), false, 'att'));
+    box.append(list);
+    const more = h('section', { class: 'card plan-card' });
+    more.append(h('p', { class: 'cta-text', text: `Want more? Check your last 100 games instead of ${T.report ? T.report.games : 50}. Games already checked are quick; new ones take about a minute each on a phone, so keep the screen on.` }));
+    more.append(h('button', { class: 'btn', attrs: { type: 'button', id: 'more-games' }, text: 'Check my last 100 games', on: { click: () => { unlockAudio(); api.runReport(100, { onDone: () => { api.show('train'); renderTrain('mygames'); } }); } } }));
+    box.append(more);
     return;
   }
   if (sub === 'openstats') return renderOpeningStats(box, user);
@@ -292,15 +317,17 @@ export async function startWinBack(g) {
 }
 
 // ----- puzzles from your own games -----
-export function startGamePuzzles({ phase = null, attack = false, tags = null, title = 'Puzzles from my games', n = 10 } = {}) {
-  const pool = mySpots({ phase, attack, tags });
-  if (!pool.length) { renderTrain('check'); return; }
+export function startGamePuzzles({ phase = null, attack = false, tags = null, unsolved = false, title = 'Puzzles from my games', n = 10 } = {}) {
   const done = T.stats.spots || {};
-  const fresh = pool.filter((s) => !done[`${s.id}:${s.i}`]);
-  const use = (fresh.length ? fresh : pool).slice().sort(() => Math.random() - 0.5).slice(0, n);
+  const key = (s) => `${s.id}:${s.i}`;
+  const pool = mySpots({ phase, attack, tags }).filter((s) => !unsolved || done[key(s)] === 2);
+  if (!pool.length) { renderTrain(hasSpots() ? 'mygames' : 'check'); return; }
+  // new positions first, then the ones you missed, then ones you already solved
+  const rank = (s) => (!done[key(s)] ? 0 : done[key(s)] === 2 ? 1 : 2);
+  const use = pool.map((s) => ({ s, r: rank(s) + Math.random() * 0.9 })).sort((a, b) => a.r - b.r).slice(0, n).map((x) => x.s);
   openPz(title, 'Real positions from your own games. Find the move you missed.');
   T.mode = 'gp';
-  T.gset = { list: use, idx: 0, title, solvedClean: 0, opts: { phase, attack, tags, title, n } };
+  T.gset = { list: use, idx: 0, title, solvedClean: 0, opts: { phase, attack, tags, unsolved, title, n } };
   loadGamePuzzle(0);
 }
 
@@ -940,15 +967,63 @@ export async function startReplay(summary) {
   });
 }
 
-export async function startPlay({ startFen, prefix = [], color, oppRating = 1300, title, sub, replay = null, style = null, winBack = null }) {
+// ----- survive aggressive players: Stockfish plays like a piece-grabbing, queen-raiding low-rated opponent -----
+export function startSurvive(color) {
+  return startPlay({ startFen: new Chess().fen(), prefix: [], color, oppRating: 900, style: { aggression: 1 }, survive: true,
+    title: 'Survive aggressive players', sub: 'Stockfish plays like a fast, aggressive lower-rated player: early queen attacks, grabbing anything loose. Get your pieces out without losing any.' });
+}
+
+/** Pick an aggressive but not suicidal move: from Stockfish's top lines plus the most aggressive legal moves. */
+async function aggressiveMove(P, lines) {
+  const c = P.chess;
+  const fen = c.fen();
+  const ply = P.moves.length;
+  const seen = new Set(lines.map((l) => l.uci));
+  const extra = c.moves({ verbose: true }).map((m) => uciOf(m)).filter((u) => !seen.has(u))
+    .map((u) => ({ u, a: aggressionScore(fen, u, ply) })).filter((x) => x.a >= 2).sort((a, b) => b.a - a.a).slice(0, 3);
+  const cands = lines.map((l) => ({ uci: l.uci, win: l.win }));
+  for (const x of extra) {
+    try {
+      const d = new Chess(fen); d.move({ from: x.u.slice(0, 2), to: x.u.slice(2, 4), promotion: x.u[4] || undefined });
+      const r = await evalPosition(P.startFen, P.moves.concat([x.u]), d.fen(), settings().level, { multipv: 1, spec: { depth: 8, movetime: 300 }, useCache: false });
+      if (T.pl !== P) return null;
+      cands.push({ uci: x.u, win: r.lines[0] ? 100 - winPctFor(r.lines[0].ev, d.turn()) : 0 });
+    } catch { /* skip */ }
+  }
+  const best = Math.max(...cands.map((x) => x.win));
+  const ok = cands.filter((x) => x.win >= best - 22).map((x) => ({ ...x, a: aggressionScore(fen, x.uci, ply) + Math.random() * 0.8 }));
+  ok.sort((a, b) => b.a - a.a);
+  return ok[0] && ok[0].a >= 1.5 ? ok[0].uci : null;
+}
+
+/** Through the opening? 12 moves each, or castled with all 4 minor pieces out, and not behind in material. */
+function surviveDone() {
+  const P = T.pl;
+  const dv = development(P.chess.fen(), P.color);
+  const mat = materialDiff(P.chess.fen(), P.color);
+  const mine = Math.ceil(P.moves.length / 2);
+  if (!((dv.castled && dv.out >= 4) || mine >= 12)) return false;
+  P.survive.done = true;
+  P.over = false;
+  const good = mat >= 0;
+  setMsg(good
+    ? `You got through the opening: ${dv.out} of 4 pieces out${dv.castled ? ', castled' : ''}, and ${mat > 0 ? `you're ${mat} ahead in material` : 'material is even'}. That's exactly how to handle aggressive players.`
+    : `Opening done, but you're ${-mat} behind in material. Take back a few moves and find where something was left unprotected.`, good ? 'good' : 'bad');
+  if (good) play('good');
+  setActions([['Again', () => startSurvive(P.color), 'primary'], ['Keep playing', () => { setMsg('Keep playing: Stockfish now plays normally at about 900.'); playActions(); engineMove(); }], ['Take back', takeBack, 'ghost'], ['Back to Puzzles', () => api.show('train'), 'ghost']]);
+  return true;
+}
+
+export async function startPlay({ startFen, prefix = [], color, oppRating = 1300, title, sub, replay = null, style = null, winBack = null, survive = false }) {
   openPz(title, sub);
   T.mode = 'play';
   const c = new Chess(startFen);
   for (const u of prefix) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
-  T.pl = { startFen, moves: prefix.slice(), color, oppRating, replay, style, winBack, chess: c, last: null, hints: 0, history: [], win: null, first: true, over: false };
+  T.pl = { startFen, moves: prefix.slice(), color, oppRating, replay, style, winBack, survive: survive ? { done: false } : null, chess: c, last: null, hints: 0, history: [], win: null, first: true, over: false };
   $('pz-evalbar').hidden = false;
   draw({ fen: c.fen(), orientation: color, movable: c.turn() === color });
-  setMsg(replay ? `Your move. In the game you played ${plainMove(replay.badSan)} here. ${winBack ? 'Find something better and win this time.' : 'Try to find a better one.'}` : 'Your move.');
+  if (survive) setMsg(color === 'w' ? 'Your move. Play your opening: get your knights and bishops out and castle. Before every move, check what they are attacking.' : 'They move first. Play your opening and keep everything protected.');
+  else setMsg(replay ? `Your move. In the game you played ${plainMove(replay.badSan)} here. ${winBack ? 'Find something better and win this time.' : 'Try to find a better one.'}` : 'Your move.');
   playActions();
   const P = T.pl;
   const engineFirst = c.turn() !== color;
@@ -1007,9 +1082,19 @@ async function onPlayMove(from, to, promotion) {
     else if (P.win != null && P.win >= P.replay.afterWin + 8) note = `Much better than the game! (${Math.round(P.win)}% winning chances, the game move left you ${Math.round(P.replay.afterWin)}%.) Now play it out.`;
     else if (P.win != null && P.win >= P.replay.afterWin - 2) note = 'About the same as the game move. There\'s something better: try "Take back" and "Hint".';
     else note = 'That\'s even worse than the game move. Take it back and try again?';
-  } else if (drop >= 15) note = `Careful: ${plainMove(mv.san)} lets them back in. Take it back and look again?`;
+  }
+  const warn = P.survive && !P.survive.done ? moveWarning(P.chess.fen(), P.color) : '';
+  if (warn) note = `${warn} Take it back and look again?`;
+  else if (note) { /* replay note above */ } else if (drop >= 15) note = `Careful: ${plainMove(mv.san)} lets them back in. Take it back and look again?`;
   else if (drop >= 8) note = `${cap(plainMove(mv.san))} is a bit loose.`;
   if (gameOver()) return;
+  if (P.survive && !P.survive.done && surviveDone()) return;
+  if (warn) {
+    // stop here so you can fix it before they take anything
+    setMsg(note, 'bad');
+    setActions([['Take back', takeBack, 'primary'], ['Keep my move', () => { playActions(); setMsg('Their move…'); engineMove(); }], ['Hint', playHint, 'ghost']]);
+    return;
+  }
   setMsg(note || 'Good. Their move…', drop >= 8 ? 'bad' : '');
   engineMove(note);
   void fenBefore;
@@ -1030,7 +1115,9 @@ async function engineMove(note = '') {
     });
   } catch { P.busy = false; return; }
   if (T.pl !== P) return;
-  const u = chooseHumanMove(lines, P.oppRating, Math.random, P.style);
+  let u = chooseHumanMove(lines, P.oppRating, Math.random, P.style);
+  if (P.survive && !P.survive.done && P.moves.length < 24) u = (await aggressiveMove(P, lines)) || u;
+  if (T.pl !== P) return;
   if (!u) { P.busy = false; gameOver(); return; }
   await new Promise((r) => setTimeout(r, 450));
   if (T.pl !== P) return;
@@ -1047,6 +1134,12 @@ async function engineMove(note = '') {
   P.busy = false;
   if (T.pl !== P) return;
   if (gameOver()) return;
+  if (P.survive && !P.survive.done) {
+    const safe = safetyCheck(c.fen(), P.color);
+    const dv = development(c.fen(), P.color);
+    setMsg(`They play ${plainMove(mv.san)}. ${safe ? 'Safety check: ' + safe : 'Nothing of yours is in danger.'} Development: ${dv.out} of 4 knights and bishops out${dv.castled ? ', castled' : ', not castled yet'}.`, safe ? 'bad' : '');
+    return;
+  }
   setMsg(`${note ? note + ' ' : ''}They play ${plainMove(mv.san)}. Your move.`.trim(), note && /Careful|worse|loose/.test(note) ? 'bad' : '');
 }
 
@@ -1085,6 +1178,8 @@ async function playHint() {
   const u = r.lines[0] && r.lines[0].pv[0];
   if (!u || T.pl !== P) return;
   const pc = P.chess.get(u.slice(0, 2));
+  const safe = P.survive && !P.survive.done ? safetyCheck(P.chess.fen(), P.color) : '';
+  if (safe && P.hints % 2 === 1) { draw({ fen: P.chess.fen(), lastMove: { from: u.slice(0, 2), to: u.slice(0, 2) }, movable: true }); setMsg(`Safety check first: ${safe} Then look at your ${NAMES[pc.type]} on ${u.slice(0, 2)}.`); return; }
   if (P.hints % 2 === 1) { draw({ fen: P.chess.fen(), lastMove: { from: u.slice(0, 2), to: u.slice(0, 2) }, movable: true }); setMsg(`Hint: look at your ${NAMES[pc.type]} on ${u.slice(0, 2)}.`); }
   else { draw({ fen: P.chess.fen(), arrows: [{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'best' }], movable: true }); setMsg(`Stockfish suggests ${PMu(P.chess.fen(), u)} (green arrow).`); }
 }

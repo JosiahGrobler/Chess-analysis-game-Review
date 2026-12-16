@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.chess.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dBTdduKulK5rdf43PrnVv9mdj9mi6/ywD9kaxtqEu4=' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.chess.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#ffffff">
 <meta name="description" content="Family chess game reviews">
 <title>Josiah's Chess Analysis Game Review</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon-192.png">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=3.3">
 <link rel="modulepreload" href="vendor/chess.js">
 </head>
 <body data-screen="gate">
@@ -106,6 +106,7 @@
           <div id="chat-chips" class="chat-chips"></div>
           <form id="chat-form" class="chat-form" autocomplete="off">
             <label for="chat-input" class="sr-only">Your question</label>
+            <button class="icon-btn mic-btn" type="button" data-mic="chat-input" aria-label="Talk instead of typing" data-icon="mic" hidden></button>
             <input id="chat-input" type="text" maxlength="200" placeholder='Ask, e.g. "what about knight to f3?"'>
             <button class="btn primary" type="submit">Ask</button>
           </form>
@@ -191,7 +192,8 @@
         <div id="pz-chat-chips" class="chat-chips"></div>
         <form id="pz-chat-form" class="chat-form" autocomplete="off">
           <label for="pz-chat-input" class="sr-only">Your question</label>
-          <input id="pz-chat-input" type="text" maxlength="300" placeholder='e.g. "why is that the answer?"'>
+          <button class="icon-btn mic-btn" type="button" data-mic="pz-chat-input" aria-label="Talk instead of typing" data-icon="mic" hidden></button>
+            <input id="pz-chat-input" type="text" maxlength="300" placeholder='e.g. "why is that the answer?"'>
           <button class="btn primary" type="submit">Send</button>
         </form>
       </section>
@@ -205,7 +207,8 @@
       <div id="coach-chips" class="chat-chips"></div>
       <form id="coach-form" class="chat-form" autocomplete="off">
         <label for="coach-input" class="sr-only">Your question</label>
-        <input id="coach-input" type="text" maxlength="300" placeholder='e.g. "what should I practise?"'>
+        <button class="icon-btn mic-btn" type="button" data-mic="coach-input" aria-label="Talk instead of typing" data-icon="mic" hidden></button>
+            <input id="coach-input" type="text" maxlength="300" placeholder='e.g. "what should I practise?"'>
         <button class="btn primary" type="submit">Send</button>
       </form>
     </section>
@@ -270,7 +273,7 @@
       <button id="set-lock" class="btn ghost" type="button">Lock app</button>
       <button id="settings-close" class="btn primary" type="button">Done</button>
     </div>
-    <p class="fine">Version 3.2. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Puzzles: Lichess puzzle database (CC0). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
+    <p class="fine">Version 3.3. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Opening names: lichess chess-openings (public domain). Puzzles: Lichess puzzle database (CC0). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
   </dialog>
 
 
@@ -289,6 +292,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 </div>
 
-<script type="module" src="js/app.js"></script>
+<script type="importmap">{"imports":{"./js/analysis.js":"./js/analysis.js?v=3.3","./js/app.js":"./js/app.js?v=3.3","./js/board.js":"./js/board.js?v=3.3","./js/chesscom.js":"./js/chesscom.js?v=3.3","./js/coach.js":"./js/coach.js?v=3.3","./js/coachbrain.js":"./js/coachbrain.js?v=3.3","./js/coachchat.js":"./js/coachchat.js?v=3.3","./js/config.js":"./js/config.js?v=3.3","./js/db.js":"./js/db.js?v=3.3","./js/engine.js":"./js/engine.js?v=3.3","./js/gate.js":"./js/gate.js?v=3.3","./js/graph.js":"./js/graph.js?v=3.3","./js/ground.js":"./js/ground.js?v=3.3","./js/habits.js":"./js/habits.js?v=3.3","./js/human.js":"./js/human.js?v=3.3","./js/icons.js":"./js/icons.js?v=3.3","./js/levels.js":"./js/levels.js?v=3.3","./js/listen.js":"./js/listen.js?v=3.3","./js/llm.js":"./js/llm.js?v=3.3","./js/motifs.js":"./js/motifs.js?v=3.3","./js/narrate.js":"./js/narrate.js?v=3.3","./js/openings-practice.js":"./js/openings-practice.js?v=3.3","./js/openings.js":"./js/openings.js?v=3.3","./js/openingstats.js":"./js/openingstats.js?v=3.3","./js/pgn.js":"./js/pgn.js?v=3.3","./js/safety.js":"./js/safety.js?v=3.3","./js/sound.js":"./js/sound.js?v=3.3","./js/speech.js":"./js/speech.js?v=3.3","./js/tactics.js":"./js/tactics.js?v=3.3","./js/train.js":"./js/train.js?v=3.3","./js/trainui.js":"./js/trainui.js?v=3.3","./js/util.js":"./js/util.js?v=3.3","./js/voice.js":"./js/voice.js?v=3.3","./js/why.js":"./js/why.js?v=3.3","./js/winmath.js":"./js/winmath.js?v=3.3","./vendor/chess.js":"./vendor/chess.js?v=3.3","./vendor/web-llm.js":"./vendor/web-llm.js?v=3.3","./vendor/kokoro.web.js":"./vendor/kokoro.web.js?v=3.3"}}</script>
+<script type="module" src="js/app.js?v=3.3"></script>
 </body>
 </html>
