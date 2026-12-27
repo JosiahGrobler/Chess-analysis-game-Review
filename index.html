@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-i30dQppzXD/sHqfP8vTcAKD/GOhovu2m3s6zwDhG2L0=' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.chess.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YRdbb8OIvW1d6EUvzSu1fXNXnaiGukll9wUBnP7b650=' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.chess.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#ffffff">
 <meta name="description" content="Family chess game reviews">
 <title>Josiah's Chess Analysis Game Review</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=3.5">
-<link rel="stylesheet" href="css/game.css?v=3.5">
+<link rel="stylesheet" href="css/app.css?v=3.9">
+<link rel="stylesheet" href="css/game.css?v=3.9">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="vendor/chess.js">
 </head>
@@ -170,6 +170,11 @@
       <div id="train-body"></div>
     </section>
 
+    <!-- Achievements and your hero -->
+    <section id="awards" class="screen" hidden>
+      <div id="awards-body"></div>
+    </section>
+
     <!-- Puzzle / opening practice / play-on board -->
     <section id="pz" class="screen" hidden>
       <div id="pz-hud" class="pz-hud"></div>
@@ -225,6 +230,7 @@
   <nav id="appbar" class="appbar" aria-label="Sections">
     <button class="appbar-btn" type="button" data-go="home"><span data-icon="board"></span><span>My games</span></button>
     <button class="appbar-btn" type="button" data-go="train"><span data-icon="puzzle"></span><span>Puzzles</span></button>
+    <button class="appbar-btn" type="button" data-go="awards"><span data-icon="trophy"></span><span>Achievements</span></button>
     <button class="appbar-btn" type="button" data-go="coachscreen"><span data-icon="chat"></span><span>Coach</span></button>
   </nav>
 
@@ -281,7 +287,7 @@
       <button id="set-lock" class="btn ghost" type="button">Lock app</button>
       <button id="settings-close" class="btn primary" type="button">Done</button>
     </div>
-    <p class="fine">Version 3.5. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Viktor and the puzzle road: drawn for this app. Font: Archivo (OFL). Opening names: lichess chess-openings (public domain). Puzzles: Lichess puzzle database (CC0). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
+    <p class="fine">Version 3.9. Engine: Stockfish 19 (GPL). Pieces: Colin M.L. Burnett (GPL). Bram, his kingdom and the badges: drawn for this app. Font: Archivo (OFL). Opening names: lichess chess-openings (public domain). Puzzles: Lichess puzzle database (CC0). Games come from Chess.com's public data; this app is independent and not made by Chess.com. See CREDITS.txt.</p>
   </dialog>
 
 
@@ -300,7 +306,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 </div>
 
-<script type="importmap">{"imports":{"./js/analysis.js":"./js/analysis.js?v=3.5","./js/app.js":"./js/app.js?v=3.5","./js/board.js":"./js/board.js?v=3.5","./js/chesscom.js":"./js/chesscom.js?v=3.5","./js/coach.js":"./js/coach.js?v=3.5","./js/coachbrain.js":"./js/coachbrain.js?v=3.5","./js/coachchat.js":"./js/coachchat.js?v=3.5","./js/config.js":"./js/config.js?v=3.5","./js/db.js":"./js/db.js?v=3.5","./js/engine.js":"./js/engine.js?v=3.5","./js/gate.js":"./js/gate.js?v=3.5","./js/graph.js":"./js/graph.js?v=3.5","./js/ground.js":"./js/ground.js?v=3.5","./js/habits.js":"./js/habits.js?v=3.5","./js/human.js":"./js/human.js?v=3.5","./js/icons.js":"./js/icons.js?v=3.5","./js/levels.js":"./js/levels.js?v=3.5","./js/listen.js":"./js/listen.js?v=3.5","./js/llm.js":"./js/llm.js?v=3.5","./js/motifs.js":"./js/motifs.js?v=3.5","./js/narrate.js":"./js/narrate.js?v=3.5","./js/openings-practice.js":"./js/openings-practice.js?v=3.5","./js/openings.js":"./js/openings.js?v=3.5","./js/openingstats.js":"./js/openingstats.js?v=3.5","./js/pgn.js":"./js/pgn.js?v=3.5","./js/puzzlegame.js":"./js/puzzlegame.js?v=3.5","./js/road.js":"./js/road.js?v=3.5","./js/safety.js":"./js/safety.js?v=3.5","./js/sound.js":"./js/sound.js?v=3.5","./js/speech.js":"./js/speech.js?v=3.5","./js/tactics.js":"./js/tactics.js?v=3.5","./js/train.js":"./js/train.js?v=3.5","./js/trainui.js":"./js/trainui.js?v=3.5","./js/util.js":"./js/util.js?v=3.5","./js/viktor.js":"./js/viktor.js?v=3.5","./js/voice.js":"./js/voice.js?v=3.5","./js/why.js":"./js/why.js?v=3.5","./js/winmath.js":"./js/winmath.js?v=3.5","./vendor/chess.js":"./vendor/chess.js?v=3.5","./vendor/web-llm.js":"./vendor/web-llm.js?v=3.5","./vendor/kokoro.web.js":"./vendor/kokoro.web.js?v=3.5"}}</script>
-<script type="module" src="js/app.js?v=3.5"></script>
+<script type="importmap">{"imports":{"./js/analysis.js":"./js/analysis.js?v=3.9","./js/app.js":"./js/app.js?v=3.9","./js/awards.js":"./js/awards.js?v=3.9","./js/board.js":"./js/board.js?v=3.9","./js/chesscom.js":"./js/chesscom.js?v=3.9","./js/coach.js":"./js/coach.js?v=3.9","./js/coachbrain.js":"./js/coachbrain.js?v=3.9","./js/coachchat.js":"./js/coachchat.js?v=3.9","./js/config.js":"./js/config.js?v=3.9","./js/db.js":"./js/db.js?v=3.9","./js/engine.js":"./js/engine.js?v=3.9","./js/gate.js":"./js/gate.js?v=3.9","./js/graph.js":"./js/graph.js?v=3.9","./js/ground.js":"./js/ground.js?v=3.9","./js/habits.js":"./js/habits.js?v=3.9","./js/hero.js":"./js/hero.js?v=3.9","./js/human.js":"./js/human.js?v=3.9","./js/icons.js":"./js/icons.js?v=3.9","./js/levels.js":"./js/levels.js?v=3.9","./js/listen.js":"./js/listen.js?v=3.9","./js/llm.js":"./js/llm.js?v=3.9","./js/motifs.js":"./js/motifs.js?v=3.9","./js/narrate.js":"./js/narrate.js?v=3.9","./js/openings-practice.js":"./js/openings-practice.js?v=3.9","./js/openings.js":"./js/openings.js?v=3.9","./js/openingstats.js":"./js/openingstats.js?v=3.9","./js/pgn.js":"./js/pgn.js?v=3.9","./js/puzzlegame.js":"./js/puzzlegame.js?v=3.9","./js/realm.js":"./js/realm.js?v=3.9","./js/road.js":"./js/road.js?v=3.9","./js/safety.js":"./js/safety.js?v=3.9","./js/sound.js":"./js/sound.js?v=3.9","./js/speech.js":"./js/speech.js?v=3.9","./js/tactics.js":"./js/tactics.js?v=3.9","./js/train.js":"./js/train.js?v=3.9","./js/trainui.js":"./js/trainui.js?v=3.9","./js/util.js":"./js/util.js?v=3.9","./js/voice.js":"./js/voice.js?v=3.9","./js/why.js":"./js/why.js?v=3.9","./js/winmath.js":"./js/winmath.js?v=3.9","./vendor/chess.js":"./vendor/chess.js?v=3.9","./vendor/web-llm.js":"./vendor/web-llm.js?v=3.9","./vendor/kokoro.web.js":"./vendor/kokoro.web.js?v=3.9"}}</script>
+<script type="module" src="js/app.js?v=3.9"></script>
 </body>
 </html>

@@ -78,10 +78,11 @@ export const PHASE_THEMES = [[['opening', 1], ['attackingF2F7', 0.6]], [['middle
 
 let INDEX = null;
 const BANDS_CACHE = new Map();
+const PACK = '?p=36'; // change with the puzzle files, so phones don't keep the old ones
 
 export async function loadIndex(base = 'data/puzzles/') {
   if (INDEX) return INDEX;
-  const r = await fetch(base + 'index.json');
+  const r = await fetch(`${base}index.json${PACK}`);
   if (!r.ok) throw new Error('Could not load the puzzles. Check your connection and try again.');
   INDEX = await r.json();
   return INDEX;
@@ -99,21 +100,31 @@ export async function loadPuzzles(rating, base = 'data/puzzles/') {
   const k = idx.bands.indexOf(bandFor(rating, idx.bands));
   const want = [idx.bands[k], idx.bands[k + 1]].filter((x) => x != null);
   const out = [];
-  for (const b of want) {
-    if (!BANDS_CACHE.has(b)) {
-      const r = await fetch(`${base}band-${b}.json`);
-      if (!r.ok) throw new Error('Could not load the puzzles. Check your connection and try again.');
-      const j = await r.json();
-      BANDS_CACHE.set(b, j.rows.map((row) => toPuzzle(row, idx)));
-    }
-    out.push(...BANDS_CACHE.get(b));
+  for (const b of want) out.push(...await loadBand(b, idx, base));
+  return out;
+}
+
+async function loadBand(b, idx, base) {
+  if (!BANDS_CACHE.has(b)) {
+    const r = await fetch(`${base}band-${b}.json${PACK}`);
+    if (!r.ok) throw new Error('Could not load the puzzles. Check your connection and try again.');
+    const j = await r.json();
+    BANDS_CACHE.set(b, j.rows.map((row) => toPuzzle(row, idx)));
   }
+  return BANDS_CACHE.get(b);
+}
+
+/** Find puzzles again by id. refs: [{ id, rating }] → the puzzles in the same order, null when one is no longer shipped. */
+export async function findPuzzles(refs, base = 'data/puzzles/') {
+  const idx = await loadIndex(base);
+  const out = [];
+  for (const ref of refs) out.push(ref ? (await loadBand(bandFor(ref.rating, idx.bands), idx, base)).find((p) => p.id === ref.id) || null : null);
   return out;
 }
 
 export function toPuzzle(row, idx) {
-  const [id, fen, moves, rating, themeIdx, openIdx] = row;
-  return { id, fen, moves: moves.split(' '), rating, themes: themeIdx.map((i) => idx.themes[i]), opening: openIdx >= 0 ? idx.openings[openIdx] : null };
+  const [id, fen, moves, rating, themeIdx, openIdx, obvious] = row;
+  return { id, fen, moves: moves.split(' '), rating, themes: themeIdx.map((i) => idx.themes[i]), opening: openIdx >= 0 ? idx.openings[openIdx] : null, obvious: !!obvious };
 }
 
 /** The training plan: which puzzle themes match your mistakes, and why, in plain words. */
@@ -165,13 +176,18 @@ export function topHabits(report, infos) {
     .sort((a, b) => b.score - a.score);
 }
 
-/** Pick puzzles for a theme near a rating, the ones you haven't solved first. */
+/**
+ * Pick puzzles for a theme near a rating, the ones you haven't solved first. Puzzles where the opponent's
+ * mistake is easy to spot (p.obvious) are only used when a theme has too few others.
+ */
 export function pickPuzzles(all, { theme = null, themes = null, phase = null, opening = null, rating = 1200, n = 10, done = {}, spread = 150, random = false } = {}) {
   const fit = all.filter((p) => (!theme || p.themes.includes(theme)) && (!themes || themes.some((t) => p.themes.includes(t)))
     && (!phase || p.themes.includes(phase)) && (!opening || p.opening === opening));
   const fresh = fit.filter((p) => !(p.id in done));
-  const pool = fresh.length >= n ? fresh : fit;
-  const near = pool.filter((p) => Math.abs(p.rating - rating) <= spread);
+  const close = (list) => list.filter((p) => Math.abs(p.rating - rating) <= spread);
+  const real = fresh.filter((p) => !p.obvious);
+  const pool = close(real).length >= n ? real : fresh.length >= n ? fresh : fit;
+  const near = close(pool);
   const use = near.length >= n ? near : pool.slice().sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating)).slice(0, Math.max(n * 3, 30));
   // shuffle in a stable way per day, so a session feels fresh but a reload doesn't reshuffle mid-set
   const seed = Math.floor(Date.now() / 864e5);
@@ -250,7 +266,7 @@ export function saveStats(s) { try { localStorage.setItem(STATS_KEY, JSON.string
 
 /** Record a result: solved clean (no mistakes, no move shown) counts as a win for your puzzle rating. */
 export function recordResult(stats, puzzle, { solved, mistakes = 0, hints = 0 }) {
-  const clean = solved && mistakes === 0 && hints < 2;
+  const clean = solved && mistakes === 0 && hints === 0;
   const score = clean ? 1 : solved && hints < 2 ? 0.5 : 0;
   const exp = 1 / (1 + 10 ** ((puzzle.rating - stats.rating) / 400));
   const k = stats.games < 20 ? 40 : 20;

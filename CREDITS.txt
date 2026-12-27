@@ -25,4 +25,4 @@ AI chat coach (optional download)
 - Llama 3.2 1B Instruct by Meta, used under the Llama 3.2 Community License. "Built with Llama". The model weights are downloaded by the user's browser from huggingface.co/mlc-ai and are not part of this site. License: https://www.llama.com/llama3_2/license/ . Acceptable use policy: https://www.llama.com/llama3_2/use-policy/
 
 Font (Puzzles screens): Archivo by the Archivo Project Authors, SIL Open Font License 1.1 (fonts/LICENSE-archivo.txt).
-Viktor, the puzzle road and its six worlds: original drawings made for this app (js/viktor.js, js/road.js).
+Bram, the puzzle road, the kingdom and the badges: original drawings made for this app (js/hero.js, js/road.js, js/realm.js, js/awards.js).

@@ -1,10 +1,11 @@
-// The game side of Puzzles: the road map on the tab, Viktor's reactions, the piece that flies onto the
+// The game side of Puzzles: the road map on the tab, Bram's reactions, the piece that flies onto the
 // road, streaks and celebrations. Chess logic stays in trainui.js; this file only draws and animates.
 import { h } from './util.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
-import { Guide, portraitSvg } from './viktor.js';
-import { PER_WORLD, worldAt, worldSvg, stripSvg, stripSlot, stripFirst, standAt, loosePiece, MARKER, progressOf, worldQuality, roadOf } from './road.js';
+import { HOME_NAMES, homeStage } from './realm.js';
+import { Guide, portraitSvg, heroSvg, RANKS, rankAt } from './hero.js';
+import { PER_WORLD, worldAt, buildAt, ROADS, worldSvg, stripSvg, stripSlot, stripFirst, standAt, loosePiece, MEDALS, MEDAL_ORDER, pieceSource, progressOf, worldQuality, roadOf } from './road.js';
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -13,16 +14,23 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 /** Markup from our own drawing code (constants and numbers only, never user text). */
 function art(markup, cls) { const d = h('div', { class: cls }); d.innerHTML = markup; return d; }
 
-export const jigIcon = (clean = true) => art(loosePiece(clean), 'jig-icon');
+export const jigIcon = (medal = 'D') => art(loosePiece(medal), 'jig-icon');
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** How many of each medal: a row of little pieces with numbers. */
+function tally(q, cls = 'medal-row') {
+  return h('div', { class: cls, attrs: { role: 'img', 'aria-label': [...MEDAL_ORDER].map((m) => `${[...q].filter((x) => x === m).length} ${MEDALS[m].name}`).join(', ') } },
+    ...[...MEDAL_ORDER].map((m) => h('span', { class: 'medal' }, jigIcon(m), h('b', { text: String([...q].filter((x) => x === m).length) }))));
+}
 const flame = () => art('<svg viewBox="0 0 24 24"><path d="M12.5 2.5C13.3 6.7 7.2 8.8 7.2 14.6C7.2 18 9.5 20.5 12.3 20.5C15.1 20.5 17.3 18.3 17.3 15.4C17.3 13.3 16.3 11.8 15.3 10.5C15 12 14.3 12.7 13.4 13.2C14 9.2 13.3 5.2 12.5 2.5Z" fill="currentColor"/></svg>', 'hud-ic');
 
 // ---------- the road map on the Puzzles tab ----------
 
-export function roadMap(stats, { onPlay }) {
+/** onPlay(): new puzzles. onReplay(indexes, title): play these pieces of the road again. */
+export function roadMap(stats, { onPlay, onReplay }) {
   const pr = progressOf(stats);
   const road = roadOf(stats);
   let view = pr.world;
-    const el = h('section', { class: 'road-map', attrs: { 'aria-label': 'Your puzzle road' } });
+  const el = h('section', { class: 'road-map', attrs: { 'aria-label': 'Your puzzle road' } });
   const pic = h('div', { class: 'road-pic' });
   const hud = h('div', { class: 'road-hud' },
     h('span', { class: 'hud-chip', attrs: { title: 'Puzzle rating' } }, h('b', { text: stats.games ? String(stats.rating) : 'New' }), h('small', { text: 'rating' })),
@@ -34,8 +42,28 @@ export function roadMap(stats, { onPlay }) {
   const arrow = (ic, label, d) => h('button', { class: 'road-arrow', attrs: { type: 'button', 'aria-label': label }, on: { click: () => { play('hop'); view += d; show(); } } }, icon(ic));
   const prev = arrow('prev', 'Previous world', -1), next = arrow('next', 'Next world', 1);
   const foot = h('div', { class: 'road-foot' }, prev, h('div', { class: 'road-title' }, chapter, name, sub), next);
-  const go = h('button', { class: 'play-btn', attrs: { type: 'button', 'data-tile': 'random' }, on: { click: () => onPlay() } }, h('span', { text: 'Play' }));
-  el.append(pic, hud, foot, h('div', { class: 'play-row' }, go));
+  const go = h('button', { class: 'play-btn', attrs: { type: 'button', 'data-tile': 'random' }, on: { click: () => onPlay() } }, h('span', { text: 'Play' }), h('small', { class: 'play-sub' }));
+  const goal = (left) => { go.querySelector('small').textContent = pr.world < ROADS ? `${plural(left, 'piece')} to ${low(buildAt(pr.world).name)}` : ''; };
+  goal(pr.left);
+  const again = h('div', { class: 'road-again' });
+  el.append(pic, hud, foot, again, h('div', { class: 'play-row' }, go));
+  // tap a piece to play its puzzle again
+  pic.addEventListener('click', (e) => {
+    const g = e.target.closest && e.target.closest('[data-top]');
+    if (!g && !el.classList.contains('locked') && e.target.closest && e.target.closest('.my-home')) { play('hop'); homeCard(view, worldQuality(stats, view)); return; }
+    if (!g || el.classList.contains('locked')) return;
+    const index = view * PER_WORLD + Number(g.dataset.top);
+    if (index < pr.total) { play('hop'); pieceCard(stats, index, () => onReplay([index], `Piece ${(index % PER_WORLD) + 1}`)); }
+  });
+  /** Under the map: this road's medals, and a way to play the ones that aren't diamond yet. */
+  function drawAgain(q, locked) {
+    again.textContent = '';
+    if (locked || !q) return;
+    const rest = [...q].map((m, k) => (m === 'D' ? -1 : view * PER_WORLD + k)).filter((x) => x >= 0);
+    again.append(tally(q));
+    if (rest.length) again.append(h('button', { class: 'btn again-btn', attrs: { type: 'button' }, on: { click: () => onReplay(rest, buildAt(view).name) } }, icon('replay'), h('span', { text: rest.length === 1 ? 'Replay 1 piece for diamond' : `Replay ${rest.length} pieces for diamond` })));
+    again.append(h('p', { class: 'again-tip', text: rest.length ? 'Or tap any piece on the road to play it again.' : 'All diamond. Tap any piece on the road to play it again.' }));
+  }
 
   function place(box, n, hop) {
     const s = standAt(n);
@@ -50,14 +78,15 @@ export function roadMap(stats, { onPlay }) {
     el.classList.toggle('locked', locked);
     el.dataset.world = W.id;
     pic.innerHTML = worldSvg(view, q, { locked }); // drawing code output, no user data
-    chapter.textContent = `Chapter ${view + 1}`;
-    name.textContent = W.name;
+    chapter.textContent = `Road ${view + 1} of ${ROADS}`;
+    name.textContent = buildAt(view).name;
     const left = PER_WORLD - q.length;
-    sub.textContent = locked ? `Finish ${worldAt(view - 1).name} to unlock` : left ? `${plural(left, 'piece')} to the fortress` : 'Road complete';
+    sub.textContent = locked ? 'Finish the road before it first' : left ? `${plural(left, 'piece')} to build it` : 'Built';
     prev.disabled = view === 0;
-    next.disabled = view >= pr.world + 1;
+    next.disabled = view >= pr.world + 1 || view >= ROADS - 1;
+    drawAgain(q, locked);
     if (locked) { pic.append(art('<svg viewBox="0 0 60 70"><path d="M18 32V21a12 12 0 0124 0v11" fill="none" stroke="#d1ab67" stroke-width="5"/><rect x="9" y="31" width="42" height="33" rx="4" fill="#d1ab67"/><path d="M30 43v10" stroke="#14171c" stroke-width="5" stroke-linecap="round"/></svg>', 'map-lock')); return; }
-    const box = art(MARKER, 'map-marker');
+    const box = art(heroSvg(rankAt(Math.min(ROADS, view + (q.length >= PER_WORLD ? 1 : 0)))), 'map-marker viktor');
     pic.append(box);
     place(box, q.length);
     const slot = pic.querySelector('.slot.next');
@@ -97,7 +126,8 @@ export function roadMap(stats, { onPlay }) {
       place(box, n, true);
       await wait(fresh > 5 ? 260 : 460);
     }
-    sub.textContent = `${plural(pr.left, 'piece')} to the fortress`;
+    sub.textContent = `${plural(pr.left, 'piece')} to build it`;
+    drawAgain(pr.quality, false);
   }
   show(pr.quality.slice(0, Math.max(0, Math.min(road.seen || 0, pr.total) - pr.world * PER_WORLD)));
   return { el, start: () => { setTimeout(reveal, 60); catchUp(); }, stop: () => {} };
@@ -110,6 +140,7 @@ export function roadBanner(stats) {
   return box;
 }
 
+let rank = 0; // Bram's rank right now, for the portraits in messages
 // ---------- the puzzle screen ----------
 export class PuzzleStage {
   constructor({ faceEl, hudEl, stripEl, onExit, onSettings }) {
@@ -121,18 +152,29 @@ export class PuzzleStage {
 
   mood(m, ms = 0) { this.face.set(m, ms); }
 
-  /** Dress the screen for the world you're in. */
-  scene(stats) {
+  /** Dress the screen for the world you're in, or for the piece you're playing again (index). */
+  scene(stats, index = -1) {
     const pr = progressOf(stats);
-    const W = worldAt(pr.world);
-        const s = document.body.style;
+    const world = index >= 0 ? Math.floor(index / PER_WORLD) : pr.world, slot = index % PER_WORLD;
+    const W = worldAt(world);
+    const s = document.body.style;
     s.setProperty('--sky1', W.sky[0]); s.setProperty('--sky2', W.sky[1]);
     document.body.dataset.world = W.id;
+    rank = rankAt(Math.min(ROADS, pr.world));
+    this.face.dress(rank);
+    if (index >= 0) {
+      const first = stripFirst(slot);
+      this.strip.innerHTML = stripSvg(world, worldQuality(stats, world), first); // drawing code output, no user data
+      const top = this.strip.querySelector(`[data-top="${slot - first}"]`);
+      if (top) top.classList.add('again');
+      this.strip.append(h('span', { class: 'strip-left', text: `Playing piece ${slot + 1} again` }));
+      return;
+    }
     this.strip.innerHTML = stripSvg(pr.world, pr.quality); // drawing code output, no user data
     this.strip.append(h('span', { class: 'strip-left', text: `${pr.left} to go` }));
   }
 
-  /** Top bar: close, one little piece per puzzle in this set, streak, settings. results[k]: 'g' | 'b' | 'x' | undefined */
+  /** Top bar: close, one little piece per puzzle in this set, streak, settings. results[k]: a medal letter, 'x' (missed) or undefined */
   bar(k, n, results, streak) {
     const dots = h('div', { class: 'pz-dots', attrs: { role: 'img', 'aria-label': `Puzzle ${k + 1} of ${n}` } });
     for (let i = 0; i < n; i++) dots.append(h('i', { class: `${results[i] ? `d-${results[i]}` : ''}${i === k ? ' now' : ''}` }));
@@ -146,15 +188,16 @@ export class PuzzleStage {
 
   /** The reward: a jigsaw piece pops out of the square you moved to and flies onto the road. */
   async award(stats, got, from) {
-    const upto = roadOf(stats).q.slice(got.world * PER_WORLD, got.world * PER_WORLD + got.slot + 1);
+    const upto = got.isNew ? roadOf(stats).q.slice(got.world * PER_WORLD, got.world * PER_WORLD + got.slot + 1) : worldQuality(stats, got.world);
     const first = stripFirst(got.slot);
     const land = () => {
       this.strip.innerHTML = stripSvg(got.world, upto, first); // drawing code output, no user data
       const left = PER_WORLD - got.slot - 1;
-      this.strip.append(h('span', { class: 'strip-left', text: left ? `${left} to go` : 'Complete' }));
+      this.strip.append(h('span', { class: 'strip-left', text: !got.isNew ? `Piece ${got.slot + 1}: ${MEDALS[got.medal].name}` : left ? `${left} to go` : 'Complete' }));
       const k = got.slot - first;
       for (const x of this.strip.querySelectorAll(`[data-top="${k}"], [data-side="${k}"]`)) x.classList.add('land');
     };
+    if (!got.isNew && !got.better) { land(); return; }
     if (calm() || !from || !this.strip.offsetParent) { land(); return; }
     const box = this.strip.getBoundingClientRect();
     const s = stripSlot(got.slot, first);
@@ -162,10 +205,10 @@ export class PuzzleStage {
     const k = Math.max(box.width / 400, box.height / 92);
     const tx = box.left + box.width / 2 + (s.x * 400 - 200) * k, ty = box.top + box.height / 2 + (s.y * 92 - 46) * k;
     const size = 64;
-    const p = art(loosePiece(upto[got.slot] === 'g'), 'fly-piece');
+    const p = art(loosePiece(got.medal), 'fly-piece');
     document.body.append(p);
     const at = (x, y, sc, rot) => `translate(${x - size / 2}px, ${y - size / 2}px) scale(${sc}) rotate(${rot}deg)`;
-        const a = p.animate([
+    const a = p.animate([
       { transform: at(from.x, from.y, 0.5, 0), opacity: 0, offset: 0, easing: 'cubic-bezier(.2,.8,.3,1)' },
       { transform: at(from.x, from.y - 14, 1.15, 0), opacity: 1, offset: 0.32, easing: 'ease-in-out' },
       { transform: at(from.x, from.y - 16, 1.15, 0), opacity: 1, offset: 0.5, easing: 'cubic-bezier(.6,0,.3,1)' },
@@ -194,24 +237,48 @@ export function burst(x, y, n = 10, spread = 60) {
 
 export function closeParty() { document.querySelector('.party')?.remove(); }
 
-function party({ kicker, title, text, mood = 'star', extra = null, buttons, scene = '' }) {
+function party({ kicker, title, text, mood = 'star', extra = null, buttons, scene = '', pic = null, quiet = false }) {
   closeParty();
-  const card = h('div', { class: 'party-card' }, scene ? art(scene, 'party-scene') : null, art(portraitSvg(mood), 'party-face viktor'),
+  const card = h('div', { class: 'party-card' }, scene ? art(scene, 'party-scene') : null, pic === false ? null : pic ? (pic.classList.contains('rankup') ? pic : h('div', { class: 'party-pic' }, pic)) : art(portraitSvg(mood, rank), 'party-face viktor'),
     kicker ? h('span', { class: 'party-kicker', text: kicker }) : null, h('h2', { text: title }), extra, h('p', { text }),
     h('div', { class: 'party-btns' }, ...buttons.map(([t, fn, cls]) => h('button', { class: `btn ${cls || ''}`, attrs: { type: 'button' }, text: t, on: { click: () => { closeParty(); fn(); } } }))));
   document.body.append(h('div', { class: 'party', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title } }, card));
-  play('tada');
+  if (!quiet) play('tada');
   card.querySelector('.btn').focus({ preventScroll: true });
 }
 
 export function worldParty(world, quality, { onNext, onStay }) {
-  const W = worldAt(world), N = worldAt(world + 1), clean = [...quality].filter((x) => x === 'g').length;
-  party({ kicker: `Chapter ${world + 1}`, title: `${W.name} complete`, text: `The fortress is lit. ${clean} of ${PER_WORLD} pieces are brass, solved first try. Next: ${N.name}.`, scene: worldSvg(world, quality), buttons: [[`Continue to ${N.name}`, onNext, 'primary'], ['Keep solving', onStay]] });
+  const B = buildAt(world), N = buildAt(world + 1), last = world + 1 >= ROADS, clean = [...quality].filter((x) => x === 'D').length;
+  const was = rankAt(world), now = rankAt(world + 1), up = now > was && world < ROADS;
+  rank = now;
+  const looks = up ? h('div', { class: 'rankup' }, art(heroSvg(was, { mood: 'idle' }), 'rankup-pic was viktor'), art(heroSvg(now, { mood: 'star' }), 'rankup-pic viktor')) : null;
+  party({ kicker: `Road ${world + 1} of ${ROADS}`, title: `You built ${low(B.name)}`, pic: looks, extra: tally(quality), text: `${up ? `Bram is now a ${RANKS[now].name.toLowerCase()}. ` : ''}${B.text}${clean === PER_WORLD ? ' And every piece of this road is diamond.' : ''}${last ? '' : ` Next: ${low(N.name)}.`}`, scene: `<div class="was">${worldSvg(world, quality.slice(0, -1))}</div><div class="now">${worldSvg(world, quality)}</div>`, buttons: [[last ? 'See my kingdom' : 'Start the next road', onNext, 'primary'], ['Keep solving', onStay]] });
 }
-export function setParty({ results, rating, title, onAgain, onRoad }) {
-  const clean = results.filter((x) => x === 'g').length, placed = results.filter((x) => x === 'g' || x === 'b').length;
-  const row = h('div', { class: 'party-row' }, ...results.map((r) => (r === 'g' || r === 'b' ? jigIcon(r === 'g') : h('span', { class: 'jig-miss' }))));
-  party({ kicker: title, title: clean === results.length ? 'Flawless' : clean >= results.length * 0.7 ? 'Strong set' : placed ? 'Set complete' : 'Tough set', extra: row,
-    text: `${clean} of ${results.length} solved without help, ${plural(placed, 'new piece')} on your road.${rating ? ` Your puzzle rating is ${rating}.` : ''}`,
-    mood: clean === results.length ? 'star' : clean >= results.length * 0.7 ? 'happy' : placed ? 'cool' : 'think', buttons: [['See my road', onRoad, 'primary'], ['Another set', onAgain]] });
+const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+/** Your home up close: what stands there, and what comes next. */
+function homeCard(road, quality) {
+  const n = Math.min(ROADS, road + (quality.length >= PER_WORLD ? 1 : 0));
+  party({ kicker: `${n} of ${ROADS} built`, title: HOME_NAMES[homeStage(n)], scene: worldSvg(road, quality), pic: false,
+    text: `${n ? `Last built: ${low(buildAt(n - 1).name)}. ` : 'It has a hole in the roof, but it\'s yours. '}${n < ROADS ? `Next: ${low(buildAt(n).name)}. Finish the road of ${PER_WORLD} puzzles to build it.` : 'There is nothing left to build here.'}`,
+    buttons: [['Close', () => {}, 'primary']], quiet: true });
+}
+
+/** One piece of the road up close, with a button to play it again. */
+function pieceCard(stats, index, onAgain) {
+  const m = roadOf(stats).q[index], M = MEDALS[m], src = pieceSource(stats, index);
+  const next = MEDAL_ORDER.indexOf(m) ? ` ${m === 'G' ? 'Solve it with none for diamond.' : 'Fewer wrong moves gives you a better piece.'}` : ' It can\'t get any better.';
+  const from = !src ? ' This piece is older than replays, so you\'ll get a new puzzle for its place.' : src.spot ? ` From your game vs ${src.spot.opp}.` : ` Puzzle rating ${src.rating}.`;
+  party({ kicker: `Road ${Math.floor(index / PER_WORLD) + 1}, piece ${(index % PER_WORLD) + 1}`, title: `${cap(M.name)} piece`, pic: jigIcon(m),
+    text: `${cap(M.wrong)}.${from}${next}`, buttons: [['Play it again', onAgain, 'primary'], ['Close', () => {}]], quiet: true });
+}
+
+/** The end of a set. results: medal letters or 'x'; rest: how many could still become diamond. */
+export function setParty({ results, rating, title, replay = false, placed = 0, improved = 0, rest = 0, onAgain, onRoad, onRest }) {
+  const solved = results.filter((x) => x !== 'x').length, clean = results.filter((x) => x === 'D').length;
+  const row = h('div', { class: 'party-row' }, ...results.map((r) => (r === 'x' ? h('span', { class: 'jig-miss' }) : jigIcon(r))));
+  const news = replay ? (improved ? `${plural(improved, 'piece')} improved.` : 'No piece improved this time.') : `${plural(placed, 'new piece')} on your road.${improved ? ` ${plural(improved, 'older piece')} improved.` : ''}`;
+  party({ kicker: title, title: clean === results.length ? 'Flawless' : clean >= results.length * 0.7 ? 'Strong set' : solved ? 'Set complete' : 'Tough set', extra: row,
+    text: `${clean} of ${results.length} diamond. ${news}${rating && !replay ? ` Your puzzle rating is ${rating}.` : ''}`,
+    mood: clean === results.length ? 'star' : clean >= results.length * 0.7 ? 'happy' : solved ? 'cool' : 'think',
+    buttons: [['See my road', onRoad, 'primary'], rest ? [rest === 1 ? 'Replay 1 for diamond' : `Replay ${rest} for diamond`, onRest] : null, onAgain ? ['Another set', onAgain] : null].filter(Boolean) });
 }

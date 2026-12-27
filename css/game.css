@@ -1,11 +1,11 @@
-/* The Puzzles section: road map, puzzle screen, Viktor, end-of-set and chapter screens.
+/* The Puzzles section: road map, puzzle screen, Bram, end-of-set and chapter screens.
    Dark, quiet surfaces; brass is the only accent and always means "yours": your pieces, your next step. */
 @font-face { font-family: "Archivo"; src: url("../fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root { --face: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --brass: #d1ab67; --brass-2: #dfbd80; --brass-ink: #1b1509; }
 .no-coach #pz-chat, .no-coach [data-go="coachscreen"], .no-coach .ask-coach-btn, .no-coach #chat-panel { display: none !important; }
 
 /* everything under the Puzzles tab is dark, whatever the rest of the app is set to */
-body[data-screen="train"], body[data-screen="pz"] {
+body[data-screen="train"], body[data-screen="pz"], body[data-screen="awards"] {
   --bg: #111419; --surface: #1a1e25; --surface-2: #222730; --surface-3: #2c323c; --line: #2a303a; --line-strong: #3b434f;
   --text: #ece9e2; --text-2: #c5c7c9; --muted: #98a0aa; --accent: #d1ab67; --accent-hover: #dfbd80; --accent-soft: rgba(209, 171, 103, .13); --accent-ink: #1b1509;
   --shadow-sm: none; --shadow: 0 8px 26px rgba(0, 0, 0, .35);
@@ -13,7 +13,7 @@ body[data-screen="train"], body[data-screen="pz"] {
 }
 body[data-screen="train"] h2, body[data-screen="train"] h3, body[data-screen="pz"] h2 { font-stretch: 88%; font-weight: 650; letter-spacing: 0; }
 
-/* ---------- Viktor ---------- */
+/* ---------- Bram ---------- */
 .viktor svg.vk { display: block; width: 100%; height: 100%; }
 .vk .vk-look { transform: translate(var(--lx, 0), var(--ly, 0)); transition: transform .2s ease-out; }
 .vk .vk-eye { transform-box: fill-box; transform-origin: 50% 50%; animation: vk-blink 5.2s infinite; }
@@ -38,7 +38,7 @@ body[data-screen="train"][data-sub=""] #train { padding-top: 0; }
 .road-map.locked .road-pic > svg.world { filter: saturate(.25) brightness(.5); }
 .map-lock { position: absolute; left: 50%; top: 46%; width: 46px; transform: translate(-50%, -50%); }
 .map-lock svg { display: block; width: 100%; }
-.road-hud { position: absolute; left: 14px; right: 14px; top: 12px; display: flex; gap: 26px; color: #fff; pointer-events: none; }
+.road-hud { position: absolute; left: 14px; right: 14px; top: 12px; display: flex; gap: 18px; color: #fff; pointer-events: none; }
 .hud-chip { display: flex; flex-direction: column; line-height: 1.12; text-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
 .hud-chip b { font-size: 23px; font-weight: 650; font-stretch: 88%; font-variant-numeric: tabular-nums; }
 .hud-chip small { font-size: 13px; }
@@ -52,7 +52,7 @@ body[data-screen="train"][data-sub=""] #train { padding-top: 0; }
 @keyframes slot { from { fill-opacity: .12; } to { fill-opacity: .48; } }
 .land { transform-box: fill-box; transform-origin: 50% 50%; animation: land .34s cubic-bezier(.3, 0, .2, 1); }
 @keyframes land { from { transform: translateY(-12px) scale(1.16); opacity: 0; } }
-.map-marker { position: absolute; z-index: 2; transform: translate(-50%, -86%); transition: left .34s ease-in-out, top .34s ease-in-out, width .34s; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .45)); }
+.map-marker { position: absolute; z-index: 2; transform: translate(-50%, -91%); transition: left .34s ease-in-out, top .34s ease-in-out, width .34s; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .45)); }
 .map-marker svg { display: block; width: 100%; }
 .map-marker.hop svg { animation: hop .34s ease-in-out; }
 @keyframes hop { 50% { transform: translateY(-12px); } }
@@ -104,7 +104,7 @@ body[data-screen="train"][data-sub=""] #train { padding-top: 0; }
 .pz-actions.tools .btn { position: relative; flex-direction: column; justify-content: flex-start; gap: 5px; min-width: 0; min-height: 66px; padding: 9px 2px 6px; font-size: 13.5px; line-height: 1.1; font-weight: 550; }
 .pz-actions .btn .ic { width: 21px; height: 21px; color: var(--brass); stroke-width: 1.8; }
 .pz-actions.tools .btn .took { position: absolute; right: -4px; top: -10px; margin: 0; width: 32px; height: 32px; padding: 3px; background: #77818d; border: 2px solid var(--bg); border-radius: 50%; }
-/* openings and play-on: the board first, Viktor under it */
+/* openings and play-on: the board first, Bram under it */
 body[data-pz="board"] #pz:not([hidden]) { display: flex; flex-direction: column; }
 body[data-pz="board"] .pz-board-row { order: 1; } body[data-pz="board"] .pz-actions { order: 2; margin-top: 14px; }
 body[data-pz="board"] .pz-talk { order: 3; margin-top: 12px; flex-shrink: 0; } body[data-pz="board"] .pz-explain, body[data-pz="board"] .pz-chat { order: 4; }
@@ -120,7 +120,8 @@ body[data-pz="game"] .pz-hud { display: flex; align-items: center; gap: 8px; mar
 .pz-dots { flex: 1; display: flex; gap: 4px; }
 .pz-dots i { flex: 1; height: 5px; border-radius: 2px; background: rgba(255, 255, 255, .2); }
 .pz-dots i.now { background: #fff; }
-.pz-dots i.d-g { background: var(--brass); } .pz-dots i.d-b { background: #8c98a4; } .pz-dots i.d-x { background: #7d4a40; }
+.pz-dots i.d-D { background: #a5dbec; } .pz-dots i.d-G { background: #dba83c; } .pz-dots i.d-S { background: #b9c1c9; } .pz-dots i.d-B { background: #ad6b3c; }
+.pz-dots i.d-K { background: #14161b; box-shadow: inset 0 0 0 1px #6d727e; } .pz-dots i.d-x { background: #7d3a34; }
 .pz-streak { display: inline-flex; align-items: center; gap: 3px; min-width: 44px; justify-content: center; font: 650 18px/1 var(--face); font-variant-numeric: tabular-nums; color: var(--text-2); }
 .pz-streak.hot { color: var(--brass-2); }
 body[data-pz="game"] .pz-talk { height: 104px; margin: 0 auto 12px; max-width: 600px; }
@@ -146,8 +147,8 @@ body[data-pz="game"] .pz-strip { display: block; position: relative; height: 88p
 .party-card { position: relative; width: min(400px, 100%); display: flex; flex-direction: column; background: #1a1e25; color: #ece9e2; border: 1px solid #343b46; border-radius: 14px; overflow: hidden; font-family: var(--face); animation: partyin .35s cubic-bezier(.2, .8, .3, 1); }
 @keyframes partyin { from { transform: translateY(18px); } }
 .party-card > * { margin-left: 22px; margin-right: 22px; }
-.party-scene { height: 230px; margin: 0 !important; overflow: hidden; }
-.party-scene svg { display: block; width: 100%; height: auto; margin-top: -40px; }
+.party-scene { height: 236px; margin: 0 !important; overflow: hidden; }
+.party-scene svg { display: block; width: 100%; height: auto; margin-top: -10px; }
 .party-face { width: 92px; height: 98px; margin-top: 22px; border-radius: 10px; overflow: hidden; background: #46525f; }
 .party-scene + .party-face { margin-top: -50px; position: relative; }
 .party-kicker { margin-top: 16px; font-size: 15px; color: #d1ab67; }
@@ -159,6 +160,21 @@ body[data-pz="game"] .pz-strip { display: block; position: relative; height: 88p
 .party-btns { display: grid; gap: 10px; margin-bottom: 22px; }
 .party-btns .btn { font: 600 17px/1 var(--face); min-height: 50px; border-radius: 10px; background: transparent; color: #ece9e2; border: 1px solid #3b434f; box-shadow: none; }
 .party-btns .btn.primary { background: #d1ab67; color: #1b1509; border-color: #d1ab67; }
+
+/* medals: this road's pieces, and playing them again */
+.world [data-top] { cursor: pointer; }
+.road-again { order: 3; padding: 8px 14px 4px; display: grid; gap: 10px; }
+.road-again:empty { display: none; }
+.medal-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.medal { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.medal .jig-icon { width: 30px; }
+.medal b { font-size: 18px; font-weight: 620; font-variant-numeric: tabular-nums; }
+.again-btn { width: 100%; min-height: 50px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-strong); color: var(--text); font: 600 16px/1 var(--face); box-shadow: none; }
+.again-btn .ic { width: 20px; height: 20px; color: var(--brass); }
+.again-tip { margin: 0; text-align: center; font-size: 14.5px; line-height: 1.4; color: var(--text-2); }
+.party-pic { width: 104px; margin-top: 18px; }
+.party-card .medal-row { margin-top: 8px; margin-bottom: 2px; }
+.strip-svg [data-top].again { animation: tw .7s ease-in-out infinite alternate; }
 
 /* small phones and big screens */
 @media (max-width: 380px) { .pz-face { width: 80px; } .pz-talk .pz-msg { font-size: 16px; } body[data-pz="game"] .pz-strip { height: 74px; } }
@@ -178,3 +194,48 @@ body[data-pz="game"] .pz-strip { display: block; position: relative; height: 88p
 #train-body > .road-map { display: flex; flex-direction: column; }
 .road-map .play-row { order: 1; }
 .road-map .road-foot { order: 2; padding: 10px 12px 6px; }
+.pz-actions .btn .ic { flex: none; }
+.pz-actions:not(.tools) .btn { padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+/* your home at the end of the road */
+.my-home { cursor: pointer; }
+.realm .smoke { animation: tw 2.6s ease-in-out infinite alternate; }
+.realm .mill { animation: mill 14s linear infinite; }
+.realm .flag { animation: flag 2.4s ease-in-out infinite alternate; }
+.realm .fw { animation: fw 2.8s ease-out infinite; } .realm .fw:nth-of-type(2) { animation-delay: .9s; } .realm .fw:nth-of-type(3) { animation-delay: 1.7s; }
+@keyframes mill { to { transform: rotate(360deg); } }
+@keyframes flag { to { transform: skewY(8deg) scaleX(.88); } }
+@keyframes fw { 0% { transform: scale(.1); opacity: 0; } 25% { opacity: 1; } 70%, 100% { transform: scale(1.3); opacity: 0; } }
+.party-scene .was, .party-scene .now { grid-area: 1 / 1; }
+.party-scene:has(.was) { display: grid; }
+.party-scene .now { animation: built 1.1s .7s ease-out both; }
+@keyframes built { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .realm * { animation: none !important; } }
+.play-btn small { display: block; margin-top: 5px; font-size: 14.5px; font-weight: 550; opacity: .82; }
+.play-btn small:empty { display: none; }
+.play-btn { min-height: 62px; }
+/* Bram growing up, and the achievements page */
+.rankup { display: flex; justify-content: center; align-items: flex-end; gap: 6px; height: 176px; margin-top: 10px; }
+.party-scene + .rankup { margin-top: -34px; position: relative; }
+.rankup-pic { height: 176px; width: 96px; animation: built .8s .9s ease-out both; }
+.rankup-pic.was { height: 128px; width: 70px; opacity: .55; animation: none; }
+#awards { padding-top: 14px; max-width: 760px; margin: 0 auto; }
+.hero-card { display: grid; grid-template-columns: 168px 1fr; gap: 6px; align-items: center; border-radius: 14px; background: radial-gradient(circle at 84px 46%, #44525e, #1d232b 72%); overflow: hidden; }
+.hero-pic { height: 290px; padding: 10px 0 8px; } .hero-pic svg, .rank-pic svg, .rankup-pic svg { display: block; width: 100%; height: 100%; }
+.hero-text { padding: 14px 16px 14px 0; } .hero-text h2 { font-size: 25px; line-height: 1.12; margin: 0 0 8px; } .hero-text p { margin: 0 0 8px; font-size: 16px; line-height: 1.4; color: var(--text-2); }
+.hero-text .hero-next { font-size: 15px; color: var(--accent); }
+.aw-bar { display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .13); overflow: hidden; } .aw-bar i { display: block; height: 100%; background: var(--brass); }
+.ranks { display: flex; gap: 2px; overflow-x: auto; margin: 10px -14px 0; padding: 0 14px 8px; scrollbar-width: none; }
+.rank { flex: none; width: 66px; text-align: center; font-size: 13px; color: var(--text-2); } .rank-pic { height: 104px; }
+.rank.off .rank-pic svg { filter: brightness(0); opacity: .5; } .rank.now span { color: var(--accent); font-weight: 650; }
+.aw-head { display: flex; justify-content: space-between; align-items: baseline; margin: 20px 2px 0; } .aw-head h2 { margin: 0; font-size: 25px; } .aw-head span { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.aw-title { font: 650 19px/1.2 var(--face); font-stretch: 88%; margin: 20px 2px 10px; }
+.aw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 8px; }
+.aw { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font-family: var(--face); text-align: center; }
+.aw .aw-pic { width: 92px; } .aw-pic svg, .aw-big svg { display: block; width: 100%; height: auto; } .aw strong { font-size: 14.5px; font-weight: 600; line-height: 1.22; } .aw.off strong { color: var(--muted); } .aw .aw-bar { width: 62px; }
+.aw-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 10px 8px; margin-bottom: 26px; } .plaque { padding: 0; border: 0; background: none; }
+.badge .bn { font: 700 44px var(--face); font-stretch: 80%; }
+.aw-big { width: 168px; align-self: center; margin-top: 22px !important; } .aw-card h2, .aw-card p { text-align: center; } .aw-card .aw-foot { color: #d1ab67; margin-top: -10px; }
+.aw-note { position: fixed; z-index: 90; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(380px, calc(100vw - 24px)); display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 10px; border: 1px solid #d1ab67; border-radius: 14px; background: #1a1e25; color: #ece9e2; font-family: "Archivo", system-ui, sans-serif; text-align: left; box-shadow: 0 10px 34px rgba(0, 0, 0, .55); animation: notein .35s cubic-bezier(.2, .8, .3, 1); }
+.aw-note .aw-pic { flex: none; width: 54px; } .aw-note small { display: block; font-size: 14px; color: #d1ab67; } .aw-note strong { font-size: 17px; line-height: 1.2; font-weight: 640; } .aw-note.out { opacity: 0; transition: opacity .3s; }
+@keyframes notein { from { transform: translate(-50%, -120%); } }
+@media (max-width: 380px) { .hero-card { grid-template-columns: 138px 1fr; } .hero-pic { height: 244px; } .appbar-btn { font-size: 11.5px; } }

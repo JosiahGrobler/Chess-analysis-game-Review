@@ -1,23 +1,38 @@
-// The puzzle road: six illustrated worlds, each a winding road of 20 jigsaw pieces up to a castle.
-// Every piece is real jigsaw geometry bent along the road, so neighbours lock together exactly.
+// The puzzle road: a winding road of 20 jigsaw pieces up to your home. Every finished road builds something new
+// there (see realm.js). Every piece is real jigsaw geometry bent along the road, so neighbours lock together exactly.
 // All pictures are drawn here from numbers and constants (no image files, no user text in markup).
+import { homeSvg, homeBox, BUILDS, HOME_STYLE } from './realm.js';
 
 export const PER_WORLD = 20;
 
+/** The land around your home through the year. kind: which hills, trees and stones it uses. */
 export const WORLDS = [
-  { id: 'highlands', name: 'The Highlands', sky: ['#22384a', '#7f9a97', '#d9c9a2'], far: ['#6f8d8b', '#53736f'], ground: ['#3f5f57', '#34524b', '#294440', '#1f3634'], bed: '#1a2a2a', rim: '#111d1e', stone: ['#27393b', '#1b2a2d'] },
-  { id: 'coast', name: 'Black Coast', sky: ['#182a3f', '#4d718a', '#c5b7a3'], far: ['#40667f', '#2e5169'], ground: ['#4c5a60', '#3e4b52', '#313d45', '#252f38'], bed: '#1a222a', rim: '#10161d', stone: ['#28343d', '#1a242c'] },
-  { id: 'ember', name: 'Ember Forest', sky: ['#33222c', '#92503c', '#e0a566'], far: ['#8a4c3a', '#67392f'], ground: ['#57352c', '#492b26', '#3a2220', '#2c1a1a'], bed: '#20130f', rim: '#150b0a', stone: ['#38221f', '#271615'] },
-  { id: 'frost', name: 'Frostline', sky: ['#1d2c44', '#5f7f9f', '#cbd8de'], far: ['#8ea9bd', '#a9bfcd'], ground: ['#b4c6d1', '#9bb0bf', '#8098aa', '#667f93'], bed: '#33475a', rim: '#233443', stone: ['#364b60', '#26384b'] },
-  { id: 'canyon', name: 'Red Canyon', sky: ['#2c2438', '#9a5146', '#e8b27a'], far: ['#9a5445', '#7c4038'], ground: ['#86483a', '#713b31', '#5a2e29', '#442220'], bed: '#2c1614', rim: '#1d0d0d', stone: ['#4a2824', '#341a18'] },
-  { id: 'farside', name: 'The Far Side', sky: ['#05070f', '#111a30', '#2b3a57'], far: ['#33415c', '#27334b'], ground: ['#5a6478', '#4a5467', '#3a4355', '#2b3343'], bed: '#161c29', rim: '#0c101a', stone: ['#28324a', '#1b2336'] },
+  { id: 'spring', kind: 'highlands', light: [318, 118, 15, '#f3e3b8'], sky: ['#22384a', '#7f9a97', '#d9c9a2'], far: ['#6f8d8b', '#53736f'], ground: ['#3f5f57', '#34524b', '#294440', '#1f3634'], bed: '#1a2a2a', rim: '#111d1e' },
+  { id: 'summer', kind: 'summer', light: [84, 128, 17, '#fff0c4'], sky: ['#285674', '#7db0bd', '#e2dcb4'], far: ['#7fa7a2', '#5f8a7b'], ground: ['#587c55', '#486b48', '#38553d', '#294230'], bed: '#1e2c22', rim: '#141f18' },
+  { id: 'harvest', kind: 'harvest', light: [326, 142, 24, '#ffd999'], sky: ['#35324c', '#a96a58', '#efc283'], far: ['#93685a', '#6f5548'], ground: ['#756d45', '#5f5a3a', '#4a4730', '#353324'], bed: '#24221a', rim: '#181712' },
+  { id: 'ember', kind: 'ember', light: [88, 138, 22, '#f6cf8f'], sky: ['#33222c', '#92503c', '#e0a566'], far: ['#8a4c3a', '#67392f'], ground: ['#57352c', '#492b26', '#3a2220', '#2c1a1a'], bed: '#20130f', rim: '#150b0a' },
+  { id: 'night', kind: 'highlands', night: true, light: [316, 96, 14, '#e6ebe6'], sky: ['#070c18', '#15263e', '#2f4a63'], far: ['#22384c', '#1b2e3f'], ground: ['#2b4350', '#233843', '#1b2c37', '#14222b'], bed: '#0f181f', rim: '#0a1015' },
+  { id: 'frost', kind: 'frost', light: [312, 92, 13, '#eef4f6'], sky: ['#1d2c44', '#5f7f9f', '#cbd8de'], far: ['#8ea9bd', '#a9bfcd'], ground: ['#b4c6d1', '#9bb0bf', '#8098aa', '#667f93'], bed: '#33475a', rim: '#233443' },
 ];
 export const worldAt = (n) => WORLDS[n % WORLDS.length];
+export const ROADS = BUILDS.length;
+/** What road n (0-based) builds: { name, text }. */
+export const buildAt = (n) => ({ name: BUILDS[Math.min(n, ROADS - 1)][0], text: BUILDS[Math.min(n, ROADS - 1)][1] });
 
 const INK = '#0d1014';
-/** Piece metals: brass for a clean solve, steel for one with help. Two close tones each, so neighbours read apart. */
-const BRASS = ['#d1ab67', '#bd9550'], STEEL = ['#8c98a4', '#7a8692'];
-export const metal = (clean) => (clean ? BRASS[0] : STEEL[0]);
+const BRASS = ['#d1ab67', '#bd9550'];
+/** Piece medals, best first: one letter each, by how many wrong moves it took. Two close tones, so neighbours read apart. */
+export const MEDALS = {
+  D: { name: 'diamond', wrong: 'no wrong moves', tone: ['#a5dbec', '#8ac8de'] },
+  G: { name: 'gold', wrong: '1 wrong move', tone: ['#dba83c', '#c99530'] },
+  S: { name: 'silver', wrong: '2 wrong moves', tone: ['#b9c1c9', '#a5aeb8'] },
+  B: { name: 'bronze', wrong: '3 wrong moves', tone: ['#ad6b3c', '#995c32'] },
+  K: { name: 'black', wrong: '4 or more wrong moves', tone: ['#3b3e47', '#30333b'] },
+};
+export const MEDAL_ORDER = 'DGSBK';
+export const medalFor = (wrong) => MEDAL_ORDER[Math.max(0, Math.min(4, wrong))];
+/** Is medal a better than medal b? */
+export const beats = (a, b) => MEDAL_ORDER.indexOf(a) < MEDAL_ORDER.indexOf(b);
 let uid = 0; // gradient ids must be unique on the page
 const f1 = (n) => Math.round(n * 10) / 10;
 
@@ -95,10 +110,10 @@ export function piecePath(road, k) {
 }
 
 /** One loose jigsaw piece, for the piece that travels to the road and for summaries. */
-export function loosePiece(clean = true) {
+export function loosePiece(medal = 'D') {
   const r = makeRoad([[18, 50], [34, 50], [66, 50], [82, 50]], () => 60, 1);
-  const d = piecePath(r, 0), c = metal(clean);
-  return `<svg class="jig" viewBox="8 6 92 92" aria-hidden="true"><path d="${d}" transform="translate(0 6)" fill="${shade(c, -0.55)}"/><path d="${d}" fill="${c}"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" transform="translate(56 52) scale(.955) translate(-56 -52)"/>${clean ? `<path d="${gem(52, 50, 10)}" fill="${shade(c, -0.5)}"/>` : ''}</svg>`;
+  const d = piecePath(r, 0), c = MEDALS[medal].tone[0];
+  return `<svg class="jig" viewBox="8 6 92 92" aria-hidden="true"><path d="${d}" transform="translate(0 6)" fill="${shade(c, -0.55)}"/><path d="${d}" fill="${c}"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" transform="translate(56 52) scale(.955) translate(-56 -52)"/>${mark(medal, 50, 52, 12)}</svg>`;
 }
 
 function shade(hex, k) {
@@ -106,9 +121,17 @@ function shade(hex, k) {
   const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k));
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
-const gem = (x, y, r) => `M${f1(x)} ${f1(y - r)}L${f1(x + r * 0.72)} ${f1(y)}L${f1(x)} ${f1(y + r)}L${f1(x - r * 0.72)} ${f1(y)}Z`;
+/** What's engraved on a piece: a cut gem for diamond, otherwise one dot per wrong move (a cross for black). */
+function mark(medal, x, y, r) {
+  const c = MEDALS[medal].tone[0];
+  const P = (a) => a.map(([dx, dy], i) => `${i ? 'L' : 'M'}${f1(x + dx * r)} ${f1(y + dy * r)}`).join('');
+  if (medal === 'D') return `<path d="${P([[-0.62, -0.72], [0.62, -0.72], [1.05, -0.2], [0, 0.95], [-1.05, -0.2]])}Z" fill="#f4fcff" stroke="#3d7e98" stroke-width="${f1(r * 0.12)}" stroke-linejoin="round"/><path d="${P([[-1.05, -0.2], [1.05, -0.2]])}${P([[-0.62, -0.72], [-0.36, -0.2], [0, 0.95], [0.36, -0.2], [0.62, -0.72]])}${P([[-0.36, -0.2], [0, -0.72], [0.36, -0.2]])}" fill="none" stroke="#3d7e98" stroke-width="${f1(r * 0.1)}" stroke-linejoin="round"/>`;
+  if (medal === 'K') return `<path d="${P([[-0.45, -0.45], [0.45, 0.45]])}${P([[0.45, -0.45], [-0.45, 0.45]])}" stroke="#8d929e" stroke-width="${f1(r * 0.26)}" stroke-linecap="round" fill="none"/>`;
+  const n = MEDAL_ORDER.indexOf(medal);
+  return Array.from({ length: n }, (_, i) => `<circle cx="${f1(x + (i - (n - 1) / 2) * r * 0.75)}" cy="${f1(y)}" r="${f1(r * 0.25)}" fill="${shade(c, -0.55)}"/>`).join('');
+}
 
-/** Every piece of a road. got(k) → 'g' (solved clean), 'b' (solved with help) or '' (still empty). */
+/** Every piece of a road. got(k) → its medal letter, 'x' (before the first road) or '' (still empty). */
 function piecesSvg(road, W, got, shift, { next = -1, from = 0, to = road.n - 1 } = {}) {
   let sides = '', tops = '', slots = '';
   for (let k = from; k <= to; k++) {
@@ -116,13 +139,13 @@ function piecesSvg(road, W, got, shift, { next = -1, from = 0, to = road.n - 1 }
     const d = piecePath(road, k);
     const p = road.pos(k + 0.5);
     if (!q) { slots += `<path class="slot${k === next ? ' next' : ''}" data-k="${k}" d="${d}" fill="${k === next ? BRASS[0] : '#fff'}" fill-opacity="${k === next ? 0.32 : 0.045}" stroke="${k === next ? BRASS[0] : '#fff'}" stroke-opacity="${k === next ? 1 : 0.24}" stroke-width="${k === next ? 1.8 : 1}" stroke-linejoin="round"/>`; continue; }
-    const c = (q === 'g' ? BRASS : STEEL)[(k + shift) % 2];
+    const M = MEDALS[q], c = (M ? M.tone : BRASS)[(k + shift) % 2];
     sides += `<path data-side="${k}" d="${d}" transform="translate(0 ${f1(p.w * 0.09)})" fill="${shade(c, -0.6)}"/>`;
     // the lit edge: a thin highlight along the upper side of the piece
     const up = road.map(k + 0.5, -0.4)[1] < road.map(k + 0.5, 0.4)[1] ? -0.4 : 0.4;
     const lit = [0.12, 0.25, 0.38].map((u) => road.map(k + u, up)), lit2 = [0.64, 0.76, 0.88].map((u) => road.map(k + u, up));
     const ln = (a) => `M${a.map((v) => v.map(f1).join(' ')).join('L')}`;
-    tops += `<g data-top="${k}"><path d="${d}" fill="${c}" stroke="${shade(c, -0.55)}" stroke-width="1.1" stroke-linejoin="round"/><path d="${ln(lit)}${ln(lit2)}" stroke="#fff" stroke-opacity=".5" stroke-width="${f1(p.w * 0.03)}" stroke-linecap="round" fill="none"/>${q === 'g' ? `<path d="${gem(p.x, p.y, p.w * 0.15)}" fill="${shade(c, -0.5)}"/>` : ''}</g>`;
+    tops += `<g data-top="${k}"><path d="${d}" fill="${c}" stroke="${q === 'K' ? '#6d727e' : shade(c, -0.55)}" stroke-width="1.1" stroke-linejoin="round"/><path d="${ln(lit)}${ln(lit2)}" stroke="#fff" stroke-opacity=".5" stroke-width="${f1(p.w * 0.03)}" stroke-linecap="round" fill="none"/>${M ? mark(q, p.x, p.y, p.w * 0.19) : ''}</g>`;
   }
   return slots + sides + tops;
 }
@@ -143,14 +166,11 @@ const slab = (a, b, ht) => `${shadow(9)}<path d="M-8 0 L-7 -${ht - 5} L1 -${ht} 
 const grass = (a) => `<path d="M-7 0 Q-8 -7 -11 -11 Q-4 -8 -3 0ZM-3 0 Q-3 -10 -1 -16 Q2 -9 2 0ZM2 0 Q4 -8 9 -11 Q7 -5 7 0Z" fill="${a}"/>`;
 const bareTree = (a) => `${shadow(12)}<path d="M-3 0 Q-1 -20 -2 -36 L-14 -52 M-2 -34 L4 -60 M0 -26 L15 -44 M8 -36 L10 -52 M-9 -46 L-7 -58 M2 -48 L-4 -62" fill="none" stroke="${a}" stroke-width="3" stroke-linecap="round"/><path d="M-5 0 Q-2 -12 -3 -26 H2 Q1 -12 5 0Z" fill="${a}"/>`;
 const PROPS = {
+  summer: [[pine('#4d7a57', '#2f5642'), 20, 86, 10], [`${shadow(16)}<path d="M-2.5 0V-26h5V0Z" fill="#4a3a2b"/><circle cx="2" cy="-40" r="18" fill="#3f6a47"/><circle cx="-5" cy="-44" r="12" fill="#5f8d59"/>`, 19, 60, 8], [boulder('#8f9a8f', '#626e66'), 17, 21, 4], [grass('#7ba46c'), 11, 17, 14]],
+  harvest: [[`${shadow(16)}<path d="M-2.5 0V-26h5V0Z" fill="#3d2c20"/><circle cx="2" cy="-40" r="18" fill="#8a6231"/><circle cx="-5" cy="-44" r="12" fill="#b58642"/>`, 19, 60, 9], [`${shadow(9)}<path d="M-9 0Q-10 -13 0 -17Q10 -13 9 0Z" fill="#9a7a3c"/><path d="M-9 0Q-10 -13 0 -17Q-3 -8 -3 0Z" fill="#d0aa5b"/>`, 11, 18, 7], [boulder('#93886c', '#625a48'), 17, 21, 4], [grass('#a99a5a'), 11, 17, 14]],
   highlands: [[pine('#2f4f49', '#1d3634'), 20, 86, 13], [slab('#8c9691', '#5b6866', 34), 11, 36, 4], [boulder('#7d8a86', '#56645f'), 17, 21, 5], [grass('#577a6c'), 11, 17, 12]],
-  coast: [[boulder('#77848b', '#424e57'), 17, 21, 10], [slab('#66747c', '#37434c', 46), 11, 48, 5], [grass('#7f8b7c'), 11, 17, 12], [bareTree('#1f2830'), 17, 64, 4], [`${shadow(17)}<path d="M-20 -3 Q0 8 22 -5 L18 3 Q0 11 -16 4Z" fill="#141b22"/><path d="M-12 -2 L-15 -15 M-4 1 L-6 -17 M5 1 L5 -16 M13 -1 L17 -13" stroke="#141b22" stroke-width="2.4" stroke-linecap="round"/>`, 23, 20, 1]],
   ember: [[pine('#a35a38', '#6b3527'), 20, 86, 9], [pine('#c07a43', '#844428'), 20, 86, 5], [bareTree('#1d1010'), 17, 64, 5], [boulder('#7b5a4e', '#4c3430'), 17, 21, 5], [grass('#8e5636'), 11, 17, 10]],
   frost: [[pine('#3d5a6c', '#263f52', true), 20, 86, 14], [boulder('#dbe6ec', '#6f8899'), 17, 21, 7], [slab('#c9dbe5', '#7f9db1', 40), 11, 42, 5], [bareTree('#2b3f50'), 17, 64, 3]],
-  canyon: [[`${shadow(9)}<path d="M-4 0 V-48 Q-4 -53 0 -53 Q4 -53 4 -48 V0Z" fill="#33433a"/><path d="M-4 0 V-48 Q-4 -53 0 -53 V0Z" fill="#53695a"/><path d="M-4 -18 H-10 Q-13 -18 -13 -22 V-33 M4 -25 H9 Q12 -25 12 -29 V-40" fill="none" stroke="#43564a" stroke-width="5" stroke-linecap="round"/>`, 17, 56, 7],
-    [`${shadow(26)}<path d="M-26 0 L-21 -34 L-17 -36 L-15 -52 H10 L13 -38 L19 -35 L27 0Z" fill="#6f382e"/><path d="M-26 0 L-21 -34 L-17 -36 L-15 -52 H-3 L-1 -36 L2 0Z" fill="#b06a4e"/>`, 29, 54, 4], [boulder('#b57558', '#6c3a30'), 17, 21, 7], [grass('#a9764f'), 11, 17, 8], [bareTree('#2a1412'), 17, 64, 2]],
-  farside: [['<ellipse cx="0" cy="-4" rx="26" ry="8" fill="#2a3242"/><path d="M-26 -4 A26 8 0 0 0 26 -4 A25 5.6 0 0 1 -26 -4Z" fill="#75809a"/>', 28, 13, 8], [boulder('#8993a8', '#3a4457'), 17, 21, 9], [slab('#7f8aa3', '#394359', 44), 11, 46, 4],
-    [`${shadow(20)}<path d="M-15 0 L-8 -13 M15 0 L8 -13" stroke="#1c2331" stroke-width="2.6"/><path d="M-13 -11 H13 L9 -26 H-9Z" fill="#5c667b"/><path d="M-13 -11 H-1 V-26 H-9Z" fill="#a4aec2"/><path d="M0 -26 V-42" stroke="#a4aec2" stroke-width="1.8"/><path d="M-9 -45 Q0 -34 9 -45Z" fill="#a4aec2"/><circle cx="4" cy="-19" r="2.4" fill="#f0c878"/>`, 20, 48, 1]],
 };
 
 /** Scatter props over the ground, never on top of the road . */
@@ -159,7 +179,7 @@ function propsSvg(W, road, box, seed, scaleAt, count = 1) {
   const roadPts = [];
   for (let u = 0; u <= road.n; u += 0.25) roadPts.push(road.pos(u));
   const put = [];
-  const list = PROPS[W.id].flatMap(([m, r, ht, n]) => Array.from({ length: Math.ceil(n * count) }, () => [m, r, ht])).sort((a, b) => b[1] - a[1]);
+  const list = PROPS[W.kind].flatMap(([m, r, ht, n]) => Array.from({ length: Math.ceil(n * count) }, () => [m, r, ht])).sort((a, b) => b[1] - a[1]);
   for (const [m, r, ht] of list) {
     for (let tr = 0; tr < 60; tr++) {
       const x = box.x0 + R() * (box.x1 - box.x0), y = box.y0 + R() * (box.y1 - box.y0);
@@ -176,69 +196,70 @@ function propsSvg(W, road, box, seed, scaleAt, count = 1) {
 }
 
 const band = (x, y, w, o, cls = 'drift') => `<g class="${cls}"><path d="M${x} ${y} q${w * 0.2} -5 ${w * 0.42} -3 q${w * 0.3} -6 ${w * 0.58} 3 q-${w * 0.5} 5 -${w} 0Z" fill="#fff" opacity="${o}"/></g>`;
-const LIGHT = { highlands: [318, 128, 15, '#f3e3b8'], coast: [92, 150, 17, '#efdcbc'], ember: [312, 140, 24, '#f6cf8f'], frost: [306, 88, 13, '#eef4f6'], canyon: [84, 142, 26, '#fbdba4'], farside: [306, 100, 30, '#a9b9cf'] };
 
 function skySvg(W, id) {
-  const [x, y, r, c] = LIGHT[W.id];
+  const [x, y, r, c] = W.light;
   let extra = '';
-  if (W.id === 'farside') {
+  if (W.night) {
     const R = rng(77);
-    for (let i = 0; i < 80; i++) extra += `<circle class="${i % 6 ? '' : 'tw'}" cx="${f1(R() * 400)}" cy="${f1(R() * 200)}" r="${f1(0.4 + R() * 0.9)}" fill="#fff" opacity="${f1(0.3 + R() * 0.6)}"/>`;
-    extra += `<circle cx="${x}" cy="${y}" r="${r}" fill="#3f6a92"/><path d="M${x - 24} ${y - 12} q14 -10 26 -4 q-2 10 -12 11 q-8 6 -14 -7ZM${x - 6} ${y + 8} q12 -5 22 1 q-4 12 -14 15 q-10 -4 -8 -16Z" fill="#8fae9d"/><path d="M${x + 6} ${y - r} A${r} ${r} 0 0 1 ${x + 6} ${y + r} A${r * 1.25} ${r * 1.25} 0 0 0 ${x + 6} ${y - r}Z" fill="#060a14" opacity=".75"/>`;
+    for (let i = 0; i < 70; i++) extra += `<circle class="${i % 6 ? '' : 'tw'}" cx="${f1(R() * 400)}" cy="${f1(R() * 200)}" r="${f1(0.4 + R() * 0.9)}" fill="#fff" opacity="${f1(0.3 + R() * 0.6)}"/>`;
+extra += `<circle cx="${x}" cy="${y}" r="${r * 4}" fill="url(#${id}-glow)" opacity=".6"/><path d="M${x - 4} ${y - r}A${r} ${r} 0 1 0 ${x + r} ${y + 4}A${r * 0.86} ${r * 0.86} 0 0 1 ${x - 4} ${y - r}Z" fill="${c}"/>`;
   } else extra = `<circle cx="${x}" cy="${y}" r="${r * 4.5}" fill="url(#${id}-glow)"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>${band(20, 112, 130, 0.13)}${band(210, 90, 170, 0.1, 'drift slow')}${band(120, 146, 200, 0.12, 'drift slow')}`;
   return `<defs><linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset=".12" stop-color="${W.sky[0]}"/><stop offset=".55" stop-color="${W.sky[1]}"/><stop offset=".82" stop-color="${W.sky[2]}"/></linearGradient><radialGradient id="${id}-glow"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><linearGradient id="${id}-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient></defs><rect width="400" height="260" fill="url(#${id}-sky)"/>${extra}`;
 }
 
 function farSvg(W) {
   const [a, b] = W.far;
-  if (W.id === 'coast') return `<rect y="172" width="400" height="60" fill="${a}"/><path d="M58 182 h70 M50 190 h90 M66 198 h54 M240 186 h44 M300 196 h60" stroke="#efdcbc" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round"/><path d="M262 206 L286 156 L300 150 L318 160 L344 152 L372 134 L410 128 V240 H250Z" fill="${b}"/><path d="M344 152 L345 122 H353 L354 150Z" fill="#d8d3c6"/><path d="M349.5 122 H353 L354 150 H350Z" fill="#8b8f90"/><path d="M344 122 H354 V115 L349 110 L344 115Z" fill="#1c2832"/><path class="tw" d="M345 117 L240 104 V126Z" fill="#ffe9b8" opacity=".25"/>`;
-  if (W.id === 'canyon') return `<path d="M-10 230 V166 L16 160 L20 142 H82 L88 164 L118 172 L150 176 L156 136 L166 130 H206 L214 140 L222 180 L278 184 L288 150 L296 144 H352 L362 156 L410 150 V240 H-10Z" fill="${a}" opacity=".75"/><path d="M-10 230 V196 L40 188 L70 196 L230 200 L250 176 L262 172 H318 L330 196 L410 188 V240 H-10Z" fill="${b}"/>`;
-  const jag = { highlands: ['M-10 230 L22 168 L50 184 L96 132 L128 166 L150 152 L190 186 L232 150 L262 172 L300 158 L352 178 L410 148 V240 H-10Z', 0], ember: ['M-10 230 L40 170 L84 188 L140 150 L196 182 L260 160 L330 180 L410 158 V240 H-10Z', 0], frost: ['M-10 230 L58 104 L84 144 L104 128 L160 184 L214 112 L238 140 L256 130 L318 188 L372 140 L410 166 V240 H-10Z', '<path d="M58 104 L84 144 L104 128 L160 184 L120 176 L96 150 L82 166 L64 142ZM214 112 L238 140 L256 130 L318 188 L276 176 L254 150 L236 164 L220 142ZM372 140 L410 166 V180 L384 164Z" fill="#6c8aa3" opacity=".7"/>'], farside: ['M-10 230 L36 178 L74 190 L120 160 L176 192 L240 172 L300 188 L356 164 L410 180 V240 H-10Z', 0] }[W.id];
-  const wood = W.id === 'ember' || W.id === 'highlands' ? Array.from({ length: 34 }, (_, i) => { const t = 22 + (i * 37) % 17; return `M${i * 12.5 - 8} 214 l6 -${t} l6 ${t}Z`; }).join('') : '';
-  return `<path d="${jag[0]}" fill="${a}" opacity="${W.id === 'frost' ? 1 : 0.8}"/>${jag[1] || ''}${wood ? `<path d="${wood}" fill="${b}" opacity=".85"/>` : ''}<path d="M-10 226 Q70 186 170 206 T410 196 V240 H-10Z" fill="${b}"/>`;
+  const jag = { summer: ['M-10 230 L30 178 L70 190 L118 158 L160 184 L210 164 L258 186 L306 150 L352 176 L410 160 V240 H-10Z', 0], harvest: ['M-10 230 L44 176 L96 192 L150 160 L204 188 L268 166 L330 186 L410 164 V240 H-10Z', 0], highlands: ['M-10 230 L22 168 L50 184 L96 132 L128 166 L150 152 L190 186 L232 150 L262 172 L300 158 L352 178 L410 148 V240 H-10Z', 0], ember: ['M-10 230 L40 170 L84 188 L140 150 L196 182 L260 160 L330 180 L410 158 V240 H-10Z', 0], frost: ['M-10 230 L58 104 L84 144 L104 128 L160 184 L214 112 L238 140 L256 130 L318 188 L372 140 L410 166 V240 H-10Z', '<path d="M58 104 L84 144 L104 128 L160 184 L120 176 L96 150 L82 166 L64 142ZM214 112 L238 140 L256 130 L318 188 L276 176 L254 150 L236 164 L220 142ZM372 140 L410 166 V180 L384 164Z" fill="#6c8aa3" opacity=".7"/>'], farside: ['M-10 230 L36 178 L74 190 L120 160 L176 192 L240 172 L300 188 L356 164 L410 180 V240 H-10Z', 0] }[W.kind];
+  const wood = W.kind !== 'frost' ? Array.from({ length: 34 }, (_, i) => { const t = 22 + (i * 37) % 17; return `M${i * 12.5 - 8} 214 l6 -${t} l6 ${t}Z`; }).join('') : '';
+  return `<path d="${jag[0]}" fill="${a}" opacity="${W.kind === 'frost' ? 1 : 0.8}"/>${jag[1] || ''}${wood ? `<path d="${wood}" fill="${b}" opacity=".85"/>` : ''}<path d="M-10 226 Q70 186 170 206 T410 196 V240 H-10Z" fill="${b}"/>`;
 }
 
-/** The fortress at the end of the road. Its windows light up once the road is finished. */
-function castleSvg(W, done) {
-  const [a, b] = W.stone;
-  const lit = done ? '#ffcf7a' : '#0b0f13';
-  const win = (x, y, w = 3, t = 8) => `<path d="M${x - w / 2} ${y} v-${t - 2} q${w / 2} -3 ${w} 0 v${t - 2}Z" fill="${lit}"/>`;
-  const tower = (x, w, ht, roof) => `<path d="M${x - w / 2} 0 V-${ht} H${x + w / 2} V0Z" fill="${b}"/><path d="M${x - w / 2} 0 V-${ht} H${x - w * 0.08} V0Z" fill="${a}"/><path d="M${x - w / 2 - 3} -${ht} L${x} -${ht + roof} L${x + w / 2 + 3} -${ht}Z" fill="${b}"/><path d="M${x - w / 2 - 3} -${ht} L${x} -${ht + roof} L${x - 1} -${ht}Z" fill="${a}"/>`;
-  return `<g><ellipse cx="6" cy="0" rx="62" ry="8" fill="#000" opacity=".25"/>${done ? '<circle cx="0" cy="-44" r="78" fill="#ffcf7a" opacity=".14"/><circle cx="0" cy="-44" r="50" fill="#ffcf7a" opacity=".12"/>' : ''}${tower(-13, 15, 78, 30)}${tower(17, 12, 62, 24)}<path d="M-44 0 V-40 h6 v4 h6 v-4 h6 v4 h6 v-4 h6 v4 h7 v-4 h6 v4 h6 v-4 h6 v4 h6 v-4 h6 v4 h6 v-4 h6 V0Z" fill="${b}"/><path d="M-44 0 V-40 h6 v4 h6 v-4 h6 v4 h6 v-4 h6 v4 h7 v-4 h4 V0Z" fill="${a}"/>${tower(-46, 17, 54, 22)}${tower(44, 17, 48, 20)}<path d="M-9 0 V-16 Q0 -28 9 -16 V0Z" fill="${lit}"/>${win(-46, -32)}${win(44, -28)}${win(-13, -58)}${win(17, -46)}${win(-24, -18)}${win(25, -18)}<path d="M-13 -108 V-122" stroke="${b}" stroke-width="1.6"/><path class="wave" d="M-13 -122 L4 -118 L-13 -113Z" fill="${done ? BRASS[0] : b}"/></g>`;
+/** Your home at the end of the road, after n finished roads. */
+const HOME_X = 200;
+const homeY = (n) => (n < 13 ? 224 : 206);
+const homeScale = (n) => (n >= 46 ? 0.8 : n >= 40 ? 0.88 : 1);
+function homeAt(W, n) {
+  const dim = (c) => (W.night ? shade(c, -0.38) : c);
+  const S = {};
+  for (const [k, v] of Object.entries(HOME_STYLE)) S[k] = k === 'glow' ? v : Array.isArray(v) ? v.map(dim) : dim(v);
+  S.hill = [shade(W.ground[0], 0.1), W.ground[1]];
+  S.water = dim('#4f7f92');
+  const b = homeBox(n), y = homeY(n), path = n < 37 ? `<path d="M${HOME_X - 5} ${y + (n < 13 ? 1 : 12)}L${HOME_X + 5} ${y + (n < 13 ? 1 : 12)}L${HOME_X + 14} 250H${HOME_X - 8}Z" fill="${W.bed}" opacity=".7"/>` : '';
+  return `${path}<g class="my-home" transform="translate(${HOME_X} ${y}) scale(${homeScale(n)})"><rect x="${b[0] - 14}" y="${b[1] - 14}" width="${b[2] - b[0] + 28}" height="${b[3] - b[1] + 14}" fill="transparent"/>${homeSvg(n, S)}</g>`;
 }
 
 const MAP_W = 400, MAP_TOP = 44, MAP_H = 620; // the picture is cropped to y = 44 … 664
-const MAP_PTS = [[20, 632], [105, 628], [215, 640], [318, 610], [338, 540], [262, 498], [150, 492], [66, 452], [74, 384], [160, 360], [262, 352], [322, 312], [290, 264], [222, 254], [170, 240]];
+const MAP_PTS = [[20, 632], [105, 628], [215, 640], [318, 610], [338, 540], [262, 498], [150, 492], [66, 452], [74, 384], [160, 360], [262, 352], [324, 322], [300, 284], [246, 272], [206, 252]];
 const mapRoad = makeRoad(MAP_PTS, (x, y) => 30 + Math.max(0, (y - 210) / 430) * 28, PER_WORLD);
 export const MAP_SIZE = { w: MAP_W, h: MAP_H };
 
 /** Where your marker stands after n pieces of this world (0 = at the start), as percentages of the map, and his size. */
 export function standAt(n) {
   const p = mapRoad.pos(n <= 0 ? 0.5 : n - 0.5);
-  return { left: (p.x / MAP_W) * 100, top: ((p.y - MAP_TOP) / MAP_H) * 100, w: (p.w * 1.02 / MAP_W) * 100 };
+  return { left: (p.x / MAP_W) * 100, top: ((p.y - MAP_TOP) / MAP_H) * 100, w: (p.w * 1.5 / MAP_W) * 100 };
 }
 
-/** The whole picture of one world. quality: string of 'g'/'b' per piece placed. */
+/** The whole picture of one world. quality: one medal letter per piece placed. */
 export function worldSvg(index, quality, { locked = false } = {}) {
   const W = worldAt(index);
   const id = `sky${++uid}`;
   const n = quality.length;
   const g = W.ground;
   const bands = [[196, 0], [300, 1], [418, 2], [548, 3]].map(([y, i]) => `<path d="M0 ${y + 10} Q100 ${y - 14 + (i % 2) * 22} 200 ${y + 4} T400 ${y + (i % 2 ? -8 : 8)} V680 H0Z" fill="${g[i]}"/>`).join('');
-  const water = W.id === 'highlands' || W.id === 'frost' ? `<g transform="translate(214 430)"><path d="M-56 2 Q-40 -12 -8 -11 Q38 -14 56 -2 Q50 10 14 12 Q-42 15 -56 2Z" fill="${W.sky[1]}" opacity=".85"/><path d="M-30 -2 h26 M4 5 h28 M-14 8 h14" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/></g>` : '';
+  const water = W.kind === 'highlands' || W.kind === 'frost' ? `<g transform="translate(214 430)"><path d="M-56 2 Q-40 -12 -8 -11 Q38 -14 56 -2 Q50 10 14 12 Q-42 15 -56 2Z" fill="${W.sky[1]}" opacity=".85"/><path d="M-30 -2 h26 M4 5 h28 M-14 8 h14" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/></g>` : '';
   const scale = (y) => 0.5 + Math.max(0, (y - 205) / 440) * 0.55;
-  const keep = [[74, 100, 222, 250]];
+  const level = Math.min(ROADS, index + (n >= PER_WORLD ? 1 : 0)), hb = homeBox(level), hy = homeY(level);
+  const keep = [[HOME_X + hb[0], hy + hb[1], HOME_X + hb[2], hy + hb[3]]];
   if (water) keep.push([154, 404, 274, 500]);
   return `<svg class="world" viewBox="0 ${MAP_TOP} ${MAP_W} ${MAP_H}" aria-hidden="true">${skySvg(W, id)}${farSvg(W)}${bands}${water}
   <rect y="190" width="400" height="490" fill="url(#${id}-dusk)"/>
   ${bedSvg(mapRoad, W, -1, PER_WORLD + 0.2)}
-  <g transform="translate(146 224) scale(.95)">${castleSvg(W, n >= PER_WORLD)}</g>
+  ${homeAt(W, level)}
   <g class="props">${propsSvg(W, mapRoad, { x0: 8, x1: 392, y0: 222, y1: 674, keep }, 11 + (index % WORLDS.length) * 97, scale)}</g>
   <g class="pieces-layer">${piecesSvg(mapRoad, W, (k) => quality[k] || '', 0, { next: locked ? -1 : n })}</g></svg>`;
 }
 
-/** Your marker on the map: a turned ivory knight. */
-export const MARKER = '<svg class="marker" viewBox="0 0 60 80" aria-hidden="true"><ellipse cx="34" cy="73" rx="25" ry="5" fill="#000" opacity=".35"/><path d="M8 70 Q8 63 14 62 H46 Q52 63 52 70 Q30 78 8 70Z" fill="#b3a78f"/><path d="M8 70 Q8 63 14 62 H28 V73.5 Q17 73 8 70Z" fill="#efe8d9"/><path d="M14 62 Q14 57 19 56 H41 Q46 57 46 62 Q30 67 14 62Z" fill="#c9bda6"/><path d="M18 57 Q17 44 27 34 L18 37 Q12 40 8 35 Q6 31 10 26 L20 13 L22 4 L29 11 Q46 16 46 38 Q46 50 42 57 Q30 61 18 57Z" fill="#efe8d9"/><path d="M29 11 Q46 16 46 38 Q46 50 42 57 Q36 59.5 30 59.5 Q40 44 38 30 Q36 18 29 11Z" fill="#b3a78f"/><path d="M24 20 L20 22" stroke="#4a4233" stroke-width="2.4" stroke-linecap="round"/><path d="M12 33 L15 32" stroke="#4a4233" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
 // ---------- the strip under the board: the stretch of road you're on now ----------
 const STRIP_N = 7;
@@ -253,7 +274,7 @@ export function stripSvg(index, quality, first = stripFirst(quality.length)) {
   const scale = () => 0.46;
   // piece colours follow the map, so shift the palette by `first`
   const end = PER_WORLD - first; // the castle, once it's in sight
-  const castle = end <= STRIP_N ? `<g transform="translate(${f1(stripRoad.pos(Math.min(end + 0.75, STRIP_N + 0.5)).x)} 62) scale(.56)">${castleSvg(W, n >= PER_WORLD)}</g>` : '';
+  const castle = end <= STRIP_N ? `<g transform="translate(${f1(stripRoad.pos(Math.min(end + 0.75, STRIP_N + 0.5)).x)} 62) scale(.36)">${homeSvg(Math.min(ROADS, index + (n >= PER_WORLD ? 1 : 0)))}</g>` : '';
   return `<svg class="strip-svg" viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${W.sky[0]}"/><stop offset=".7" stop-color="${W.sky[1]}"/><stop offset="1" stop-color="${W.sky[2]}"/></linearGradient></defs><rect width="400" height="42" fill="url(#${gid})"/>
   <path d="M0 34 L46 18 L82 27 L130 12 L176 28 L236 16 L282 27 L338 11 L400 26 V60 H0Z" fill="${W.far[0]}"/><path d="M0 34 Q100 24 200 32 T400 30 V92 H0Z" fill="${g[0]}"/><path d="M0 74 Q100 66 200 76 T400 70 V92 H0Z" fill="${g[2]}"/>
   <g>${propsSvg(W, stripRoad, { x0: 6, x1: 394, y0: 32, y1: 41 }, 5 + first * 13 + index, scale, 0.5)}</g>
@@ -264,21 +285,69 @@ export function stripFirst(n) { return Math.max(0, Math.min(PER_WORLD - STRIP_N 
 export function stripSlot(n, first = stripFirst(n)) { const p = stripRoad.pos(n - first + 0.5); return { x: p.x / 400, y: p.y / 92 }; }
 
 // ---------- progress (kept with the puzzle stats on this phone) ----------
-/** stats.road = { q: 'ggbg…' one letter per piece ever earned, seen: how many the map has shown you }. */
+/**
+ * stats.road = {
+ *   v: 2, q: 'DDGS…' one medal letter per piece ever earned, seen: how many the map has shown you,
+ *   ids: 7 characters per piece saying which puzzle it was: a 5-letter Lichess id + its rating (halved, base 36),
+ *        '~' + 6 digits for a position from your own games (kept in own), or dashes when it isn't known,
+ *   own: [positions from your own games],
+ * }
+ */
+const REF = 7, NONE = '-'.repeat(REF);
 export function roadOf(stats) {
   if (!stats.road || typeof stats.road.q !== 'string') {
     // puzzles solved before the road existed count: you keep what you earned
     const before = Object.values(stats.done || {}).filter((x) => x === 1).length + Object.values(stats.spots || {}).filter((x) => x === 1).length;
     stats.road = { q: 'g'.repeat(before), seen: before };
   }
-  return stats.road;
+  const r = stats.road;
+  if (r.v !== 2) { // before medals: 'g' was solved first try, 'b' solved with help
+    r.q = r.q.replace(/g/g, 'D').replace(/b/g, 'G');
+    r.ids = NONE.repeat(r.q.length);
+    r.own = [];
+    r.v = 2;
+  }
+  return r;
 }
-export function addPiece(stats, clean) {
+const refOf = (p) => (/^[\w]{5}$/.test(p.id || '') ? p.id + Math.floor(Math.max(0, p.rating || 0) / 2).toString(36).padStart(2, '0') : NONE);
+const ownKey = (s) => `${s.id}:${s.i}`;
+
+/** Which puzzle a piece came from: { id, rating }, { spot } (your own game) or null when it isn't known. */
+export function pieceSource(stats, index) {
   const r = roadOf(stats);
-  const n = r.q.length;
-  r.q += clean ? 'g' : 'b';
-  const world = Math.floor(n / PER_WORLD);
-  return { world, slot: n % PER_WORLD, worldDone: (n + 1) % PER_WORLD === 0 };
+  const ref = r.ids.slice(index * REF, (index + 1) * REF);
+  if (!ref || ref === NONE) return null;
+  if (ref[0] === '~') { const spot = r.own[+ref.slice(1)]; return spot ? { spot } : null; }
+  return { id: ref.slice(0, 5), rating: parseInt(ref.slice(5), 36) * 2 };
+}
+/** The place on the road a puzzle already has, or -1. */
+export function findPiece(stats, { puzzle = null, spot = null }) {
+  const r = roadOf(stats);
+  let want = null;
+  if (spot) { const k = r.own.findIndex((s) => ownKey(s) === ownKey(spot)); if (k < 0) return -1; want = '~' + String(k).padStart(REF - 1, '0'); } else if (refOf(puzzle) !== NONE) want = puzzle.id;
+  if (!want) return -1;
+  for (let i = 0; i < r.q.length; i++) if (r.ids.startsWith(want, i * REF)) return i;
+  return -1;
+}
+/**
+ * Put a solved puzzle on the road. A puzzle that already has a place keeps it, and its medal can only get
+ * better. at: a place to take over (an old piece whose puzzle isn't known).
+ */
+export function placePiece(stats, source, medal, at = -1) {
+  const r = roadOf(stats);
+  let index = findPiece(stats, source);
+  if (index < 0 && at >= 0 && at < r.q.length) index = at;
+  const isNew = index < 0;
+  if (isNew) index = r.q.length;
+  const old = isNew ? null : r.q[index];
+  const best = isNew || beats(medal, old) ? medal : old;
+  if (isNew || !pieceSource(stats, index)) {
+    let ref;
+    if (source.spot) { let k = r.own.findIndex((s) => ownKey(s) === ownKey(source.spot)); if (k < 0) k = r.own.push(source.spot) - 1; ref = '~' + String(k).padStart(REF - 1, '0'); } else ref = refOf(source.puzzle);
+    r.ids = r.ids.slice(0, index * REF) + ref + r.ids.slice((index + 1) * REF);
+  }
+  r.q = r.q.slice(0, index) + best + r.q.slice(index + 1);
+  return { index, world: Math.floor(index / PER_WORLD), slot: index % PER_WORLD, medal: best, old, isNew, better: !isNew && best !== old, worldDone: isNew && (index + 1) % PER_WORLD === 0 };
 }
 export function progressOf(stats) {
   const n = roadOf(stats).q.length;

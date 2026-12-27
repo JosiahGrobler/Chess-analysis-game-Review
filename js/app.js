@@ -28,8 +28,10 @@ const CPM = (san) => { const t = PM(san); return t ? t[0].toUpperCase() + t.slic
 import { icon } from './icons.js';
 import { COACH_CHAT_ON } from './config.js';
 import { roadBanner, closeParty } from './puzzlegame.js';
-import { progressOf, worldAt } from './road.js';
-import { initTrain, renderTrain, renderCoachScreen, startPuzzles, askPz, answerOnBoard, _T, _boardMove } from './trainui.js';
+import { renderAwards } from './awards.js';
+import { progressOf, buildAt } from './road.js';
+import { initTrain, renderTrain, renderCoachScreen, startPuzzles, replayPieces, askPz, answerOnBoard, _T, _boardMove } from './trainui.js';
+import { saveStats } from './train.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
 
 // ---------- settings ----------
@@ -1412,8 +1414,8 @@ function renderAll(animate = true) {
 function showScreen(name) {
   if (name === 'coachscreen' && !COACH_CHAT_ON) name = 'train';
   closeParty();
-  for (const id of ['home', 'review', 'report', 'train', 'pz', 'coachscreen']) $(id).hidden = name !== id;
-  const top = ['home', 'train', 'coachscreen'].includes(name);
+  for (const id of ['home', 'review', 'report', 'train', 'pz', 'awards', 'coachscreen']) $(id).hidden = name !== id;
+  const top = ['home', 'train', 'awards', 'coachscreen'].includes(name);
   $('back-btn').hidden = top;
   $('appbar').hidden = false; // always there: Games, Puzzles and Coach are one tap away from every screen
   const tab = name === 'review' || name === 'report' ? 'home' : name === 'pz' ? 'train' : name;
@@ -1421,6 +1423,7 @@ function showScreen(name) {
   document.body.dataset.screen = name;
   if (name === 'train') renderTrain();
   if (name === 'home') renderHomeRoad();
+  if (name === 'awards') { renderAwards($('awards-body'), _T.stats, { onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onPlay: () => showScreen('train') }); saveStats(_T.stats); }
   if (name === 'coachscreen') renderCoachScreen();
   window.scrollTo(0, 0);
 }
@@ -1429,7 +1432,7 @@ function renderHomeRoad() {
   if (!_T.stats) return;
   const pr = progressOf(_T.stats);
   $('home-road').replaceChildren(roadBanner(_T.stats));
-  $('home-road-text').textContent = `${worldAt(pr.world).name}: ${pr.left} ${pr.left === 1 ? 'piece' : 'pieces'} to the fortress`;
+  $('home-road-text').textContent = `${buildAt(pr.world).name}: ${pr.left} ${pr.left === 1 ? 'piece' : 'pieces'} to build it`;
 }
 function goBack() {
   if (document.body.dataset.screen === 'pz') { stopEverything(); showScreen('train'); return; }
