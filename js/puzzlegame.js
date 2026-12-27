@@ -1,7 +1,7 @@
 // The game side of Puzzles: the road map on the tab, Bram's reactions, the piece that flies onto the
 // road, streaks and celebrations. Chess logic stays in trainui.js; this file only draws and animates.
 import { h } from './util.js';
-import { weather, raiseDust, gleam, treasure, still as calm } from './fx.js';
+import { weather, raiseDust, gleam, treasure, still as calm, loadDeep } from './fx.js';
 import { softWind } from './wind.js';
 import { icon } from './icons.js';
 import { play, ambience } from './sound.js';
@@ -48,7 +48,7 @@ export function roadMap(stats, { onPlay, onReplay, onQuest, onBag, onMap, onBook
   const prev = arrow('prev', 'Previous world', -1), next = arrow('next', 'Next world', 1);
   const foot = h('div', { class: 'road-foot' }, prev, h('div', { class: 'road-title' }, chapter, name, sub), next);
   const go = h('button', { class: 'play-btn', attrs: { type: 'button', 'data-tile': 'random' }, on: { click: () => onPlay() } }, h('span', { text: 'Play' }), h('small', { class: 'play-sub' }));
-  const fight = battleDue(stats);
+  const fight = battleDue(stats); if (fight) loadDeep(); // the armies are ready when you are
   if (fight) go.firstChild.textContent = 'To battle';
   const goal = (left) => { go.querySelector('small').textContent = fight ? fight.name : pr.world < ALL_ROADS ? `${plural(left, 'piece')} to ${placeName(pr.world)}` : ''; };
   goal(pr.left);

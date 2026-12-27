@@ -5,8 +5,10 @@ import { h, svg } from './util.js';
 import { finish } from './finishers.js';
 
 /** The 3D part (mate3d.js and three.js) is only fetched when you go and play. Without it, or on a phone that can't, the flat effects do the work. */
-let deep = null, asked = null;
-export function loadDeep() { if (!enabled || still()) return null; asked = asked || import('./mate3d.js').then((m) => { if (m.canFilm()) { deep = m; m.warm(); } }).catch(() => { asked = null; }); return asked; }
+let deep = null, asked = null, stoneWar = null;
+/** The battlefield in 3D (warfield.js), or null: then the painted one is used. */
+export const warIn3D = () => (deep && !still() ? stoneWar : null);
+export function loadDeep() { if (!enabled || still()) return null; asked = asked || import('./mate3d.js').then((m) => { if (m.canFilm()) { deep = m; m.warm(); return import('./warfield.js').then((w) => { stoneWar = w; }).catch(() => {}); } return null; }).catch(() => { asked = null; }); return asked; }
 
 let enabled = true;
 export function setEffects(v) { enabled = !!v; document.documentElement.dataset.fx = enabled ? 'on' : 'off'; }
@@ -31,6 +33,12 @@ const AIR = {
   steppe: { kind: 'devil', n: 26, tones: ['#e8c89a', '#c99a68', '#f3dfbd'], birds: true }, // two columns of turning dust
   arches: { kind: 'glint', n: 22, tones: ['#ffffff', '#fff3cf', '#dcefee'], birds: true }, // the sun on slow water
   hedge: { kind: 'wing', n: 13, tones: ['#c9c06a', '#8fae58', '#e2c56c'], birds: true }, // winged seeds, spinning down
+  wreck: { kind: 'spray', n: 30, tones: ['#ffffff', '#dfeceb', '#c9dcdc'], birds: true }, // salt water thrown up over the shore, in gusts
+  stacks: { kind: 'beam', n: 34, tones: ['#fff0b8', '#f4dd98', '#fffbe0'], birds: true }, // dust in slanting light
+  twain: { kind: 'halves', n: 44, tones: ['#fff3c9', '#f8e2a4', '#ffffff'], birds: true }, // sun on the left, a squall on the right
+  vigil: { kind: 'drizzle', n: 46, tones: ['#eef0ea', '#d3dcda'], birds: true }, // thin, slow rain
+  kilns: { kind: 'soot', n: 30, tones: ['#1c191a', '#2e2a2a', '#4a4442'], birds: true }, // soot coming down, and a spark now and then going up
+  rookery: { kind: 'roost', n: 44, tones: ['#ffffff', '#e6eaf4'], birds: true }, // first snow, and rooks going round and round the tower
   frost: { kind: 'snow', n: 46, tones: ['#ffffff', '#dfeaf1'] },
 };
 
@@ -41,6 +49,11 @@ function spawn(kind, w, hgt, tones, first) {
   if (kind === 'sunrain') p.petal = Math.random() < 0.16; // some of the rain is blossom
   if (kind === 'shade') { p.x = first ? rnd(-0.2, 1) * w : -0.14 * w; p.y = rnd(0.42, 0.98) * hgt; p.z = p.y / hgt; p.s = rnd(0.8, 1.3); }
   if (kind === 'devil') { p.home = Math.random() < 0.6 ? 0 : 1; p.k = rnd(0, 1); p.x = w / 2; p.y = hgt / 2; }
+  if (kind === 'soot') { p.home = Math.random() < 0.2 ? 1 : 0; if (p.home) { p.y = first ? rnd(0, hgt) : hgt + 6; p.life = rnd(4, 8); } }
+  if (kind === 'roost') { p.home = Math.random() < 0.36 ? 1 : 0; if (p.home) { p.k = rnd(0.35, 1); p.y = hgt * 0.2; p.x = w / 2; } }
+  if (kind === 'halves') { p.home = Math.random() < 0.62 ? 1 : 0; if (p.home) { p.x = rnd(0.56, 1.02) * w; p.c = '#dfe8ea'; } else { p.x = rnd(0, 0.5) * w; if (!first) p.y = rnd(hgt * 0.4, hgt); } }
+  if (kind === 'beam') { p.k = rnd(0, 1); p.home = Math.floor(rnd(0, 3)); p.y = rnd(hgt * 0.1, hgt); }
+  if (kind === 'spray') { p.k = rnd(0, 1); p.home = Math.random() < 0.5 ? 0 : 1; p.s = rnd(0.5, 1.4); }
   if (kind === 'glint') { p.x = rnd(0, w); p.y = hgt * (0.34 + 0.64 * Math.random() ** 1.4); p.t = first ? rnd(0, 2.4) : 0; }
   if (kind === 'firefly') { p.x = rnd(0, w); p.y = rnd(hgt * 0.36, hgt * 0.95); }
   if (kind === 'mote') { p.x = rnd(0, w); p.y = first ? rnd(hgt * 0.25, hgt) : hgt + 4; }
@@ -51,6 +64,13 @@ function drawBit(g, kind, p, u) {
   g.fillStyle = p.c;
   if (kind === 'shade') { g.globalAlpha = 0.075; for (const [dx, dy, r] of [[-0.6, 0.05, 0.7], [0, -0.12, 1], [0.7, 0.08, 0.75]]) { g.beginPath(); g.ellipse(p.x + dx * 62 * p.s * u, p.y + dy * 60 * u, 62 * r * p.s * u, 17 * r * p.z * u, 0, 0, TAU); g.fill(); } g.globalAlpha = 1; return; }
   if (kind === 'wing') { const r = 7 * p.z * u, k = Math.cos(p.t * 9 + p.a); g.save(); g.translate(p.x, p.y); g.rotate(0.25 * Math.sin(p.t * 1.3)); g.globalAlpha = 0.45 + p.z * 0.45; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * k * 0.5, -r * 0.7, r * k * 1.5, -r * 0.35); g.quadraticCurveTo(r * k, r * 0.1, 0, 0); g.fill(); g.beginPath(); g.ellipse(0, r * 0.1, r * 0.24, r * 0.3, 0, 0, TAU); g.fillStyle = '#6b5a2c'; g.fill(); g.restore(); g.globalAlpha = 1; return; }
+  if (kind === 'soot') { if (p.home) { g.globalAlpha = Math.max(0, Math.min(1, p.life)) * p.z; g.fillStyle = '#ffab58'; g.beginPath(); g.arc(p.x, p.y, 1.3 * p.z * u, 0, TAU); g.fill(); } else { const r = 2.1 * p.z * u, q = Math.cos(p.a); g.globalAlpha = 0.3 + p.z * 0.35; g.beginPath(); g.moveTo(p.x - r, p.y - r * q); g.lineTo(p.x + r * 0.4, p.y - r); g.lineTo(p.x + r, p.y + r * q); g.lineTo(p.x - r * 0.3, p.y + r * 0.8); g.fill(); } g.globalAlpha = 1; return; }
+  if (kind === 'roost' && p.home) { const s = (2.4 + 2.6 * p.z) * u, up = Math.sin(p.t * (7 + p.s * 2) + p.a) * s * 0.55; g.globalAlpha = 0.75; g.strokeStyle = '#14151f'; g.lineWidth = 1.3 * u; g.beginPath(); g.moveTo(p.x - s, p.y - up); g.quadraticCurveTo(p.x - s * 0.4, p.y - up - s * 0.3, p.x, p.y); g.quadraticCurveTo(p.x + s * 0.4, p.y - up - s * 0.3, p.x + s, p.y - up); g.stroke(); g.globalAlpha = 1; return; }
+  if (kind === 'roost') { g.globalAlpha = 0.4 + p.z * 0.5; g.beginPath(); g.arc(p.x, p.y, 1.7 * p.z * u, 0, TAU); g.fill(); g.globalAlpha = 1; return; }
+  if (kind === 'halves' && !p.home) { g.globalAlpha = 0.18 + 0.4 * Math.abs(Math.sin(p.t * 0.8 + p.a)); g.beginPath(); g.arc(p.x, p.y, 1.5 * p.z * u, 0, TAU); g.fill(); g.globalAlpha = 1; return; }
+  if (kind === 'halves' || kind === 'drizzle') { const k = kind === 'drizzle' ? 6 : 12; g.globalAlpha = (kind === 'drizzle' ? 0.16 : 0.24) + p.z * 0.3; g.strokeStyle = p.c; g.lineWidth = (kind === 'drizzle' ? 0.9 : 1.2) * u; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - k * 0.32 * p.z * u, p.y - k * p.z * u); g.stroke(); g.globalAlpha = 1; return; }
+  if (kind === 'beam') { const T = performance.now() / 1000; const on = 0.5 + 0.5 * Math.sin(T * 0.35 + p.home * 2.1); g.globalAlpha = (0.15 + 0.75 * on) * (0.5 + 0.5 * Math.sin(p.t * 1.1 + p.a)); g.beginPath(); g.arc(p.x, p.y, (0.8 + p.z) * u, 0, TAU); g.fill(); g.globalAlpha = 1; return; }
+  if (kind === 'spray') { if (p.t < 0) return; g.globalAlpha = Math.max(0, 0.75 - p.t * 0.5); g.beginPath(); g.arc(p.x, p.y, (0.9 + 1.7 * p.k) * p.z * u, 0, TAU); g.fill(); g.globalAlpha = 1; return; }
   if (kind === 'glint') { const k = Math.sin(Math.min(1, p.t / 2.4) * Math.PI), r = (2.2 + 3 * p.z) * k * u; g.globalAlpha = k * 0.75; g.beginPath(); g.moveTo(p.x - r * 2, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y - r); g.quadraticCurveTo(p.x, p.y, p.x + r * 2, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y + r); g.quadraticCurveTo(p.x, p.y, p.x - r * 2, p.y); g.fill(); g.globalAlpha = 1; return; }
   if (kind === 'sunrain' && !p.petal) { g.globalAlpha = 0.22 + p.z * 0.4; g.strokeStyle = p.c; g.lineWidth = 1.1 * u; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - 1.6 * p.z * u, p.y - 11 * p.z * u); g.stroke(); g.globalAlpha = 1; return; }
   if (kind === 'petal' || kind === 'leaf' || kind === 'sunrain') { // a flat shape turning over as it falls
@@ -76,6 +96,12 @@ function step(kind, p, dt, wind, u) {
   const v = 26 * p.z * u;
   if (kind === 'shade') { p.x += (7 + 5 * wind) * p.s * u * dt; return; }
   if (kind === 'devil') { const T = performance.now() / 1000, W = 400 * u, c = ((T * (p.home ? 9 : 14) + p.home * 260) % 520) - 60; p.k = (p.k + dt * 0.35) % 1; p.a += dt * (7 - p.k * 3); const r = (4 + p.k * 20) * (p.home ? 0.6 : 1) * u; p.x = (c / 400) * W + Math.sin(T * 1.3 + p.k * 5) * 6 * u + Math.cos(p.a) * r; p.y = (p.home ? 178 : 250) * u - p.k * (p.home ? 44 : 78) * u + Math.sin(p.a) * r * 0.25; return; }
+  if (kind === 'soot') { if (p.home) { p.y -= v * 1.2 * dt; p.x += (6 + wind * 12 + Math.sin(p.t * 2 + p.a) * 9) * u * dt; p.life -= dt; if (p.life < 0) { p.y = 640 * u; p.life = rnd(4, 8); } } else { p.y += v * 0.6 * dt; p.x += (5 + wind * 12 + Math.sin(p.t * 0.9 + p.a) * 8) * u * dt; p.a += dt * p.s; } return; }
+  if (kind === 'roost') { if (p.home) { const a = p.a + p.t * (0.34 + 0.2 / p.k); p.x = (200 + Math.cos(a) * 118 * p.k) * u; p.y = (92 + Math.sin(a) * 40 * p.k + Math.sin(p.t * 0.6 + p.s * 9) * 6) * u; } else { p.y += v * 0.7 * dt; p.x += (4 + wind * 9 + Math.sin(p.t + p.a) * 7) * p.z * u * dt; } return; }
+  if (kind === 'halves') { if (p.home) { p.y += 270 * p.z * u * dt; p.x += 86 * p.z * u * dt; } else { p.y -= v * 0.15 * dt; p.x += (3 + wind * 5 + Math.sin(p.t * 0.7 + p.a) * 5) * u * dt; if (p.x > 212 * u) p.x = -4; } return; }
+  if (kind === 'drizzle') { p.y += 120 * p.z * u * dt; p.x += (38 + wind * 14) * p.z * u * dt; return; }
+  if (kind === 'beam') { p.k = (p.k + dt * 0.012 * p.s) % 1; const W = 400 * u, top = [0.42, 0.72, 1.04][p.home]; p.y -= 3 * u * dt; if (p.y < 60 * u) p.y = 600 * u; p.x = W * (top + (p.k - 0.5) * 0.17) - p.y * 0.46 + Math.sin(p.t * 0.5 + p.a) * 5 * u; return; }
+  if (kind === 'spray') { if (p.t > 1.6 || !p.vx) { p.t = -((p.home ? 2.6 : 0) + 5.2 - ((performance.now() / 1000 + (p.home ? 2.6 : 0)) % 5.2)) % 5.2 - p.k * 0.25; p.x = (p.home ? 0.93 : 0.06) * 400 * u; p.y = (p.home ? 210 : 330) * u; p.vx = (p.home ? -1 : 1) * rnd(8, 46) * p.s * u; p.vy = -rnd(46, 120) * p.s * u; } if (p.t < 0) return; p.x += (p.vx + wind * 12 * u) * dt; p.y += p.vy * dt; p.vy += 120 * u * dt; return; }
   if (kind === 'sunrain' && !p.petal) { p.y += 230 * p.z * u * dt; p.x += 30 * p.z * u * dt; }
   else if (kind === 'sunrain') { p.y += v * 0.6 * dt; p.x += (wind * 18 + Math.sin(p.t * 1.4) * 14) * p.z * u * dt; p.a += dt * p.s; }
   else if (kind === 'snow') { p.y += v * 0.85 * dt; p.x += (wind * 9 + Math.sin(p.t + p.a) * 7) * p.z * u * dt; }

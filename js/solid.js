@@ -1,7 +1,7 @@
 // Solid chess pieces: the same half profiles as the flat set in pieces/ (see tools/pieces/draw.mjs), turned on a lathe.
 // Also what's needed to break them: a cutter that closes the wound, and bodies that fall, bounce and roll.
 import {
-  LatheGeometry, ExtrudeGeometry, SphereGeometry, CylinderGeometry, BoxGeometry, Shape, ShapeUtils, Vector2, Vector3, Quaternion, Matrix4,
+  LatheGeometry, ExtrudeGeometry, SphereGeometry, BoxGeometry, Shape, ShapeUtils, Vector2, Vector3, Quaternion, Matrix4,
   BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, Mesh,
 } from '../vendor/three.js';
 
@@ -37,7 +37,7 @@ function trace(d, n = 7) {
 /** Join geometries into one bag of triangles with normals. */
 function join(list) {
   const pos = [], nor = [];
-  for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+  for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; for (const v of g.attributes.position.array) pos.push(v); for (const v of g.attributes.normal.array) nor.push(v); }
   return bag(pos, nor);
 }
 function bag(pos, nor) { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new Float32BufferAttribute(nor, 3)); return g; }
@@ -47,7 +47,8 @@ const made = new Map();
 export function pieceGeometry(type, tall = 1.45, round = 40) {
   const key = `${type}${tall}/${round}`; if (made.has(key)) return made.get(key);
   const Y = (y) => (FLOOR - y) * U * tall, parts = [];
-  const lathe = new LatheGeometry(trace(PROFILE[type]).map(([r, y]) => new Vector2(Math.max(0, r) * U, Y(y))).reverse(), round);
+  const points = type === 'q' && tall > 1.2; // the big queen gets the points of her crown, like on the board
+  const lathe = new LatheGeometry(trace(points ? PROFILE.q.replace('M0 27 L13 27 L21 21 L16 36', 'M0 33 L13.5 33 L14.5 29 L17 29 L16.2 36') : PROFILE[type], round > 60 ? 12 : 7).map(([r, y]) => new Vector2(Math.max(0, r) * U, Y(y))).reverse(), round);
   parts.push(lathe);
   const flat = (d, deep, bevel, steps = 3, k = 0.7) => {
     const s = new Shape(trace(d, 9).map(([x, y]) => new Vector2((x - 50) * U, Y(y))));
@@ -58,8 +59,19 @@ export function pieceGeometry(type, tall = 1.45, round = 40) {
   if (type === 'q') for (let i = 0; i < 9; i++) { // pearls around the crown, and one in the middle
     const a = (i / 8) * Math.PI * 2, b = new SphereGeometry((i === 8 ? 5 : 3.4) * U, 14, 10); b.translate(i === 8 ? 0 : Math.cos(a) * 20 * U, Y(i === 8 ? 21 : 18.5), i === 8 ? 0 : Math.sin(a) * 20 * U); parts.push(b);
   }
-  if (type === 'r') for (let i = 0; i < 6; i++) { const b = new CylinderGeometry(21 * U, 21 * U, 8 * U * tall, 6, 1, false, (i / 6) * Math.PI * 2, 0.62); parts.push(ringPiece(i, Y)); b.dispose(); }
-  const g = join(parts); made.set(key, g); return g;
+  if (type === 'r') for (let i = 0; i < 6; i++) parts.push(ringPiece(i, Y));
+  if (points) for (let i = 0; i < 8; i++) parts.push(spike((i / 8) * Math.PI * 2, Y));
+  const g = join(parts); g.setAttribute('rest', g.attributes.position.clone()); made.set(key, g); return g; // rest: where each point was, for the stone in forge.js
+}
+/** One point of the queen's crown, under its pearl. */
+function spike(a, Y) {
+  const P = (b, r, y) => new Vector3(Math.cos(b) * r * U, Y(y), Math.sin(b) * r * U), w = 0.4, o = [P(a - w, 17, 30), P(a + w, 17, 30), P(a, 20.6, 17)], i = [P(a - w, 14, 30), P(a + w, 14, 30), P(a, 18.8, 17)], pos = [], nor = [];
+  const tri = (x, y, z) => { const m = new Vector3().subVectors(y, x).cross(new Vector3().subVectors(z, x)).normalize(); for (const q of [x, y, z]) { pos.push(q.x, q.y, q.z); nor.push(m.x, m.y, m.z); } };
+  tri(o[1], o[0], o[2]); tri(i[0], i[1], i[2]); tri(o[0], i[0], i[2]); tri(o[0], i[2], o[2]); tri(i[1], o[1], o[2]); tri(i[1], o[2], i[2]); return bag(pos, nor);
+}
+/** How wide the body is at n heights, from the floor to the very top (100% = the top of the king's cross). */
+export function PROFILE_AT(type, n) {
+  const t = trace(PROFILE[type]); return Array.from({ length: n }, (_, i) => { const y = FLOOR - (i / (n - 1)) * 83.5; let r = 0; for (let k = 1; k < t.length; k++) { const [r0, y0] = t[k - 1], [r1, y1] = t[k]; if ((y0 - y) * (y1 - y) <= 0 && y1 !== y0) r = Math.max(r, r0 + ((r1 - r0) * (y - y0)) / (y1 - y0)); } return Math.max(r, y < 30 ? 5 : 0) * U; });
 }
 /** One tooth of the tower's crown. */
 function ringPiece(i, Y) {
@@ -82,10 +94,10 @@ function soften(g) {
 
 // ---------- cutting ----------
 /** Cut a geometry with the plane n·p = d. Returns [the side n points to, the other side]; each may be null. inside: triangles of the cut faces are marked. */
-export function cut(g, n, d) {
+export function cut(g, n, d, low = false) {
   const P = g.attributes.position.array, N = g.attributes.normal.array, I = g.userData.inner || null, tri = P.length / 9;
   const side = [{ p: [], n: [], in: [] }, { p: [], n: [], in: [] }], seams = [];
-  const put = (s, v, inner) => { for (const q of v) { s.p.push(q[0], q[1], q[2]); s.n.push(q[3], q[4], q[5]); } s.in.push(inner); };
+  const put = (s, v, inner) => { if (low && s === side[0]) { if (!s.in.length) s.in.push(0); return; } for (const q of v) { s.p.push(q[0], q[1], q[2]); s.n.push(q[3], q[4], q[5]); } s.in.push(inner); };
   for (let t = 0; t < tri; t++) {
     const v = [0, 1, 2].map((k) => { const o = t * 9 + k * 3; return [P[o], P[o + 1], P[o + 2], N[o], N[o + 1], N[o + 2]]; }), h = v.map((q) => q[0] * n.x + q[1] * n.y + q[2] * n.z - d), inner = I ? I[t] : 0;
     if (h[0] >= 0 && h[1] >= 0 && h[2] >= 0) { put(side[0], v, inner); continue; } if (h[0] < 0 && h[1] < 0 && h[2] < 0) { put(side[1], v, inner); continue; }
@@ -94,7 +106,7 @@ export function cut(g, n, d) {
     for (const [s, q] of [[side[0], A], [side[1], B]]) for (let k = 1; k + 1 < q.length; k++) put(s, [q[0], q[k], q[k + 1]], inner);
     if (C.length === 2) seams.push(C);
   }
-  if (!side[0].in.length || !side[1].in.length) return side.map((s) => (s.in.length ? g : null));
+  if (!side[0].in.length || !side[1].in.length) return side.map((s) => (s.in.length ? g : null)); // it missed
   // close the wound: chain the seams into loops and fill each one
   const ax = new Vector3(Math.abs(n.x) < 0.8 ? 1 : 0, Math.abs(n.x) < 0.8 ? 0 : 1, 0).cross(n).normalize(), ay = new Vector3().crossVectors(n, ax), key = (q) => `${Math.round(q[0] * 2000)},${Math.round(q[1] * 2000)},${Math.round(q[2] * 2000)}`;
   const from = new Map(); seams.forEach((s, i) => { for (const q of s) { const k = key(q); if (!from.has(k)) from.set(k, []); from.get(k).push(i); } });
@@ -111,7 +123,7 @@ export function cut(g, n, d) {
       put(side[1], W.map((q) => [q[0], q[1], q[2], n.x, n.y, n.z]), 1); put(side[0], [W[0], W[2], W[1]].map((q) => [q[0], q[1], q[2], -n.x, -n.y, -n.z]), 1);
     }
   }
-  return side.map((s) => finish(s));
+  return side.map((s) => (low && s === side[0] ? null : finish(s)));
 }
 /** Outside first, then the cut faces, so each can have its own material. */
 function finish(s) {

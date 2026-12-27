@@ -2,11 +2,7 @@
 // there (see realm.js). Every piece is real jigsaw geometry bent along the road, so neighbours lock together exactly.
 // All pictures are drawn here from numbers and constants (no image files, no user text in markup).
 import { homeSvg, homeBox, BUILDS, HOME_STYLE } from './realm.js';
-import { LAND as VESSAMER } from './land2.js';
-import { LAND as CORROW } from './land3.js';
-import { LAND as TARRANDS } from './land4.js';
-import { LAND as LINDMOOR } from './land5.js';
-import { LAND as HOLLIN } from './land6.js';
+import { PACKED } from './lands.js';
 
 export const PER_WORLD = 20;
 
@@ -21,7 +17,7 @@ export const WORLDS = [
 ];
 export const ROADS = BUILDS.length; // roads per land
 /** Lands after your own that are open, in order. Each brings its own palettes, places and seat (see land2.js). */
-export const AWAY = [VESSAMER, CORROW, TARRANDS, LINDMOOR, HOLLIN];
+export const AWAY = PACKED.map((x) => x.LAND);
 export const ALL_ROADS = ROADS * (1 + AWAY.length);
 /** The land road n runs through: null at home. */
 export const landAt = (n) => (n < ROADS ? null : AWAY[Math.min(AWAY.length, Math.floor(n / ROADS)) - 1]);
