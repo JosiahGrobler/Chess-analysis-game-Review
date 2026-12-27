@@ -19,6 +19,9 @@ import { OPENINGS } from './openings-practice.js';
 import { argue, isArgument, trainingAdvice, explainPosition } from './coachbrain.js';
 import { parseMoveText, namedMoveProblem, rewordMessages, checkReword } from './coachchat.js';
 import { aiState, askAi } from './llm.js';
+import { COACH_CHAT_ON } from './config.js';
+import { roadMap, PuzzleStage, burst, setParty, worldParty, closeParty } from './puzzlegame.js';
+import { addPiece, worldQuality } from './road.js';
 import { TAG_INFO, PHASE_NAMES } from './habits.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +42,15 @@ export function initTrain(a) {
   T.stats = loadStats(1200);
   $('pz-chat-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('pz-chat-input').value; $('pz-chat-input').value = ''; askPz(q); });
   $('coach-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('coach-input').value; $('coach-input').value = ''; askCoachScreen(q); });
+}
+
+let stage = null; // Viktor, the streak bar and the road strip on the puzzle screen
+let map = null; // the road on the Puzzles tab
+const QUIP = { good: ['Good.', 'Exactly.', 'Correct.', 'Strong move.', 'Well seen.'], bad: ['No.', 'Not quite.', 'Look deeper.', 'Not here.'] };
+const quip = (k) => QUIP[k][Math.floor(Math.random() * QUIP[k].length)];
+function ensureStage() {
+  if (!stage) stage = new PuzzleStage({ faceEl: $('pz-face'), hudEl: $('pz-hud'), stripEl: $('pz-strip'), onExit: () => { api.stopOthers(); T.job++; T.run = null; T.gp = null; api.show('train'); }, onSettings: () => $('settings-btn').click() });
+  return stage;
 }
 
 function ensureBoard() {
@@ -66,14 +78,19 @@ export async function renderTrain(sub) {
   if (T.report && !T.report.allTags) T.report = null; // made by an older version: needs a fresh check
   T.plan = T.report ? buildPlan(T.report) : [];
   T.sub = sub;
+  if (map) { map.stop(); map = null; }
+  document.body.dataset.sub = sub || '';
   if (sub) return renderSub(box, sub, user);
-  box.append(h('div', { class: 'hero' }, h('h2', { class: 'hero-title', text: 'What do you want to practise?' }), h('p', { class: 'hero-lead', text: 'Pick one. Every puzzle is checked by Stockfish, and you can ask for a hint any time.' })));
-  if (!user) box.append(linkCard());
-  box.append(statsStrip());
+  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); startPuzzles({ random: true, title: 'Random puzzles', why: 'A random mix from 51,882 puzzles at your level.' }); } });
+  box.append(map.el);
+  const side = h('div', { class: 'train-side' });
+  box.append(side);
+  if (!user) side.append(linkCard());
+  side.append(h('h2', { class: 'more-title', text: 'Training' }));
   const grid = h('div', { class: 'practice-grid' });
-  const tile = (id, ic, title, text, fn, primary = false) => grid.append(h('button', { class: 'practice-tile' + (primary ? ' primary' : ''), attrs: { type: 'button', 'data-tile': id }, on: { click: () => { unlockAudio(); fn(); } } },
-    h('span', { class: 'pt-icon' }, icon(ic)), h('span', { class: 'pt-text' }, h('strong', { text: title }), h('small', { text }))));
-  tile('random', 'dice', 'Random puzzle', 'Any kind of puzzle at your level. Tap and go.', () => startPuzzles({ random: true, title: 'Random puzzles', why: 'A random mix from 51,882 puzzles at your level.' }), true);
+  const ART = { weak: 'wB', mygames: 'wN', winback: 'wK', openings: 'wP', middlegame: 'wR', endgame: 'wK', attacks: 'wQ', openstats: 'wB' };
+  const tile = (id, ic, title, text, fn) => grid.append(h('button', { class: 'practice-tile', attrs: { type: 'button', 'data-tile': id }, on: { click: () => { unlockAudio(); fn(); } } },
+    h('img', { class: 'pt-art', attrs: { src: `pieces/${ART[id]}.svg`, alt: '' } }), h('span', { class: 'pt-text' }, h('strong', { text: title }), h('small', { text }))));
   tile('weak', 'target', 'My weak spots', T.report ? `Picked for your mistakes: ${T.plan.slice(0, 2).map((p) => p.name.toLowerCase()).join(', ') || 'a mix'}.` : 'Check my last 50 games, then train what I get wrong.', () => (T.report ? startPuzzles({ mixed: true, title: 'My weak spots', why: 'A mix of the puzzle types that fix your most common mistakes.' }) : renderTrain('check')));
   tile('mygames', 'board', 'Puzzles from my games', hasSpots() ? `${T.report.spots.length} positions from your own games where you missed the best move.` : 'Positions from your own games where you missed something.', () => renderTrain(hasSpots() ? 'mygames' : 'check'));
   tile('winback', 'flag', 'Win back my lost games', 'Start inside a game you lost. Stockfish plays like that opponent.', () => renderTrain('winback'));
@@ -82,10 +99,12 @@ export async function renderTrain(sub) {
   tile('endgame', 'crown', 'Endgame', 'Few pieces left: finish the game.', () => renderTrain('endgame'));
   tile('attacks', 'bolt', 'Setting up attacks', 'Build an attack on the king and break through.', () => renderTrain('attacks'));
   tile('openstats', 'chart', 'My opening stats', 'What your opponents play, and what to play back.', () => renderTrain('openstats'));
-  box.append(grid);
-  box.append(planCard(user));
-  box.append(themesCard());
-  box.append(h('p', { class: 'fine', text: 'Puzzles come from the free Lichess puzzle database (CC0): real positions from real games, checked by Stockfish.' }));
+  side.append(grid);
+  side.append(planCard(user));
+  side.append(themesCard());
+  side.append(h('p', { class: 'fine', text: 'Puzzles come from the free Lichess puzzle database (CC0): real positions from real games, checked by Stockfish.' }));
+  map.start();
+  saveStats(T.stats);
 }
 
 function hasSpots() { return !!(T.report && T.report.version >= 3 && T.report.spots && T.report.spots.length); }
@@ -100,14 +119,6 @@ function linkCard() {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   card.append(h('div', { class: 'user-form' }, input, btnEl));
   return card;
-}
-
-function statsStrip() {
-  const s = T.stats;
-  return h('div', { class: 'stats-strip' },
-    stat('Puzzle rating', s.games ? String(s.rating) : 'New'),
-    stat('Solved', String(Object.values(s.done || {}).filter((x) => x === 1).length)),
-    stat('Best streak', String(s.best || 0)));
 }
 
 const PHASES = {
@@ -325,9 +336,9 @@ export function startGamePuzzles({ phase = null, attack = false, tags = null, un
   // new positions first, then the ones you missed, then ones you already solved
   const rank = (s) => (!done[key(s)] ? 0 : done[key(s)] === 2 ? 1 : 2);
   const use = pool.map((s) => ({ s, r: rank(s) + Math.random() * 0.9 })).sort((a, b) => a.r - b.r).slice(0, n).map((x) => x.s);
-  openPz(title, 'Real positions from your own games. Find the move you missed.');
+  openPz(title, 'Real positions from your own games. Find the move you missed.', true);
   T.mode = 'gp';
-  T.gset = { list: use, idx: 0, title, solvedClean: 0, opts: { phase, attack, tags, unsolved, title, n } };
+  T.gset = { list: use, idx: 0, title, solvedClean: 0, results: [], opts: { phase, attack, tags, unsolved, title, n } };
   loadGamePuzzle(0);
 }
 
@@ -339,15 +350,40 @@ async function loadGamePuzzle(k) {
   const G = { s, fen: s.fen, color: s.color, step: 0, mistakes: 0, hints: 0, done: false, busy: true, moves: [], lines: null };
   T.gp = G;
   $('pz-count').textContent = `${k + 1} of ${S.list.length}`;
-  draw({ fen: s.fen, orientation: s.color, movable: false });
+  showExplain('');
+  stage.scene(T.stats);
+  stage.mood('think');
+  bar();
+  const before = spotPrev(s);
+  if (before) setPrev(before.fen, before.uci); else T.prev = null;
+  draw({ fen: s.fen, orientation: s.color, lastMove: T.prev ? { from: T.prev.from, to: T.prev.to } : null, movable: false });
   setMsg(`Your game vs ${s.opp} (${s.oppRating || '?'}), move ${s.moveNo}. Stockfish is checking the position…`);
   setActions([]);
   await gpAnalyse(G);
   if (T.gp !== G) return;
   G.busy = false;
-  draw({ fen: G.fen, orientation: s.color, movable: true });
-  setMsg(`Your game vs ${s.opp}, move ${s.moveNo}. ${s.color === 'w' ? 'White' : 'Black'} to move: find the best move.${G.lines[0] && G.lines[0].mate ? ' There\'s a checkmate!' : ''}`);
+  draw({ fen: G.fen, orientation: s.color, lastMove: T.prev ? { from: T.prev.from, to: T.prev.to } : null, movable: true });
+  stage.mood('idle');
+  setMsg(`Your game vs ${s.opp}, move ${s.moveNo}.${T.prev && T.prev.captured ? ` They just took your ${NAMES[T.prev.captured]}.` : ''} ${s.color === 'w' ? 'White' : 'Black'} to move: find the best move.${G.lines[0] && G.lines[0].mate ? ' There\'s a checkmate!' : ''}`);
   gpActions();
+}
+
+/** The opponent's move just before this position (newer checks store it; older ones: look the game up). */
+function spotPrev(s) {
+  if (s.prev) return s.prev;
+  if (!s.i) return null;
+  try {
+    const g = ((T.report && T.report.gameList) || []).find((x) => x.id === s.id && x.ucis);
+    if (g) {
+      const c = new Chess(g.startFen);
+      for (const u of g.ucis.slice(0, s.i - 1)) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
+      return { fen: c.fen(), uci: g.ucis[s.i - 1] };
+    }
+    const sum = (api.games() || []).find((x) => x.id === s.id);
+    const parsed = sum && parsePgn(sum.pgn);
+    if (parsed && parsed.ok && parsed.plies[s.i - 1]) return { fen: parsed.plies[s.i - 1].before, uci: parsed.plies[s.i - 1].uci };
+  } catch { /* no previous move to show */ }
+  return null;
 }
 
 /** Stockfish's top moves here; any move within a few percent of the best counts as solved. */
@@ -361,10 +397,10 @@ function gpActions() {
   if (!G) return;
   if (G.done) {
     const last = T.gset.idx >= T.gset.list.length - 1;
-    setActions([[last ? 'Finish' : 'Next puzzle', () => (last ? gpFinish() : loadGamePuzzle(T.gset.idx + 1)), 'primary'], ['Show the line', gpShowLine], ['Back to Puzzles', () => api.show('train'), 'ghost']]);
+    setActions([[last ? 'Finish' : 'Next puzzle', () => (last ? gpFinish() : loadGamePuzzle(T.gset.idx + 1)), 'primary go'], ['Show the line', gpShowLine, '', 'eye']]);
     return;
   }
-  setActions([['Hint', gpHint], ['Show answer', gpShowAnswer, 'ghost'], ['Skip', () => gpNext(), 'ghost']]);
+  setActions([['Hint', gpHint, '', 'bulb'], prevAction(), ['Show answer', gpShowAnswer, 'ghost', 'eye'], ['Skip', () => gpNext(), 'ghost', 'skip']]);
 }
 
 async function onGamePuzzleMove(from, to, promotion) {
@@ -392,11 +428,13 @@ async function onGamePuzzleMove(from, to, promotion) {
   if (!good) {
     G.mistakes++;
     play('bad');
+    shake();
+    stage.mood(G.mistakes >= 3 ? 'sad' : G.mistakes === 2 ? 'shock' : 'oops', 2400);
     const reply = (G.lines.find((l) => l.uci === u) || {}).pv;
     const rep = reply && reply[1] ? reply[1] : G.reply;
     const repText = rep ? ` They would answer ${PMu(c.fen(), rep)}.` : '';
     setMsg(`${cap(plainMove(mv.san))} isn't the best here.${repText} ${G.mistakes >= 2 ? 'Try "Hint".' : 'Look again: checks, captures, threats.'}`, 'bad');
-    setTimeout(() => { if (T.gp === G && !G.done) draw({ fen: G.fen, movable: true }); }, 1100);
+    setTimeout(() => { if (T.gp === G && !G.done) draw({ fen: G.fen, lastMove: T.prev && T.prev.after === G.fen ? { from: T.prev.from, to: T.prev.to } : null, movable: true }); }, 1100);
     return;
   }
   G.moves.push(u);
@@ -410,7 +448,9 @@ async function onGamePuzzleMove(from, to, promotion) {
     try { rm = c2.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] || undefined }); } catch { rm = null; }
     if (rm && !c2.isGameOver()) {
       G.busy = true;
-      setMsg(`Yes! ${cap(plainMove(mv.san))}. Their answer…`, 'good');
+      stage.mood('happy', 1500);
+      pop(mv.to);
+      setMsg(`${quip('good')} ${cap(plainMove(mv.san))}. Their answer…`, 'good');
       const save = { fen: G.fen, lines: G.lines };
       G.fen = c2.fen();
       await gpAnalyse(G);
@@ -421,8 +461,10 @@ async function onGamePuzzleMove(from, to, promotion) {
       if (clear) {
         G.step++;
         play(soundForMove(rm));
+        const pv2 = setPrev(c.fen(), reply);
+        gpActions();
         draw({ fen: G.fen, lastMove: { from: rm.from, to: rm.to }, movable: true });
-        setMsg(`Yes! ${cap(plainMove(mv.san))}. They answer ${plainMove(rm.san)}. Keep going: what now?`, 'good');
+        setMsg(`${quip('good')} ${cap(plainMove(mv.san))}. ${theyDid(pv2, plainMove(rm.san), 'answer')}. Keep going: what now?`, 'good');
         return;
       }
       G.fen = save.fen; G.lines = save.lines;
@@ -437,20 +479,24 @@ function gpSolved(G, pre) {
   T.stats.spots = T.stats.spots || {};
   T.stats.spots[`${s.id}:${s.i}`] = G.mistakes === 0 && G.hints === 0 ? 1 : 2;
   saveStats(T.stats);
-  if (G.mistakes === 0 && G.hints === 0) T.gset.solvedClean++;
+  const cleanGp = G.mistakes === 0 && G.hints === 0;
+  if (cleanGp) T.gset.solvedClean++;
   play('good');
+  T.prev = null;
   const how = G.hints ? ' with a hint' : G.mistakes ? ' after a wrong try' : '';
   const inGame = PMu(s.fen, s.played);
   setMsg(`${pre}Solved${how}! In the game you played ${inGame}${s.afterWin != null ? `, which dropped your winning chances from ${s.bestWin}% to ${s.afterWin}%` : ''}.`, 'good');
   say('Well done.');
   draw({ fen: (() => { const c = new Chess(G.fen); const u = G.moves[G.moves.length - 1]; try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); } catch { /* shown */ } return c.fen(); })(), movable: false });
   gpActions();
+  earnPiece(cleanGp, G.moves[G.moves.length - 1].slice(2, 4));
 }
 
 function gpHint() {
   const G = T.gp;
   if (!G || G.done || G.busy || !G.lines || !G.lines[0]) return;
   G.hints++;
+  stage.mood('wink', 2600);
   const u = G.lines[0].uci;
   const pc = new Chess(G.fen).get(u.slice(0, 2));
   if (G.hints === 1) { draw({ fen: G.fen, lastMove: { from: u.slice(0, 2), to: u.slice(0, 2) }, movable: true }); setMsg(`Hint: look at your ${NAMES[pc.type]} on ${u.slice(0, 2)}.${G.lines[0].mate ? ' It leads to checkmate.' : ''}`); }
@@ -462,6 +508,10 @@ function gpShowAnswer() {
   if (!G || G.done || G.busy || !G.lines || !G.lines[0]) return;
   G.hints = 3;
   G.done = true;
+  T.prev = null;
+  T.gset.results[T.gset.idx] = 'x';
+  bar();
+  stage.mood('think', 3000);
   const s = G.s;
   T.stats.spots = T.stats.spots || {};
   T.stats.spots[`${s.id}:${s.i}`] = 2;
@@ -494,6 +544,7 @@ function gpShowLine() {
 function gpNext() {
   const G = T.gp;
   if (G && !G.done) { T.stats.spots = T.stats.spots || {}; T.stats.spots[`${G.s.id}:${G.s.i}`] = 2; saveStats(T.stats); }
+  if (G && !G.done) T.gset.results[T.gset.idx] = 'x';
   if (T.gset.idx >= T.gset.list.length - 1) gpFinish(); else loadGamePuzzle(T.gset.idx + 1);
 }
 
@@ -501,7 +552,8 @@ function gpFinish() {
   const S = T.gset;
   T.mode = 'done';
   setMsg(`Set finished: ${S.solvedClean} of ${S.list.length} solved without help.`, 'good');
-  setActions([['Another set', () => startGamePuzzles(S.opts), 'primary'], ['Back to Puzzles', () => api.show('train')]]);
+  setActions([['Another set', () => startGamePuzzles(S.opts), 'primary go'], ['Back to Puzzles', () => api.show('train')]]);
+  finishParty(S, () => startGamePuzzles(S.opts), null);
 }
 
 function planCard(user) {
@@ -528,7 +580,7 @@ function planCard(user) {
   card.append(list);
   card.append(h('div', { class: 'report-cta-row' },
     h('button', { class: 'btn ghost small', attrs: { type: 'button' }, text: 'Check again', on: { click: () => api.runReport(50, { onDone: () => api.show('train') }) } }),
-    h('button', { class: 'btn ghost small', attrs: { type: 'button' }, text: 'Ask the coach about my plan', on: { click: () => { api.show('coachscreen'); askCoachScreen('What should I practise?'); } } })));
+    !COACH_CHAT_ON ? null : h('button', { class: 'btn ghost small', attrs: { type: 'button' }, text: 'Ask the coach about my plan', on: { click: () => { api.show('coachscreen'); askCoachScreen('What should I practise?'); } } })));
   return card;
 }
 
@@ -629,11 +681,18 @@ async function lossesCard(user) {
 }
 
 // ---------- the board screen (puzzles, openings, play on) ----------
-function openPz(title, sub) {
+function openPz(title, sub, game = false) {
   if (document.body.dataset.screen === 'train') T.returnSub = T.sub || null;
   api.stopOthers();
   api.show('pz');
   ensureBoard();
+  closeParty();
+  document.body.dataset.pz = game ? 'game' : 'board'; // the full game look for puzzles, a calmer one for openings and play
+  T.prev = null;
+  T.replay = 0;
+  showExplain('');
+  ensureStage().scene(T.stats);
+  stage.mood('idle');
   $('pz-title').textContent = title;
   $('pz-sub').textContent = sub || '';
   $('pz-count').textContent = '';
@@ -645,22 +704,91 @@ function openPz(title, sub) {
 
 function setMsg(text, cls = '') {
   const el = $('pz-msg');
-  el.className = 'coach pz-msg ' + cls;
+  el.className = 'coach pz-msg ' + cls + (text.length > 150 ? ' tiny' : text.length > 95 ? ' smaller' : '');
   el.textContent = text;
 }
+
+/** A longer explanation, in its own card under the buttons. */
+function showExplain(text) {
+  const el = $('pz-explain');
+  el.hidden = !text;
+  el.textContent = text;
+  if (text) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// ----- "Previous move": watch their last move again, and see which piece they took -----
+/** Remember the opponent's move: the position before it and the move itself. */
+function setPrev(fen, uci) {
+  T.prev = null;
+  try {
+    const c = new Chess(fen);
+    const mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined });
+    const at = mv.flags.includes('e') ? mv.to[0] + mv.from[1] : mv.to; // en passant: the pawn stands next to the square
+    T.prev = { fen, after: c.fen(), from: mv.from, to: mv.to, san: mv.san, piece: mv.piece, captured: mv.captured || null, at, color: mv.color };
+  } catch { /* nothing to show */ }
+  return T.prev;
+}
+/** "They took your knight with their rook" or "They played rook to e1". */
+const theyDid = (p, played, verb = 'played') => (p && p.captured ? `They ${verb === 'played' ? 'took' : 'take'} your ${NAMES[p.captured]} on ${p.at} with their ${NAMES[p.piece]}` : `They ${verb} ${played}`);
+const tookText = (p) => (p && p.captured ? ` and took your ${NAMES[p.captured]}` : '');
+
+async function showPrevious() {
+  const p = T.prev;
+  if (!p || !board || board.fen !== p.after) return; // only while their move is the last thing that happened
+  draw({ fen: p.fen, movable: false, taken: p.captured ? p.at : null });
+  const token = T.replay; // any other drawing on the board (a hint, the next puzzle) stops the replay
+  stage.mood(p.captured ? 'shock' : 'think', 2600);
+  setMsg(p.captured ? `Rewinding… watch your ${NAMES[p.captured]} on ${p.at}.` : 'Rewinding… this was the board before their move.');
+  await new Promise((r) => setTimeout(r, p.captured ? 1300 : 950));
+  if (T.prev !== p || T.replay !== token || document.body.dataset.screen !== 'pz') return;
+  play(p.captured ? 'capture' : 'move');
+  draw({ fen: p.after, lastMove: { from: p.from, to: p.to }, arrows: [{ from: p.from, to: p.to, color: 'threat' }], movable: true });
+  setMsg(`They ${/^O-O/.test(p.san) ? 'castled' : `moved their ${NAMES[p.piece]} from ${p.from} to ${p.to}`}${tookText(p)}. Your move.`);
+}
+/** The button for it, with a picture of the piece they took. */
+function prevAction() { return T.prev ? ['Previous move', showPrevious, 'ghost', 'replay', T.prev.captured ? `pieces/${T.prev.color === 'w' ? 'b' : 'w'}${T.prev.captured.toUpperCase()}.svg` : null] : null; }
 
 function setActions(list) {
   const box = $('pz-actions');
   box.textContent = '';
-  for (const [text, fn, cls] of list) if (text) box.append(h('button', { class: 'btn ' + (cls || ''), attrs: { type: 'button' }, text, on: { click: fn } }));
+  const shown = list.filter((x) => x && x[0]);
+  box.classList.toggle('tools', shown.length >= 3 && shown.every((x) => x[3]));
+  for (const [text, fn, cls, ic, img] of shown) box.append(h('button', { class: 'btn ' + (cls || ''), attrs: { type: 'button' }, on: { click: fn } }, ic ? icon(ic) : null, h('span', { text }), img ? h('img', { class: 'took', attrs: { src: img, alt: 'They took this piece' } }) : null));
 }
 
-function draw({ fen, lastMove = null, arrows = [], movable = true, orientation }) {
+function draw({ fen, lastMove = null, arrows = [], movable = true, orientation, taken = null }) {
   const b = ensureBoard();
   if (orientation) b.setOrientation(orientation === 'w' ? 'white' : 'black');
   let check = null;
   try { const c = new Chess(fen); if (c.inCheck()) check = c.findPiece({ type: 'k', color: c.turn() })[0] || null; } catch { /* ignore */ }
-  b.set({ fen, lastMove, arrows, movable, check });
+  T.replay = (T.replay || 0) + 1;
+  b.set({ fen, lastMove, arrows, movable, check, taken });
+}
+
+/** The board answers back: a shake for a wrong move, a pop of colour on the square for a right one. */
+function shake() { const el = $('pz-board'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+function pop(sq, n = 8) { const c = board.squareCentre(sq); burst(c.x, c.y, n, c.size * 1.1); }
+const streakNow = () => T.stats.streak || 0;
+function bar() {
+  const S = T.mode === 'gp' ? T.gset : T.set;
+  if (S) stage.bar(S.idx, S.list.length, S.results, streakNow());
+}
+/** A solved puzzle earns a jigsaw piece for the road; the 20th opens the next world. */
+function earnPiece(clean, sq, afterwards) {
+  const S = T.mode === 'gp' ? T.gset : T.set;
+  S.results[S.idx] = clean ? 'g' : 'b';
+  const got = addPiece(T.stats, clean);
+  saveStats(T.stats);
+  bar();
+  stage.mood('star', 2600);
+  if (!clean) stage.mood('cool', 2200);
+  const idx = S.idx;
+  stage.award(T.stats, got, board.squareCentre(sq)).then(() => {
+    if (document.body.dataset.screen !== 'pz' || (T.set !== S && T.gset !== S)) return;
+    if (got.worldDone) worldParty(got.world, worldQuality(T.stats, got.world), { onNext: () => api.show('train'), onStay: () => { stage.scene(T.stats); } });
+    else if (S.idx === idx && clean && streakNow() >= 3 && T.mode === 'puzzle') stage.mood('cool', 2500);
+    if (afterwards) afterwards();
+  });
 }
 
 function onMove(from, to, promotion) {
@@ -674,7 +802,7 @@ function onMove(from, to, promotion) {
 
 // ----- puzzles -----
 export async function startPuzzles({ theme = null, themes = null, phase = null, opening = null, mixed = false, random = false, title = 'Puzzles', why = '', n = 10 } = {}) {
-  openPz(title, why);
+  openPz(title, why, true);
   setMsg('Loading puzzles…');
   setActions([]);
   const job = ++T.job;
@@ -692,7 +820,7 @@ export async function startPuzzles({ theme = null, themes = null, phase = null, 
   } else set = pickPuzzles(all, { theme, themes, phase, opening, rating, n, done: T.stats.done, random, spread: random ? 250 : 150 });
   if (!set.length) { setMsg('No puzzles found for that. Try another theme.', 'error'); return; }
   T.mode = 'puzzle';
-  T.set = { list: set, idx: 0, title, theme, themes, phase, opening, random, why, solvedClean: 0 };
+  T.set = { list: set, idx: 0, title, theme, themes, phase, opening, random, why, solvedClean: 0, results: [] };
   loadPuzzle(0);
 }
 
@@ -704,6 +832,11 @@ function loadPuzzle(k) {
   const run = new PuzzleRun(p);
   T.run = run;
   T.hintArrow = [];
+  T.prev = null;
+  showExplain('');
+  stage.scene(T.stats);
+  stage.mood('idle');
+  bar();
   $('pz-count').textContent = `${k + 1} of ${S.list.length}`;
   const start = new Chess(p.fen);
   const setup = { from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4) };
@@ -715,9 +848,11 @@ function loadPuzzle(k) {
   setTimeout(() => {
     if (T.run !== run) return;
     draw({ fen: run.fen, lastMove: setup, movable: true });
-    play('move');
+    const pv = setPrev(p.fen, p.moves[0]);
+    play(pv && pv.captured ? 'capture' : 'move');
+    stage.mood(pv && pv.captured ? 'shock' : 'think', 1800);
     const opp = PMu(p.fen, p.moves[0]);
-    setMsg(`They played ${opp}. Find the best move for ${run.color === 'w' ? 'White' : 'Black'}.`);
+    setMsg(`${theyDid(pv, opp)}. Find the best move for ${run.color === 'w' ? 'White' : 'Black'}.`);
     puzzleActions();
   }, 700);
 }
@@ -727,10 +862,10 @@ function puzzleActions() {
   if (!run) return;
   if (run.done) {
     const last = T.set.idx >= T.set.list.length - 1;
-    setActions([[last ? 'Finish' : 'Next puzzle', () => (last ? finishSet() : loadPuzzle(T.set.idx + 1)), 'primary'], ['Explain', explainSolution], ['Talk to coach', () => $('pz-chat-input').focus()]]);
+    setActions([[last ? 'Finish' : 'Next puzzle', () => (last ? finishSet() : loadPuzzle(T.set.idx + 1)), 'primary go'], ['Explain', explainSolution, '', 'bulb'], COACH_CHAT_ON ? ['Talk to coach', () => $('pz-chat-input').focus()] : null]);
     return;
   }
-  setActions([['Hint', puzzleHint], ['Show answer', showAnswer, 'ghost'], ['Skip', () => skipPuzzle(), 'ghost']]);
+  setActions([['Hint', puzzleHint, '', 'bulb'], prevAction(), ['Show answer', showAnswer, 'ghost', 'eye'], ['Skip', () => skipPuzzle(), 'ghost', 'skip']]);
 }
 
 function onPuzzleMove(from, to, promotion) {
@@ -741,21 +876,26 @@ function onPuzzleMove(from, to, promotion) {
   if (res.illegal) return;
   if (!res.ok) {
     play('bad');
+    shake();
+    stage.mood(run.mistakes >= 3 ? 'sad' : run.mistakes === 2 ? 'shock' : 'oops', 2200);
     const mv = res.move;
     draw({ fen: mv.after, lastMove: { from: mv.from, to: mv.to }, movable: false });
     const tried = plainMove(mv.san);
-    setMsg(`${cap(tried)} isn't it. ${run.mistakes >= 2 ? 'Try "Hint" if you\'re stuck.' : 'Look again: checks, captures, threats.'}`, 'bad');
-    setTimeout(() => { if (T.run === run && !run.done) draw({ fen: fenBefore, lastMove: null, movable: true }); }, 900);
+    setMsg(`${quip('bad')} ${cap(tried)} isn't it. ${run.mistakes >= 2 ? 'Try "Hint" if you\'re stuck.' : 'Look again: checks, captures, threats.'}`, 'bad');
+    setTimeout(() => { if (T.run === run && !run.done) draw({ fen: fenBefore, lastMove: T.prev && T.prev.after === fenBefore ? { from: T.prev.from, to: T.prev.to } : null, movable: true }); }, 900);
     T.lastWrong = uciOf(mv);
     return;
   }
   play(soundForMove(res.move));
   if (res.solved) return puzzleSolved(res);
   draw({ fen: res.move.after, lastMove: { from: res.move.from, to: res.move.to }, movable: false });
-  setMsg(`Yes! ${cap(plainMove(res.move.san))}. Keep going…`, 'good');
+  setMsg(`${quip('good')} ${cap(plainMove(res.move.san))}. Keep going…`, 'good');
+  stage.mood('happy', 1500);
+  pop(res.move.to);
+  T.prev = null;
   setTimeout(() => {
     if (T.run !== run) return;
-    if (res.reply) { draw({ fen: run.fen, lastMove: { from: res.reply.from, to: res.reply.to }, movable: true }); play(soundForMove(res.reply)); setMsg(`They answer ${plainMove(res.reply.san)}. What now?`); }
+    if (res.reply) { draw({ fen: run.fen, lastMove: { from: res.reply.from, to: res.reply.to }, movable: true }); play(soundForMove(res.reply)); const pv = setPrev(res.move.after, uciOf(res.reply)); if (pv && pv.captured) stage.mood('shock', 1500); setMsg(`${theyDid(pv, plainMove(res.reply.san), 'answer')}. What now?`); }
     puzzleActions();
   }, 650);
 }
@@ -767,11 +907,13 @@ function puzzleSolved(res) {
   saveStats(T.stats);
   if (r.clean) T.set.solvedClean++;
   play('good');
+  T.prev = null;
   const how = r.clean ? '' : run.hints >= 1 ? ' with a hint' : ' after a wrong try';
-  const msg = `${res.mate ? 'Checkmate! ' : ''}Solved${how}. ${r.change ? `Puzzle rating ${T.stats.rating} (${r.change > 0 ? '+' : ''}${r.change}).` : ''}`;
+  const msg = `${res.mate ? 'Checkmate! ' : ''}Solved${how}${r.clean && streakNow() >= 3 ? `, ${streakNow()} in a row` : ''}. ${r.change ? `Puzzle rating ${T.stats.rating} (${r.change > 0 ? '+' : ''}${r.change}).` : ''}`;
   setMsg(msg, 'good');
   say(r.clean ? 'Well done.' : 'Solved.');
   puzzleActions();
+  earnPiece(r.clean, res.move.to);
 }
 
 function puzzleHint() {
@@ -780,6 +922,7 @@ function puzzleHint() {
   const level = run.hints + 1;
   const h1 = run.hint(Math.min(2, level));
   if (!h1) return;
+  stage.mood('wink', 2600);
   if (level === 1) {
     const th = (T.set && T.set.theme && run.p.themes.includes(T.set.theme) ? T.set.theme : null) || run.p.themes.find((t) => THEME_INFO[t] && !['middlegame', 'endgame', 'opening', 'short', 'long', 'crushing', 'advantage', 'equality'].includes(t));
     draw({ fen: run.fen, lastMove: { from: h1.from, to: h1.from }, movable: true });
@@ -805,6 +948,10 @@ function showAnswer() {
   }
   recordResult(T.stats, run.p, { solved: false });
   saveStats(T.stats);
+  T.prev = null;
+  T.set.results[T.set.idx] = 'x';
+  bar();
+  stage.mood('think', 3000);
   draw({ fen: run.fen, movable: false });
   setMsg(`The answer: ${steps.join('; then ')}.`, '');
   puzzleActions();
@@ -812,7 +959,7 @@ function showAnswer() {
 
 function skipPuzzle() {
   const run = T.run;
-  if (run && !run.done) { recordResult(T.stats, run.p, { solved: false }); saveStats(T.stats); }
+  if (run && !run.done) { recordResult(T.stats, run.p, { solved: false }); saveStats(T.stats); T.set.results[T.set.idx] = 'x'; }
   if (T.set.idx >= T.set.list.length - 1) finishSet(); else loadPuzzle(T.set.idx + 1);
 }
 
@@ -820,7 +967,14 @@ function finishSet() {
   const S = T.set;
   T.mode = 'done';
   setMsg(`Set finished: ${S.solvedClean} of ${S.list.length} solved without help. Your puzzle rating is ${T.stats.rating}.`, 'good');
-  setActions([['Another set', () => startPuzzles({ theme: S.theme, themes: S.themes, phase: S.phase, opening: S.opening, random: S.random, title: S.title, why: S.why }), 'primary'], ['Back to Puzzles', () => api.show('train')]]);
+  const again = () => startPuzzles({ theme: S.theme, themes: S.themes, phase: S.phase, opening: S.opening, random: S.random, title: S.title, why: S.why });
+  setActions([['Another set', again, 'primary go'], ['Back to Puzzles', () => api.show('train')]]);
+  finishParty(S, again, T.stats.rating);
+}
+
+function finishParty(S, again, rating) {
+  const results = S.list.map((_, k) => S.results[k] || 'x');
+  setParty({ results, rating, title: S.title, onAgain: again, onRoad: () => { T.returnSub = null; api.show('train'); } });
 }
 
 /** Explain the puzzle's solution in words, straight from the Lichess solution (checked by Stockfish). */
@@ -847,8 +1001,9 @@ export function solutionText(p) {
 
 function explainSolution() {
   if (!T.run) return;
-  const t = solutionText(T.run.p);
-  coachSay('pz', t);
+  showExplain(solutionText(T.run.p));
+  stage.mood('wink', 2500);
+  say($('pz-explain').textContent);
 }
 
 // ----- opening practice -----
@@ -858,9 +1013,11 @@ export function startOpening(o) {
   T.op = { o, idx: 0, chess: new Chess(), wrong: 0, last: null };
   draw({ fen: T.op.chess.fen(), orientation: o.side, movable: true });
   setMsg(`You play ${o.side === 'w' ? 'White' : 'Black'}. ${o.plans[0]}`);
-  setActions([['Hint', openingHint], ['Restart', () => startOpening(o), 'ghost']]);
+  openingActions();
   if (o.side === 'b') setTimeout(() => openingAuto(), 600);
 }
+
+function openingActions() { setActions([['Hint', openingHint, '', 'bulb'], prevAction(), ['Restart', () => startOpening(T.op.o), 'ghost', 'flip']]); }
 
 function openingAuto() {
   const O = T.op;
@@ -870,10 +1027,13 @@ function openingAuto() {
   const mv = O.chess.move(san);
   O.idx++;
   O.last = { from: mv.from, to: mv.to };
+  setPrev(mv.before, uciOf(mv));
+  if (mv.captured) stage.mood('shock', 1500);
   play(soundForMove(mv));
   draw({ fen: O.chess.fen(), lastMove: O.last, movable: true });
+  openingActions();
   if (!O.o.moves[O.idx]) return openingDone();
-  setMsg(`They play ${plainMove(mv.san)}. Your move.`);
+  setMsg(`${theyDid(T.prev, plainMove(mv.san), 'play')}. Your move.`);
 }
 
 function onOpeningMove(from, to, promotion) {
@@ -887,11 +1047,14 @@ function onOpeningMove(from, to, promotion) {
   if (mv.san !== wantMv.san) {
     O.wrong++;
     play('bad');
+    stage.mood('oops', 2000);
     draw({ fen: O.chess.fen(), lastMove: O.last, movable: true, arrows: O.wrong >= 2 ? [{ from: wantMv.from, to: wantMv.to, color: 'best' }] : [] });
     setMsg(`${cap(plainMove(mv.san))} is possible, but in the ${O.o.name} the main move here is ${O.wrong >= 2 ? `${plainMove(wantMv.san)} (green arrow)` : 'different'}. ${O.wrong >= 2 ? '' : 'Try again, or tap Hint.'}`.trim(), 'bad');
     return;
   }
   O.wrong = 0;
+  T.prev = null;
+  stage.mood('happy', 1500);
   O.chess.move(want);
   O.idx++;
   O.last = { from: mv.from, to: mv.to };
@@ -926,6 +1089,8 @@ function openingHint() {
 function openingDone() {
   const O = T.op;
   T.mode = 'opening-done';
+  T.prev = null;
+  stage.mood('star', 4000);
   draw({ fen: O.chess.fen(), lastMove: O.last, movable: false });
   setMsg(`You played the main line of the ${O.o.name}. Plans from here: ${O.o.plans.join(' ')} Watch out: ${O.o.trap[0].toLowerCase() + O.o.trap.slice(1)}`, 'good');
   say(`Well done. You played the main line of the ${O.o.name}.`);
@@ -1021,7 +1186,8 @@ export async function startPlay({ startFen, prefix = [], color, oppRating = 1300
   for (const u of prefix) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
   T.pl = { startFen, moves: prefix.slice(), color, oppRating, replay, style, winBack, survive: survive ? { done: false } : null, chess: c, last: null, hints: 0, history: [], win: null, first: true, over: false };
   $('pz-evalbar').hidden = false;
-  draw({ fen: c.fen(), orientation: color, movable: c.turn() === color });
+  if (prefix.length && c.turn() === color) { const b = new Chess(startFen); for (const u of prefix.slice(0, -1)) b.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); setPrev(b.fen(), prefix[prefix.length - 1]); }
+  draw({ fen: c.fen(), orientation: color, lastMove: T.prev ? { from: T.prev.from, to: T.prev.to } : null, movable: c.turn() === color });
   if (survive) setMsg(color === 'w' ? 'Your move. Play your opening: get your knights and bishops out and castle. Before every move, check what they are attacking.' : 'They move first. Play your opening and keep everything protected.');
   else setMsg(replay ? `Your move. In the game you played ${plainMove(replay.badSan)} here. ${winBack ? 'Find something better and win this time.' : 'Try to find a better one.'}` : 'Your move.');
   playActions();
@@ -1035,7 +1201,7 @@ export async function startPlay({ startFen, prefix = [], color, oppRating = 1300
 }
 
 function playActions() {
-  setActions([['Hint', playHint], ['Take back', takeBack, 'ghost'], ['Back to Puzzles', () => { T.job++; api.show('train'); }, 'ghost']]);
+  setActions([['Hint', playHint, '', 'bulb'], prevAction(), ['Take back', takeBack, 'ghost', 'replay2'], ['Back to Puzzles', () => { T.job++; api.show('train'); }, 'ghost', 'puzzle']]);
 }
 
 async function updateEval() {
@@ -1063,6 +1229,7 @@ async function onPlayMove(from, to, promotion) {
   try { mv = P.chess.move({ from, to, promotion: promotion || 'q' }); } catch { return; }
   const before = P.win;
   const fenBefore = mv.before;
+  T.prev = null;
   P.history.push(P.moves.length);
   P.moves.push(uciOf(mv));
   P.last = { from: mv.from, to: mv.to };
@@ -1091,10 +1258,12 @@ async function onPlayMove(from, to, promotion) {
   if (P.survive && !P.survive.done && surviveDone()) return;
   if (warn) {
     // stop here so you can fix it before they take anything
+    stage.mood('shock', 3000);
     setMsg(note, 'bad');
     setActions([['Take back', takeBack, 'primary'], ['Keep my move', () => { playActions(); setMsg('Their move…'); engineMove(); }], ['Hint', playHint, 'ghost']]);
     return;
   }
+  stage.mood(drop >= 15 ? 'oops' : drop >= 8 ? 'think' : 'happy', 1800);
   setMsg(note || 'Good. Their move…', drop >= 8 ? 'bad' : '');
   engineMove(note);
   void fenBefore;
@@ -1128,16 +1297,18 @@ async function engineMove(note = '') {
   }
   P.moves.push(u);
   P.last = { from: mv.from, to: mv.to };
+  if (setPrev(mv.before, u) && mv.captured) stage.mood('shock', 2200);
   play(soundForMove(mv));
   draw({ fen: c.fen(), lastMove: P.last, movable: true });
   await updateEval();
   P.busy = false;
   if (T.pl !== P) return;
   if (gameOver()) return;
+  playActions();
   if (P.survive && !P.survive.done) {
     const safe = safetyCheck(c.fen(), P.color);
     const dv = development(c.fen(), P.color);
-    setMsg(`They play ${plainMove(mv.san)}. ${safe ? 'Safety check: ' + safe : 'Nothing of yours is in danger.'} Development: ${dv.out} of 4 knights and bishops out${dv.castled ? ', castled' : ', not castled yet'}.`, safe ? 'bad' : '');
+    setMsg(`${theyDid(T.prev, plainMove(mv.san), 'play')}. ${safe ? 'Safety check: ' + safe : 'Nothing of yours is in danger.'} Development: ${dv.out} of 4 knights and bishops out${dv.castled ? ', castled' : ', not castled yet'}.`, safe ? 'bad' : '');
     return;
   }
   setMsg(`${note ? note + ' ' : ''}They play ${plainMove(mv.san)}. Your move.`.trim(), note && /Careful|worse|loose/.test(note) ? 'bad' : '');
@@ -1151,8 +1322,10 @@ function gameOver() {
   draw({ fen: c.fen(), lastMove: P.last, movable: false });
   const youWon = c.isCheckmate() && c.turn() !== P.color;
   const msg = c.isCheckmate() ? (youWon ? (P.winBack ? `Checkmate! You won it back against ${P.winBack.opp.name}.` : 'Checkmate! You won this time.') : 'Checkmated. Take back a few moves and try another way?') : 'It\'s a draw.';
+  T.prev = null;
   setMsg(msg, youWon ? 'good' : '');
-  if (youWon) play('good');
+  stage.mood(youWon ? 'star' : c.isCheckmate() ? 'sad' : 'think', 6000);
+  if (youWon) play('tada');
   setActions([['Take back', takeBack], P.winBack ? ['Another lost game', () => { const L = lostGames(); if (L.length) startWinBack(L[Math.floor(Math.random() * L.length)]); }] : null, ['Back to Puzzles', () => api.show('train'), 'primary']].filter(Boolean));
   return true;
 }
@@ -1164,6 +1337,7 @@ function takeBack() {
   while (P.moves.length > n) { P.moves.pop(); P.chess.undo(); }
   P.over = false;
   P.last = null;
+  T.prev = null;
   draw({ fen: P.chess.fen(), movable: true });
   setMsg('Taken back. Your move.');
   playActions();
@@ -1174,6 +1348,7 @@ async function playHint() {
   const P = T.pl;
   if (!P || P.over || P.busy || P.chess.turn() !== P.color) return;
   P.hints++;
+  stage.mood('wink', 2500);
   const r = await evalPosition(P.startFen, P.moves, P.chess.fen(), settings().level, { multipv: 1, spec: { depth: 16, movetime: 2000 } });
   const u = r.lines[0] && r.lines[0].pv[0];
   if (!u || T.pl !== P) return;

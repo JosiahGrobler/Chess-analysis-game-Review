@@ -26,6 +26,9 @@ import { textToSpeech, plainMove } from './coach.js';
 const PM = (san) => san ? plainMove(san) : '';
 const CPM = (san) => { const t = PM(san); return t ? t[0].toUpperCase() + t.slice(1) : t; };
 import { icon } from './icons.js';
+import { COACH_CHAT_ON } from './config.js';
+import { roadBanner, closeParty } from './puzzlegame.js';
+import { progressOf, worldAt } from './road.js';
 import { initTrain, renderTrain, renderCoachScreen, startPuzzles, askPz, answerOnBoard, _T, _boardMove } from './trainui.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
 
@@ -574,8 +577,8 @@ function renderCoach() {
   if (bad) actions.push(btn('Explain it to me', () => startLesson(p), 'btn primary'));
   if (ex.bestLine.length > 1 && m.cls !== 'book' && !bad) actions.push(btn('Show follow-up', () => startLine(g.plies[p].before, ex.bestLine, 'Best line', `Let's go back one move and play out the best line.`, p > 0 ? { from: g.plies[p - 1].from, to: g.plies[p - 1].to } : null, g.plies[p].color)));
   if (bad) actions.push(btn('Retry', () => startRetry(p)));
-  if (bad && isMine(p)) actions.unshift(btn('I disagree', () => { unlockAudio(); openChat(p, { disagree: true }); }, 'btn disagree'));
-  actions.push(btn('Talk to coach', () => openChat(p), 'btn'));
+  if (COACH_CHAT_ON && bad && isMine(p)) actions.unshift(btn('I disagree', () => { unlockAudio(); openChat(p, { disagree: true }); }, 'btn disagree'));
+  if (COACH_CHAT_ON) actions.push(btn('Talk to coach', () => openChat(p), 'btn'));
   if (S.tour) {
     const T = S.tour;
     const atMoment = T.list[T.idx] === p;
@@ -796,8 +799,8 @@ function startLesson(p, { tour = false } = {}) {
   if (S.line) S.line.extraActions = () => {
     const nxt = mistakeList().find((x) => x > p);
     const talk = isMine(p) ? [
-      btn('I disagree', () => { unlockAudio(); pauseStory(); openChat(p, { disagree: true }); }, 'btn disagree'),
-      btn('Talk to coach', () => { unlockAudio(); pauseStory(); openChat(p); }, 'btn'),
+      ...(!COACH_CHAT_ON ? [] : [btn('I disagree', () => { unlockAudio(); pauseStory(); openChat(p, { disagree: true }); }, 'btn disagree'),
+      btn('Talk to coach', () => { unlockAudio(); pauseStory(); openChat(p); }, 'btn')]),
     ] : [];
     if (nxt != null) return [...talk, btn('Next mistake ›', () => { stopSpeaking(); S.tourActive = tour; startLesson(nxt, { tour }); }, 'btn primary')];
     return [...talk, ...(tour ? [btn('Finish', () => { stopSpeaking(); nextLesson(p); }, 'btn primary')] : [])];
@@ -1407,6 +1410,8 @@ function renderAll(animate = true) {
 
 // ---------- screens ----------
 function showScreen(name) {
+  if (name === 'coachscreen' && !COACH_CHAT_ON) name = 'train';
+  closeParty();
   for (const id of ['home', 'review', 'report', 'train', 'pz', 'coachscreen']) $(id).hidden = name !== id;
   const top = ['home', 'train', 'coachscreen'].includes(name);
   $('back-btn').hidden = top;
@@ -1415,8 +1420,16 @@ function showScreen(name) {
   for (const b of document.querySelectorAll('.appbar-btn')) b.classList.toggle('active', b.dataset.go === tab);
   document.body.dataset.screen = name;
   if (name === 'train') renderTrain();
+  if (name === 'home') renderHomeRoad();
   if (name === 'coachscreen') renderCoachScreen();
   window.scrollTo(0, 0);
+}
+/** The Puzzles card on the home screen shows the road as it is right now. */
+function renderHomeRoad() {
+  if (!_T.stats) return;
+  const pr = progressOf(_T.stats);
+  $('home-road').replaceChildren(roadBanner(_T.stats));
+  $('home-road-text').textContent = `${worldAt(pr.world).name}: ${pr.left} ${pr.left === 1 ? 'piece' : 'pieces'} to the fortress`;
 }
 function goBack() {
   if (document.body.dataset.screen === 'pz') { stopEverything(); showScreen('train'); return; }
@@ -1698,6 +1711,8 @@ function startApp() {
     runReport,
     levelText: () => { const ms = milestone(S.userRating && S.userRating.rating); return ms && ms.next ? `You're ${ms.toGo} points from ${ms.next}. At your level the key is: ${ms.level.focus[0]}` : ''; },
   });
+  document.body.classList.toggle('no-coach', !COACH_CHAT_ON);
+  renderHomeRoad();
   $('settings-btn').addEventListener('click', openSettings);
   $('mode-banner-exit').addEventListener('click', exitSandbox);
   $('nav-first').addEventListener('click', () => { stopAutoplay(); if (S.mode !== 'main') exitSandbox(); goto(-1); });

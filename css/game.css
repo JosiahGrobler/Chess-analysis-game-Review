@@ -1,0 +1,180 @@
+/* The Puzzles section: road map, puzzle screen, Viktor, end-of-set and chapter screens.
+   Dark, quiet surfaces; brass is the only accent and always means "yours": your pieces, your next step. */
+@font-face { font-family: "Archivo"; src: url("../fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --face: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --brass: #d1ab67; --brass-2: #dfbd80; --brass-ink: #1b1509; }
+.no-coach #pz-chat, .no-coach [data-go="coachscreen"], .no-coach .ask-coach-btn, .no-coach #chat-panel { display: none !important; }
+
+/* everything under the Puzzles tab is dark, whatever the rest of the app is set to */
+body[data-screen="train"], body[data-screen="pz"] {
+  --bg: #111419; --surface: #1a1e25; --surface-2: #222730; --surface-3: #2c323c; --line: #2a303a; --line-strong: #3b434f;
+  --text: #ece9e2; --text-2: #c5c7c9; --muted: #98a0aa; --accent: #d1ab67; --accent-hover: #dfbd80; --accent-soft: rgba(209, 171, 103, .13); --accent-ink: #1b1509;
+  --shadow-sm: none; --shadow: 0 8px 26px rgba(0, 0, 0, .35);
+  color-scheme: dark; font-family: var(--face);
+}
+body[data-screen="train"] h2, body[data-screen="train"] h3, body[data-screen="pz"] h2 { font-stretch: 88%; font-weight: 650; letter-spacing: 0; }
+
+/* ---------- Viktor ---------- */
+.viktor svg.vk { display: block; width: 100%; height: 100%; }
+.vk .vk-look { transform: translate(var(--lx, 0), var(--ly, 0)); transition: transform .2s ease-out; }
+.vk .vk-eye { transform-box: fill-box; transform-origin: 50% 50%; animation: vk-blink 5.2s infinite; }
+.vk .vk-head { animation: vk-settle .32s cubic-bezier(.2, .8, .3, 1); }
+.vk-oops .vk-head { animation: vk-shake .5s ease-in-out; }
+.vk-happy .vk-head, .vk-star .vk-head { animation: vk-nod .7s ease-in-out; }
+.vk-shock .vk-head { animation: vk-back .35s cubic-bezier(.2, .8, .3, 1); }
+.vk-sad .vk-head { animation: vk-down .7s ease-out; }
+@keyframes vk-blink { 0%, 95.5%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.06); } }
+@keyframes vk-settle { from { transform: translateY(2px); } }
+@keyframes vk-shake { 20% { transform: translateX(-3px); } 45% { transform: translateX(3px); } 70% { transform: translateX(-2px); } }
+@keyframes vk-nod { 30% { transform: translateY(4px); } 60% { transform: translateY(-1px); } }
+@keyframes vk-back { from { transform: translateY(4px) scale(.97); } }
+@keyframes vk-down { from { transform: translateY(-5px); } }
+
+/* ---------- the road on the Puzzles tab ---------- */
+body[data-screen="train"][data-sub=""] #train { padding-top: 0; }
+#train-body > .road-map { position: relative; margin: 0 -14px 24px; padding: 0; background: var(--bg); }
+.road-pic { position: relative; aspect-ratio: 400 / 620; overflow: hidden; }
+.road-pic > svg.world { display: block; width: 100%; height: 100%; transition: filter .3s; }
+.road-pic::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 13%; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+.road-map.locked .road-pic > svg.world { filter: saturate(.25) brightness(.5); }
+.map-lock { position: absolute; left: 50%; top: 46%; width: 46px; transform: translate(-50%, -50%); }
+.map-lock svg { display: block; width: 100%; }
+.road-hud { position: absolute; left: 14px; right: 14px; top: 12px; display: flex; gap: 26px; color: #fff; pointer-events: none; }
+.hud-chip { display: flex; flex-direction: column; line-height: 1.12; text-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
+.hud-chip b { font-size: 23px; font-weight: 650; font-stretch: 88%; font-variant-numeric: tabular-nums; }
+.hud-chip small { font-size: 13px; }
+.hud-ic, .hud-ic svg { display: block; width: 20px; height: 20px; }
+.world .drift { animation: drift 34s ease-in-out infinite alternate; }
+.world .drift.slow { animation-duration: 52s; animation-direction: alternate-reverse; }
+.world .tw { animation: tw 3.4s ease-in-out infinite alternate; }
+.world .slot.next { cursor: pointer; animation: slot 1.6s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translateX(-24px); } to { transform: translateX(26px); } }
+@keyframes tw { to { opacity: .12; } }
+@keyframes slot { from { fill-opacity: .12; } to { fill-opacity: .48; } }
+.land { transform-box: fill-box; transform-origin: 50% 50%; animation: land .34s cubic-bezier(.3, 0, .2, 1); }
+@keyframes land { from { transform: translateY(-12px) scale(1.16); opacity: 0; } }
+.map-marker { position: absolute; z-index: 2; transform: translate(-50%, -86%); transition: left .34s ease-in-out, top .34s ease-in-out, width .34s; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .45)); }
+.map-marker svg { display: block; width: 100%; }
+.map-marker.hop svg { animation: hop .34s ease-in-out; }
+@keyframes hop { 50% { transform: translateY(-12px); } }
+.road-foot { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px; }
+.road-title { flex: 1; min-width: 0; text-align: center; line-height: 1.25; }
+.road-chapter { display: block; font-size: 14px; color: var(--accent); }
+.road-name { display: block; font-size: 25px; font-weight: 650; font-stretch: 88%; }
+.road-sub { font-size: 15px; color: var(--text-2); }
+.road-arrow { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); }
+.road-arrow:disabled { opacity: .25; }
+.play-row { position: sticky; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 5; padding: 8px 14px 12px; background: linear-gradient(transparent, var(--bg) 60%); }
+.play-btn { display: block; width: 100%; min-height: 56px; border: 0; border-radius: 12px; background: var(--brass); color: var(--brass-ink); font: 650 20px/1 var(--face); font-stretch: 92%; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); transition: background .15s; }
+.play-btn:hover { background: var(--brass-2); }
+.play-btn:active { background: #bd9550; }
+
+/* the other ways to train */
+.more-title { font: 650 22px/1.2 var(--face); font-stretch: 88%; margin: 24px 2px 12px; }
+.train-side .card { margin-top: 14px; padding: 16px; }
+#train .practice-tile:not(.wide) { position: relative; min-height: 124px; padding: 14px; gap: 0; border-radius: 12px; transition: background .15s, border-color .15s; }
+#train .practice-tile:not(.wide):hover { background: var(--surface-2); border-color: var(--line-strong); }
+#train .practice-tile:not(.wide) strong { font-size: 17px; font-weight: 620; font-stretch: 92%; line-height: 1.2; padding-right: 40px; min-height: 40px; }
+#train .practice-tile:not(.wide) small { font-size: 14px; line-height: 1.35; margin-top: 8px; color: var(--text-2); }
+.pt-art { position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; opacity: .92; }
+
+/* the Puzzles card on the home screen */
+.no-coach .quick-row { grid-template-columns: 1fr; }
+.quick-btn.puzzle-card { display: block; padding: 0; overflow: hidden; border: 0; border-radius: 14px; background: #171b21; color: #ece9e2; font-family: var(--face); }
+.qb-scene { height: 104px; overflow: hidden; }
+.qb-scene > svg { display: block; width: 100%; height: 100%; }
+.puzzle-card .qb-text { display: block; padding: 11px 16px 14px; }
+.puzzle-card .qb-text strong { font-size: 20px; font-weight: 650; font-stretch: 88%; line-height: 1.2; }
+.puzzle-card .qb-text small { color: #c5c7c9; font-size: 15px; }
+
+/* ---------- the board screen ---------- */
+.pz-hud, .pz-strip { display: none; }
+.pz-talk { display: flex; align-items: stretch; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; transition: border-color .2s, background .2s; }
+.pz-face { flex: none; width: 92px; min-height: 96px; position: relative; background: #39444f; background: color-mix(in srgb, var(--sky2, #4d718a) 48%, #20262e); }
+.pz-face svg.vk { position: absolute; inset: 0; }
+.pz-talk .pz-msg { flex: 1; min-width: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: flex; align-items: center; padding: 10px 14px; font-size: 17px; line-height: 1.38; color: var(--text); }
+.pz-talk .pz-msg.smaller { font-size: 16px; line-height: 1.32; } .pz-talk .pz-msg.tiny { font-size: 14.5px; line-height: 1.28; padding: 7px 12px; }
+.pz-talk:has(.good) { border-color: #5f8f62; background: #1b2720; } .pz-talk:has(.bad) { border-color: #a65b45; background: #291d1b; }
+.pz-explain { margin-top: 12px; padding: 14px 16px; font-size: 16px; line-height: 1.5; }
+.pz-actions .btn { font-weight: 600; font-size: 16px; font-stretch: 94%; border-radius: 10px; min-height: 52px; background: var(--surface); border-color: var(--line); }
+.pz-actions .btn:hover { background: var(--surface-2); }
+.pz-actions .btn.primary { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); }
+.pz-actions .btn.primary:hover { background: var(--brass-2); }
+.pz-actions .btn .took { width: 26px; height: 26px; margin: -4px 0; }
+.pz-actions.tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.pz-actions.tools .btn { position: relative; flex-direction: column; justify-content: flex-start; gap: 5px; min-width: 0; min-height: 66px; padding: 9px 2px 6px; font-size: 13.5px; line-height: 1.1; font-weight: 550; }
+.pz-actions .btn .ic { width: 21px; height: 21px; color: var(--brass); stroke-width: 1.8; }
+.pz-actions.tools .btn .took { position: absolute; right: -4px; top: -10px; margin: 0; width: 32px; height: 32px; padding: 3px; background: #77818d; border: 2px solid var(--bg); border-radius: 50%; }
+/* openings and play-on: the board first, Viktor under it */
+body[data-pz="board"] #pz:not([hidden]) { display: flex; flex-direction: column; }
+body[data-pz="board"] .pz-board-row { order: 1; } body[data-pz="board"] .pz-actions { order: 2; margin-top: 14px; }
+body[data-pz="board"] .pz-talk { order: 3; margin-top: 12px; flex-shrink: 0; } body[data-pz="board"] .pz-explain, body[data-pz="board"] .pz-chat { order: 4; }
+
+/* puzzles: full screen, lit by the sky of the chapter you're in */
+body[data-screen="pz"][data-pz="game"] { background: linear-gradient(color-mix(in srgb, var(--sky2) 34%, #111419), #111419 62%) fixed #111419; }
+body[data-screen="pz"][data-pz="game"] .topbar, body[data-pz="game"] .pz-head, body[data-screen="pz"][data-pz="game"] .appbar { display: none; }
+body[data-screen="pz"][data-pz="game"] main { padding-bottom: 0; }
+body[data-pz="game"] #pz { padding-top: calc(6px + env(safe-area-inset-top)); }
+body[data-pz="game"] .pz-hud { display: flex; align-items: center; gap: 8px; margin: 0 -8px 6px; }
+.pz-round { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); }
+.pz-round:hover { background: rgba(255, 255, 255, .08); }
+.pz-dots { flex: 1; display: flex; gap: 4px; }
+.pz-dots i { flex: 1; height: 5px; border-radius: 2px; background: rgba(255, 255, 255, .2); }
+.pz-dots i.now { background: #fff; }
+.pz-dots i.d-g { background: var(--brass); } .pz-dots i.d-b { background: #8c98a4; } .pz-dots i.d-x { background: #7d4a40; }
+.pz-streak { display: inline-flex; align-items: center; gap: 3px; min-width: 44px; justify-content: center; font: 650 18px/1 var(--face); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.pz-streak.hot { color: var(--brass-2); }
+body[data-pz="game"] .pz-talk { height: 104px; margin: 0 auto 12px; max-width: 600px; }
+body[data-pz="game"] .pz-msg { overflow-y: auto; }
+body[data-pz="game"] .board { border-radius: 4px; box-shadow: 0 10px 34px rgba(0, 0, 0, .5); }
+body[data-pz="game"] .pz-board-row { max-width: max(260px, min(600px, calc(100dvh - 306px))); }
+body[data-pz="game"] .pz-actions { margin: 16px auto 0; max-width: 600px; }
+body[data-pz="game"] .pz-actions .btn.go { flex: 2.2; font-size: 18px; font-weight: 650; }
+body[data-pz="game"] .pz-strip { display: block; position: relative; height: 88px; margin: 14px auto 0; max-width: 600px; border-radius: 12px; overflow: hidden; }
+.pz-strip > svg { display: block; width: 100%; height: 100%; }
+.strip-left { position: absolute; right: 10px; top: 6px; color: #fff; font: 600 14px/1.5 var(--face); text-shadow: 0 1px 5px rgba(0, 0, 0, .7); }
+
+.board-root.shake { animation: shake .3s linear; }
+@keyframes shake { 25% { transform: translateX(-5px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+.sq.taken::after { content: ""; position: absolute; inset: 0; background: rgba(176, 62, 42, .55); box-shadow: inset 0 0 0 3px #d0593f; animation: tw .32s ease-in-out 4 alternate; }
+.fly-piece { position: fixed; left: 0; top: 0; width: 64px; height: 64px; z-index: 60; pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .5)); }
+.fly-piece svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bit { position: fixed; width: 16px; height: 2px; border-radius: 1px; background: #f0cf94; z-index: 61; pointer-events: none; }
+
+/* ---------- end of a set, end of a chapter ---------- */
+.party { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 18px; overflow: hidden auto; background: rgba(9, 11, 14, .82); animation: fade .25s; color-scheme: dark; }
+@keyframes fade { from { opacity: 0; } }
+.party-card { position: relative; width: min(400px, 100%); display: flex; flex-direction: column; background: #1a1e25; color: #ece9e2; border: 1px solid #343b46; border-radius: 14px; overflow: hidden; font-family: var(--face); animation: partyin .35s cubic-bezier(.2, .8, .3, 1); }
+@keyframes partyin { from { transform: translateY(18px); } }
+.party-card > * { margin-left: 22px; margin-right: 22px; }
+.party-scene { height: 230px; margin: 0 !important; overflow: hidden; }
+.party-scene svg { display: block; width: 100%; height: auto; margin-top: -40px; }
+.party-face { width: 92px; height: 98px; margin-top: 22px; border-radius: 10px; overflow: hidden; background: #46525f; }
+.party-scene + .party-face { margin-top: -50px; position: relative; }
+.party-kicker { margin-top: 16px; font-size: 15px; color: #d1ab67; }
+.party h2 { font: 650 29px/1.12 var(--face); font-stretch: 88%; margin-top: 2px; margin-bottom: 6px; letter-spacing: 0; }
+.party p { margin-top: 6px; margin-bottom: 18px; font-size: 16px; line-height: 1.5; color: #c5c7c9; }
+.party-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 8px; margin-bottom: 8px; align-items: center; }
+.jig-icon, .jig-icon svg { display: block; width: 100%; height: auto; }
+.jig-miss { height: 3px; margin: 0 6px; border-radius: 2px; background: #4a525e; }
+.party-btns { display: grid; gap: 10px; margin-bottom: 22px; }
+.party-btns .btn { font: 600 17px/1 var(--face); min-height: 50px; border-radius: 10px; background: transparent; color: #ece9e2; border: 1px solid #3b434f; box-shadow: none; }
+.party-btns .btn.primary { background: #d1ab67; color: #1b1509; border-color: #d1ab67; }
+
+/* small phones and big screens */
+@media (max-width: 380px) { .pz-face { width: 80px; } .pz-talk .pz-msg { font-size: 16px; } body[data-pz="game"] .pz-strip { height: 74px; } }
+@media (min-width: 900px) {
+  body[data-screen="train"][data-sub=""] #train-body { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 28px; align-items: start; }
+  #train-body > .road-map { margin: 14px 0 0; border-radius: 14px; overflow: clip; }
+  #train { max-width: 1060px; }
+  .play-row { bottom: 70px; }
+  body[data-screen="pz"][data-pz="game"] #pz { max-width: 1040px; }
+  body[data-pz="game"] #pz:not([hidden]) { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 380px); column-gap: 30px; justify-content: center; align-items: start; grid-template-rows: auto auto auto auto 1fr; }
+  body[data-pz="game"] .pz-hud { grid-column: 1 / 3; margin-bottom: 12px; }
+  body[data-pz="game"] .pz-board-row { grid-column: 1; grid-row: 2 / 6; width: min(600px, calc(100dvh - 120px)); max-width: none; }
+  body[data-pz="game"] .pz-talk, body[data-pz="game"] .pz-actions, body[data-pz="game"] .pz-explain, body[data-pz="game"] .pz-strip { grid-column: 2; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .vk *, .world *, .land, .shake, .party, .party *, .map-marker, .map-marker * { animation: none !important; transition: none !important; } }
+/* Play sits straight under the picture, so it never covers half of the chapter name */
+#train-body > .road-map { display: flex; flex-direction: column; }
+.road-map .play-row { order: 1; }
+.road-map .road-foot { order: 2; padding: 10px 12px 6px; }

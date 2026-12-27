@@ -79,8 +79,8 @@ export class Board {
   flip() { this.setOrientation(this.orientation === 'white' ? 'black' : 'white'); }
 
   /** Update everything at once. */
-  set({ fen, lastMove = null, check = null, arrows = [], badge = null, movable = false, animate = true }) {
-    this.state = { lastMove, check, arrows, badge };
+  set({ fen, lastMove = null, check = null, arrows = [], badge = null, movable = false, animate = true, taken = null }) {
+    this.state = { lastMove, check, arrows, badge, taken };
     this.movable = movable;
     this.selected = null;
     if (fen && fen !== this.fen) {
@@ -95,7 +95,7 @@ export class Board {
 
   _renderSquares() {
     const o = this.orientation;
-    const { lastMove, check } = this.state;
+    const { lastMove, check, taken } = this.state;
     const sel = this.selected;
     let dests = [];
     if (sel && this.fen) {
@@ -108,6 +108,7 @@ export class Board {
       el.dataset.sq = sq;
       el.classList.toggle('last', !!lastMove && (lastMove.from === sq || lastMove.to === sq));
       el.classList.toggle('check', check === sq);
+      el.classList.toggle('taken', !!taken && taken === sq);
       el.classList.toggle('selected', sel === sq);
       el.classList.toggle('dest', dests.includes(sq));
       el.classList.toggle('dest-capture', dests.includes(sq) && this._pieceAt(sq) != null);
@@ -204,6 +205,13 @@ export class Board {
       el.appendChild(badgeIcon(b.cls));
       this.badgeEl.appendChild(el);
     }
+  }
+
+  /** The middle of a square on the screen (for effects that start on the board). */
+  squareCentre(sq) {
+    const r = this.el.getBoundingClientRect();
+    const { x, y } = toXY(sq, this.orientation);
+    return { x: r.left + ((x + 0.5) * r.width) / 8, y: r.top + ((y + 0.5) * r.height) / 8, size: r.width / 8 };
   }
 
   // ---- touch / mouse ----

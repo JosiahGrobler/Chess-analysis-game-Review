@@ -175,7 +175,7 @@ export function buildReport(user, entries) {
     review.moves.forEach((m, i) => {
       if (game.plies[i].color !== color || !['mistake', 'blunder', 'miss'].includes(m.cls) || !m.bestUci || m.bestUci === game.plies[i].uci) return;
       if (m.bestWin - m.afterWin < 8) return; // only clear chances
-      spots.push({ id: game.id, i, fen: game.plies[i].before, played: game.plies[i].uci, best: m.bestUci, pv: (m.bestPv || []).slice(0, 6),
+      spots.push({ id: game.id, i, fen: game.plies[i].before, prev: i ? { fen: game.plies[i - 1].before, uci: game.plies[i - 1].uci } : null, played: game.plies[i].uci, best: m.bestUci, pv: (m.bestPv || []).slice(0, 6),
         cls: m.cls, tags: (m.tags || []).map((t) => t.tag), phase: review.phases[i], bestWin: Math.round(m.bestWin), afterWin: Math.round(m.afterWin),
         color, opp: opp.name, oppRating: opp.rating || null, moveNo: Math.floor(i / 2) + 1, opening: entry.family });
     });

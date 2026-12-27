@@ -39,7 +39,7 @@ function tone({ freq = 300, dur = 0.07, type = 'triangle', gain = 0.18, delay = 
   o.connect(g); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-/** kind: move | capture | check | castle | end | good | bad */
+/** kind: move | capture | check | castle | end | good | bad | whoosh | snap | hop | tada */
 /** Plays even when move sounds are off (used by the Mon Dieu switch, which has its own setting). */
 export function playAlways(kind) { const was = enabled; enabled = true; try { play(kind); } finally { enabled = was; } }
 
@@ -52,6 +52,11 @@ export function play(kind) {
     case 'end': tone({ freq: 523, dur: 0.18, type: 'sine', gain: 0.12 }); tone({ freq: 392, dur: 0.3, type: 'sine', gain: 0.12, delay: 0.16 }); break;
     case 'good': tone({ freq: 660, dur: 0.12, type: 'sine', gain: 0.12 }); tone({ freq: 990, dur: 0.18, type: 'sine', gain: 0.12, delay: 0.1 }); break;
     case 'bad': tone({ freq: 300, dur: 0.22, type: 'sine', gain: 0.12, slide: 0.7 }); break;
+    case 'whoosh': tone({ freq: 700, dur: 0.3, noise: true, gain: 0.16 }); break;
+    case 'snap': // a metal piece set into stone
+      tone({ freq: 1700, dur: 0.045, noise: true, gain: 0.5 }); tone({ freq: 170, dur: 0.12, type: 'sine', gain: 0.26 }); tone({ freq: 1318, dur: 0.5, type: 'sine', gain: 0.05, delay: 0.02 }); break;
+    case 'hop': tone({ freq: 1200, dur: 0.05, noise: true, gain: 0.3 }); break;
+    case 'tada': [196, 294, 392, 494].forEach((f, i) => tone({ freq: f, dur: 1.3, type: 'sine', gain: 0.09, delay: i * 0.07 })); break;
     case 'drama': // "dun-dun-DUUUN" before Mon Dieu
       tone({ freq: 196, dur: 0.16, type: 'sawtooth', gain: 0.22 });
       tone({ freq: 185, dur: 0.16, type: 'sawtooth', gain: 0.22, delay: 0.2 });
