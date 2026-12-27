@@ -140,7 +140,7 @@ export function questOffer(stats, q, { onTake, onGone }) {
   };
   dialog(q.who, 'q-card', scene, h('div', { class: 'q-who' }, h('h2', { text: q.who }), h('span', { text: q.trade })), art(skullsSvg(q.skulls), 'q-skulls'), story, goal, prize, btns);
   first();
-  weather(scene, W.id, { scale: 0.7, sky: 0.3 });
+  weather(scene, W.air || W.id, { scale: 0.7, sky: 0.3 });
   play('hop');
   btns.querySelector('.btn').focus({ preventScroll: true });
 }

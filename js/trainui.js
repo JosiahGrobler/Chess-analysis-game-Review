@@ -21,6 +21,7 @@ import { parseMoveText, namedMoveProblem, rewordMessages, checkReword } from './
 import { aiState, askAi } from './llm.js';
 import { COACH_CHAT_ON } from './config.js';
 import { openAtlas } from './atlas.js';
+import { openBook, openChapters, unread, pagesOn } from './pages.js';
 import { roadMap, PuzzleStage, burst, setParty, worldParty, closeParty } from './puzzlegame.js';
 import { BoardFx, openFrom, still } from './fx.js';
 import { addFeat, announce, heroRank } from './awards.js';
@@ -70,7 +71,6 @@ function myRating() {
   const r = api.myRating();
   return r || (T.stats && T.stats.games >= 10 ? T.stats.rating : 1200);
 }
-function say(text) { if (settings().coachVoice && api.canSpeak()) api.speak(text); }
 
 // ---------- the Train screen ----------
 export async function renderTrain(sub) {
@@ -89,7 +89,7 @@ export async function renderTrain(sub) {
   document.body.dataset.sub = sub || '';
   if (sub) return renderSub(box, sub, user);
   const road = () => startPuzzles({ random: true, title: 'Random puzzles', why: 'Positions from titled players\' games, at your level.' });
-  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); } });
+  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); }, onBook: (back) => { unlockAudio(); openBook(T.stats, { onRead: readPage, onClose: back }); }, news: unread(T.stats).length });
   box.append(map.el);
   const side = h('div', { class: 'train-side' });
   box.append(side);
@@ -111,10 +111,15 @@ export async function renderTrain(sub) {
   side.append(planCard(user));
   side.append(themesCard());
   side.append(h('p', { class: 'fine', text: 'Puzzles come from the free Lichess puzzle database (CC0): real positions from games with titled players, picked with Stockfish so the answer isn\'t the first move you\'d think of. Mate in 1 and free pieces only come up when you choose them as a theme.' }));
-  map.start();
+  const road1 = map;
+  map.start().then(() => { // a new page of the story opens by itself, once you're looking at the road and nobody else wants you
+    const fresh = unread(T.stats);
+    if (map === road1 && fresh.length && pagesOn() && document.body.dataset.screen === 'train' && !T.sub && !document.querySelector('.party, .atlas, .book')) openChapters(fresh, { onRead: readPage, onClose: () => { document.querySelector('.book-btn.new')?.classList.remove('new'); } });
+  });
   cheer();
 }
 
+function readPage(id) { (T.stats.story || (T.stats.story = { read: {} })).read[id] = 1; saveStats(T.stats); }
 function hasSpots() { return !!(T.report && T.report.version >= 3 && T.report.spots && T.report.spots.length); }
 
 function linkCard() {
@@ -493,7 +498,6 @@ function gpSolved(G, pre) {
   const news = earnPiece({ spot: s }, medalFor(wrongMoves(G)), G.moves[G.moves.length - 1].slice(2, 4));
   const inGame = PMu(s.fen, s.played);
   setMsg(`${pre}Solved! ${news} In the game you played ${inGame}${s.afterWin != null ? `, which dropped your winning chances from ${s.bestWin}% to ${s.afterWin}%` : ''}.`, 'good');
-  say('Well done.');
   draw({ fen: (() => { const c = new Chess(G.fen); const u = G.moves[G.moves.length - 1]; try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); } catch { /* shown */ } return c.fen(); })(), movable: false });
   gpActions();
 }
@@ -1026,7 +1030,6 @@ function puzzleSolved(res) {
   const news = earnPiece({ puzzle: run.p }, medalFor(wrongMoves(run)), res.move.to);
   const msg = `${res.mate ? 'Checkmate! ' : ''}Solved${r.clean && streakNow() >= 3 ? `, ${streakNow()} in a row` : ''}. ${news} ${r.change ? `Puzzle rating ${T.stats.rating} (${r.change > 0 ? '+' : ''}${r.change}).` : ''}`;
   setMsg(msg, 'good');
-  say(r.clean ? 'Well done.' : 'Solved.');
   puzzleActions();
 }
 /** A puzzle worth a slow last move: a quick look misses the idea, or it's well above your rating. */
@@ -1275,7 +1278,6 @@ function explainSolution() {
   if (!T.run) return;
   showExplain(solutionText(T.run.p));
   stage.mood('wink', 2500);
-  say($('pz-explain').textContent);
 }
 
 // ----- opening practice -----
@@ -1367,7 +1369,6 @@ function openingDone() {
   cheer();
   draw({ fen: O.chess.fen(), lastMove: O.last, movable: false });
   setMsg(`You played the main line of the ${O.o.name}. Plans from here: ${O.o.plans.join(' ')} Watch out: ${O.o.trap[0].toLowerCase() + O.o.trap.slice(1)}`, 'good');
-  say(`Well done. You played the main line of the ${O.o.name}.`);
   const moves = []; const c = new Chess(); for (const m of O.o.moves) moves.push(uciOf(c.move(m)));
   setActions([['Play on against Stockfish', () => startPlay({ startFen: new Chess().fen(), prefix: moves, color: O.o.side, oppRating: myRating(), title: `${O.o.name}: play on`, sub: 'Stockfish plays at about your rating. Use what you learned.' }), 'primary'], ['Practise again', () => startOpening(O.o)], ['Its puzzles', () => startPuzzles({ opening: O.o.tag, title: `${O.o.name} puzzles` })]]);
 }
@@ -1644,7 +1645,6 @@ function coachSay(where, text, src = 'Coach · facts from Stockfish') {
   const log = $(where === 'pz' ? 'pz-chat-log' : 'coach-log');
   log.append(h('div', { class: 'msg coach' }, h('span', { class: 'mtext', text }), h('span', { class: 'src', text: src })));
   log.scrollTop = log.scrollHeight;
-  say(text);
 }
 function meSay(where, text) {
   const log = $(where === 'pz' ? 'pz-chat-log' : 'coach-log');

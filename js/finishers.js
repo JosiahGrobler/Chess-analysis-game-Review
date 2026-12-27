@@ -74,7 +74,7 @@ class Scene {
   /** One long stroke of a blade, through x, y. */
   slash(ms, x, y, rot, { len = 900, w = 26, color = '#fff', dur = 420 } = {}) {
     const el = this.draw(len, w * 2, [['path', { d: `M${-len / 2} 0Q0 ${-w} ${len / 2} 0Q0 ${w * 0.45} ${-len / 2} 0Z`, fill: color }]]);
-    el.animate([{ transform: this.t(el, x, y, 0.02, rot, 1), opacity: 0 }, { transform: this.t(el, x, y, 0.02, rot, 1), opacity: 1, easing: SNAP, offset: 0.01 }, { transform: this.t(el, x, y, 1, rot, 1), opacity: 1, offset: 0.25 }, { transform: this.t(el, x, y, 1.05, rot, 0.02), opacity: 0.9 }], { delay: ms, duration: dur, fill: 'both' });
+    el.animate([{ transform: this.t(el, x, y, 0.02, rot, 1), opacity: 0 }, { transform: this.t(el, x, y, 0.02, rot, 1), opacity: 1, easing: SNAP, offset: 0.01 }, { transform: this.t(el, x, y, 1, rot, 1), opacity: 1, offset: 0.25 }, { transform: this.t(el, x, y, 1.05, rot, 0.02), opacity: 0 }], { delay: ms, duration: dur, fill: 'both' });
   }
 
   bang(ms, x, y, size = 260, fill = BONE) {

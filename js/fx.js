@@ -22,6 +22,7 @@ const AIR = {
   harvest: { kind: 'leaf', n: 14, tones: ['#c88a3c', '#a9602f', '#ddb25a'], birds: true },
   ember: { kind: 'cinder', n: 24, tones: ['#ffb45e', '#f0803a', '#ffd999'] },
   night: { kind: 'firefly', n: 16, tones: ['#f3e08c', '#d9ec9a'], stars: true },
+  delta: { kind: 'sunrain', n: 40, tones: ['#fffbe0', '#dff0d8', '#f0d9ea'], birds: true },
   frost: { kind: 'snow', n: 46, tones: ['#ffffff', '#dfeaf1'] },
 };
 
@@ -29,6 +30,7 @@ function spawn(kind, w, hgt, tones, first) {
   const depth = rnd(0.45, 1);
   const p = { x: rnd(-0.1, 1) * w, y: first ? rnd(0, hgt) : -12, z: depth, a: rnd(0, TAU), s: rnd(0.6, 1.6), t: rnd(0, 9), c: pick(tones) };
   if (kind === 'cinder') { p.y = first ? rnd(0, hgt) : hgt + 8; p.life = rnd(4, 8); }
+  if (kind === 'sunrain') p.petal = Math.random() < 0.16; // some of the rain is blossom
   if (kind === 'firefly') { p.x = rnd(0, w); p.y = rnd(hgt * 0.36, hgt * 0.95); }
   if (kind === 'mote') { p.x = rnd(0, w); p.y = first ? rnd(hgt * 0.25, hgt) : hgt + 4; }
   return p;
@@ -36,7 +38,8 @@ function spawn(kind, w, hgt, tones, first) {
 
 function drawBit(g, kind, p, u) {
   g.fillStyle = p.c;
-  if (kind === 'petal' || kind === 'leaf') { // a flat shape turning over as it falls
+  if (kind === 'sunrain' && !p.petal) { g.globalAlpha = 0.22 + p.z * 0.4; g.strokeStyle = p.c; g.lineWidth = 1.1 * u; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - 1.6 * p.z * u, p.y - 11 * p.z * u); g.stroke(); g.globalAlpha = 1; return; }
+  if (kind === 'petal' || kind === 'leaf' || kind === 'sunrain') { // a flat shape turning over as it falls
     const r = (kind === 'leaf' ? 5.2 : 3.6) * p.z * u;
     g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(p.t * 1.7)));
     g.globalAlpha = 0.5 + p.z * 0.45;
@@ -57,7 +60,9 @@ function drawBit(g, kind, p, u) {
 function step(kind, p, dt, wind, u) {
   p.t += dt;
   const v = 26 * p.z * u;
-  if (kind === 'snow') { p.y += v * 0.85 * dt; p.x += (wind * 9 + Math.sin(p.t + p.a) * 7) * p.z * u * dt; }
+  if (kind === 'sunrain' && !p.petal) { p.y += 230 * p.z * u * dt; p.x += 30 * p.z * u * dt; }
+  else if (kind === 'sunrain') { p.y += v * 0.6 * dt; p.x += (wind * 18 + Math.sin(p.t * 1.4) * 14) * p.z * u * dt; p.a += dt * p.s; }
+  else if (kind === 'snow') { p.y += v * 0.85 * dt; p.x += (wind * 9 + Math.sin(p.t + p.a) * 7) * p.z * u * dt; }
   else if (kind === 'petal' || kind === 'leaf') { p.y += v * (kind === 'leaf' ? 0.95 : 0.7) * dt; p.x += (wind * 24 + Math.sin(p.t * 1.4) * 14) * p.z * u * dt; p.a += dt * p.s; }
   else if (kind === 'cinder') { p.y -= v * 1.1 * dt; p.x += (wind * 14 + Math.sin(p.t * 2 + p.a) * 10) * u * dt; p.life -= dt; }
   else if (kind === 'mote') { p.y -= v * 0.2 * dt; p.x += (wind * 6 + Math.sin(p.t * 0.7 + p.a) * 6) * u * dt; }

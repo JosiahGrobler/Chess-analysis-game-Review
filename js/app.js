@@ -30,7 +30,7 @@ import { icon } from './icons.js';
 import { COACH_CHAT_ON } from './config.js';
 import { roadBanner, closeParty } from './puzzlegame.js';
 import { renderAwards } from './awards.js';
-import { progressOf, buildAt } from './road.js';
+import { progressOf, buildAt, landAt } from './road.js';
 import { initTrain, renderTrain, renderCoachScreen, startPuzzles, replayPieces, askPz, answerOnBoard, _T, _boardMove, _fxTest, _board } from './trainui.js';
 import { saveStats } from './train.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
@@ -1425,7 +1425,7 @@ function showScreen(name, at = null) {
   for (const b of document.querySelectorAll('.appbar-btn')) b.classList.toggle('active', b.dataset.go === tab);
   document.body.dataset.screen = name;
   if (name === 'train') renderTrain();
-  if (name !== 'train' && name !== 'pz') ambience(null); // the wind belongs to the road
+  if (name !== 'train') ambience(null); // the birds belong to the road, a puzzle is quiet
   if (name === 'home') renderHomeRoad();
   if (name === 'awards') { renderAwards($('awards-body'), _T.stats, { onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onPlay: () => showScreen('train'), onChange: () => saveStats(_T.stats) }); saveStats(_T.stats); if (at) requestAnimationFrame(() => $(at)?.scrollIntoView({ block: 'start' })); }
   if (name === 'coachscreen') renderCoachScreen();
@@ -1436,7 +1436,7 @@ function renderHomeRoad() {
   if (!_T.stats) return;
   const pr = progressOf(_T.stats);
   $('home-road').replaceChildren(roadBanner(_T.stats));
-  $('home-road-text').textContent = `${buildAt(pr.world).name}: ${pr.left} ${pr.left === 1 ? 'piece' : 'pieces'} to build it`;
+  $('home-road-text').textContent = `${buildAt(pr.world).name}: ${pr.left} ${pr.left === 1 ? 'piece' : 'pieces'} to ${landAt(pr.world) ? 'get there' : 'build it'}`;
 }
 function goBack() {
   if (document.body.dataset.screen === 'pz') { stopEverything(); showScreen('train'); return; }

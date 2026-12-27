@@ -183,9 +183,13 @@ function step(onOpen, sound) {
   const x = queue.shift();
   if (!x || document.body.dataset.screen === 'awards') { queue = []; showing = false; return; }
   showing = true;
+  if (document.body.classList.contains('has-book')) { queue.unshift(x); setTimeout(() => step(onOpen, sound), 1200); return; } // not over the story
   const el = h('button', { class: 'aw-note', attrs: { type: 'button' }, on: { click: () => { queue = []; el.remove(); showing = false; onOpen(); } } }, art(badgeSvg(x.a, true), 'aw-pic'), h('span', {}, h('small', { text: x.sub }), h('strong', { text: x.title })));
   document.body.append(el);
   if (sound) sound();
-  setTimeout(() => { if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => { el.remove(); step(onOpen, sound); }, 300); }, 3200);
+  // The story opened under the note: put it away and show it again afterwards.
+  const aside = () => { if (!el.isConnected) return; el.remove(); queue.unshift(x); setTimeout(() => step(onOpen, sound), 1200); };
+  document.addEventListener('book-open', aside, { once: true });
+  setTimeout(() => { document.removeEventListener('book-open', aside); if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => { el.remove(); step(onOpen, sound); }, 300); }, 3200);
 }
 export { AWARDS };

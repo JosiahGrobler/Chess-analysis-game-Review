@@ -2,6 +2,7 @@
 // there (see realm.js). Every piece is real jigsaw geometry bent along the road, so neighbours lock together exactly.
 // All pictures are drawn here from numbers and constants (no image files, no user text in markup).
 import { homeSvg, homeBox, BUILDS, HOME_STYLE } from './realm.js';
+import { LAND as VESSAMER } from './land2.js';
 
 export const PER_WORLD = 20;
 
@@ -14,10 +15,18 @@ export const WORLDS = [
   { id: 'night', kind: 'highlands', night: true, light: [316, 96, 14, '#e6ebe6'], sky: ['#070c18', '#15263e', '#2f4a63'], far: ['#22384c', '#1b2e3f'], ground: ['#2b4350', '#233843', '#1b2c37', '#14222b'], bed: '#0f181f', rim: '#0a1015' },
   { id: 'frost', kind: 'frost', light: [312, 92, 13, '#eef4f6'], sky: ['#1d2c44', '#5f7f9f', '#cbd8de'], far: ['#8ea9bd', '#a9bfcd'], ground: ['#b4c6d1', '#9bb0bf', '#8098aa', '#667f93'], bed: '#33475a', rim: '#233443' },
 ];
-export const worldAt = (n) => WORLDS[n % WORLDS.length];
-export const ROADS = BUILDS.length;
+export const ROADS = BUILDS.length; // roads per land
+/** Lands after your own that are open, in order. Each brings its own palettes, places and seat (see land2.js). */
+export const AWAY = [VESSAMER];
+export const ALL_ROADS = ROADS * (1 + AWAY.length);
+/** The land road n runs through: null at home. */
+export const landAt = (n) => (n < ROADS ? null : AWAY[Math.min(AWAY.length, Math.floor(n / ROADS)) - 1]);
+const roadIn = (n) => Math.min(ROADS - 1, n - ROADS * Math.min(AWAY.length, Math.floor(n / ROADS)));
+export const worldAt = (n) => { const L = landAt(n); return L ? L.worlds[roadIn(n) % L.worlds.length] : WORLDS[n % WORLDS.length]; };
 /** What road n (0-based) builds: { name, text }. */
-export const buildAt = (n) => ({ name: BUILDS[Math.min(n, ROADS - 1)][0], text: BUILDS[Math.min(n, ROADS - 1)][1] });
+export const buildAt = (n) => (landAt(n) ? { name: landAt(n).places[roadIn(n)][0], text: landAt(n).places[roadIn(n)][1], away: true } : { name: BUILDS[Math.min(n, ROADS - 1)][0], text: BUILDS[Math.min(n, ROADS - 1)][1] });
+/** The same name in the middle of a sentence. */
+export const placeName = (n) => { const B = buildAt(n); return !B.away || /^The /.test(B.name) ? B.name.charAt(0).toLowerCase() + B.name.slice(1) : B.name; };
 
 const INK = '#0d1014';
 const BRASS = ['#d1ab67', '#bd9550'];
@@ -161,14 +170,19 @@ const rng = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 166
 // Everything here is a flat silhouette with one lit side: no outlines, few colours, all taken from the world.
 const shadow = (w) => `<ellipse cx="${w * 0.35}" cy="0" rx="${w}" ry="${w * 0.17}" fill="#000" opacity=".2"/>`;
 const pine = (a, b, snow) => `${shadow(15)}<path d="M-2 0 V-10 H2 V0Z" fill="${b}"/><path d="M0 -84 L7 -62 L4 -63 L12 -42 L8 -43 L17 -20 L12 -21 L20 -5 H-20 L-12 -21 L-17 -20 L-8 -43 L-12 -42 L-4 -63 L-7 -62Z" fill="${b}"/><path d="M0 -84 L-7 -62 L-4 -63 L-12 -42 L-8 -43 L-17 -20 L-12 -21 L-20 -5 H-3 Q3 -40 0 -84Z" fill="${a}"/>${snow ? '<path d="M0 -84 L-7 -62 L-4 -63 L-2 -66 Q1 -72 0 -84ZM-12 -42 L-8 -43 L-3 -47 L-6 -57ZM-17 -20 L-12 -21 L-5 -26 L-10 -38Z" fill="#e4edf2" opacity=".85"/>' : ''}`;
-const boulder = (a, b) => `${shadow(15)}<path d="M-16 0 L-13 -11 L-4 -19 L8 -15 L16 0Z" fill="${b}"/><path d="M-16 0 L-13 -11 L-4 -19 L0 -8 L-3 0Z" fill="${a}"/>`;
-const slab = (a, b, ht) => `${shadow(9)}<path d="M-8 0 L-7 -${ht - 5} L1 -${ht} L8 -${ht - 7} L9 0Z" fill="${b}"/><path d="M-8 0 L-7 -${ht - 5} L1 -${ht} L2 0Z" fill="${a}"/>`;
+const boulder = (a, b) => `<!--rock-->${shadow(15)}<path d="M-16 0 L-13 -11 L-4 -19 L8 -15 L16 0Z" fill="${b}"/><path d="M-16 0 L-13 -11 L-4 -19 L0 -8 L-3 0Z" fill="${a}"/>`;
+const slab = (a, b, ht) => `<!--rock-->${shadow(9)}<path d="M-8 0 L-7 -${ht - 5} L1 -${ht} L8 -${ht - 7} L9 0Z" fill="${b}"/><path d="M-8 0 L-7 -${ht - 5} L1 -${ht} L2 0Z" fill="${a}"/>`;
 const grass = (a) => `<path d="M-7 0 Q-8 -7 -11 -11 Q-4 -8 -3 0ZM-3 0 Q-3 -10 -1 -16 Q2 -9 2 0ZM2 0 Q4 -8 9 -11 Q7 -5 7 0Z" fill="${a}"/>`;
 const bareTree = (a) => `${shadow(12)}<path d="M-3 0 Q-1 -20 -2 -36 L-14 -52 M-2 -34 L4 -60 M0 -26 L15 -44 M8 -36 L10 -52 M-9 -46 L-7 -58 M2 -48 L-4 -62" fill="none" stroke="${a}" stroke-width="3" stroke-linecap="round"/><path d="M-5 0 Q-2 -12 -3 -26 H2 Q1 -12 5 0Z" fill="${a}"/>`;
+const mangrove = (a, b) => `${shadow(17)}<path d="M0 -24Q-14 -18 -17 0M0 -24Q-6 -14 -6 0M1 -24Q8 -14 8 0M1 -24Q16 -18 19 0" fill="none" stroke="#4b3a2c" stroke-width="3" stroke-linecap="round"/><path d="M-3 -20Q-5 -44 -2 -60H4Q3 -44 5 -20Z" fill="#4b3a2c"/><path d="M-22 -54Q-26 -72 -10 -74Q-4 -92 10 -84Q26 -82 22 -66Q28 -54 12 -52Q-4 -46 -22 -54Z" fill="${b}"/><path d="M-22 -54Q-26 -72 -10 -74Q-4 -92 8 -85Q-2 -74 2 -62Q-8 -56 -22 -54Z" fill="${a}"/><path d="M12 -54V-38M16 -55V-44M-14 -53V-42" stroke="${a}" stroke-width="1.600" stroke-linecap="round"/>`;
+const fern = (a, b) => [-62, -34, -8, 20, 48].map((r, i) => `<path transform="rotate(${r})" d="M-1 0Q-9 -16 0 -34Q8 -16 2 0Z" fill="${i % 2 ? a : b}"/>`).join('');
+const bigLeaf = (a, b) => `<path d="M0 0Q-26 -6 -20 -24Q-6 -28 0 0Z" fill="${b}"/><path d="M0 0Q26 -8 18 -28Q2 -26 0 0Z" fill="${a}"/><path d="M0 0L-15 -20M0 0L14 -23" stroke="#1c4338" stroke-width="1.200"/>`;
+const orchids = () => [[-6, -16], [4, -22], [9, -12]].map(([x, y]) => `<path d="M0 0Q${x} ${y / 2} ${x} ${y}" fill="none" stroke="#3f7652" stroke-width="1.500"/><path d="M${x} ${y}m-4 0q4 -6 8 0q-1 5 -4 4q-3 1 -4 -4Z" fill="#ead9ee"/><circle cx="${x}" cy="${y + 1}" r="1.400" fill="#a0509a"/>`).join('');
 const PROPS = {
   summer: [[pine('#4d7a57', '#2f5642'), 20, 86, 10], [`${shadow(16)}<path d="M-2.5 0V-26h5V0Z" fill="#4a3a2b"/><circle cx="2" cy="-40" r="18" fill="#3f6a47"/><circle cx="-5" cy="-44" r="12" fill="#5f8d59"/>`, 19, 60, 8], [boulder('#8f9a8f', '#626e66'), 17, 21, 4], [grass('#7ba46c'), 11, 17, 14]],
   harvest: [[`${shadow(16)}<path d="M-2.5 0V-26h5V0Z" fill="#3d2c20"/><circle cx="2" cy="-40" r="18" fill="#8a6231"/><circle cx="-5" cy="-44" r="12" fill="#b58642"/>`, 19, 60, 9], [`${shadow(9)}<path d="M-9 0Q-10 -13 0 -17Q10 -13 9 0Z" fill="#9a7a3c"/><path d="M-9 0Q-10 -13 0 -17Q-3 -8 -3 0Z" fill="#d0aa5b"/>`, 11, 18, 7], [boulder('#93886c', '#625a48'), 17, 21, 4], [grass('#a99a5a'), 11, 17, 14]],
   highlands: [[pine('#2f4f49', '#1d3634'), 20, 86, 13], [slab('#8c9691', '#5b6866', 34), 11, 36, 4], [boulder('#7d8a86', '#56645f'), 17, 21, 5], [grass('#577a6c'), 11, 17, 12]],
+  delta: [[mangrove('#2f6b50', '#1c4338'), 19, 92, 11], [fern('#4f8f63', '#2c5c48'), 13, 34, 13], [bigLeaf('#6fa36a', '#3f7652'), 12, 26, 8], [orchids(), 10, 24, 9], [grass('#8fb56e'), 11, 17, 8]],
   ember: [[pine('#a35a38', '#6b3527'), 20, 86, 9], [pine('#c07a43', '#844428'), 20, 86, 5], [bareTree('#1d1010'), 17, 64, 5], [boulder('#7b5a4e', '#4c3430'), 17, 21, 5], [grass('#8e5636'), 11, 17, 10]],
   frost: [[pine('#3d5a6c', '#263f52', true), 20, 86, 14], [boulder('#dbe6ec', '#6f8899'), 17, 21, 7], [slab('#c9dbe5', '#7f9db1', 40), 11, 42, 5], [bareTree('#2b3f50'), 17, 64, 3]],
 };
@@ -192,7 +206,7 @@ function propsSvg(W, road, box, seed, scaleAt, count = 1) {
       break;
     }
   }
-  return put.sort((a, b) => a.y - b.y).map((q) => `<g transform="translate(${f1(q.x)} ${f1(q.y)}) scale(${f1(q.s * 100) / 100})">${q.m}</g>`).join('');
+  return put.sort((a, b) => a.y - b.y).map((q) => `<g transform="translate(${f1(q.x)} ${f1(q.y)}) scale(${f1(q.s * 100) / 100})">${q.m.includes('<!--rock-->') ? q.m : `<g class="sway" style="animation-delay:${f1(q.x / 200 - 4)}s">${q.m}</g>`}</g>`).join('');
 }
 
 const band = (x, y, w, o, cls = 'drift') => `<g class="${cls}"><path d="M${x} ${y} q${w * 0.2} -5 ${w * 0.42} -3 q${w * 0.3} -6 ${w * 0.58} 3 q-${w * 0.5} 5 -${w} 0Z" fill="#fff" opacity="${o}"/></g>`;
@@ -210,8 +224,8 @@ function skySvg(W, id) {
 
 function farSvg(W) {
   const [a, b] = W.far;
-  const jag = { summer: ['M-10 230 L30 178 L70 190 L118 158 L160 184 L210 164 L258 186 L306 150 L352 176 L410 160 V240 H-10Z', 0], harvest: ['M-10 230 L44 176 L96 192 L150 160 L204 188 L268 166 L330 186 L410 164 V240 H-10Z', 0], highlands: ['M-10 230 L22 168 L50 184 L96 132 L128 166 L150 152 L190 186 L232 150 L262 172 L300 158 L352 178 L410 148 V240 H-10Z', 0], ember: ['M-10 230 L40 170 L84 188 L140 150 L196 182 L260 160 L330 180 L410 158 V240 H-10Z', 0], frost: ['M-10 230 L58 104 L84 144 L104 128 L160 184 L214 112 L238 140 L256 130 L318 188 L372 140 L410 166 V240 H-10Z', '<path d="M58 104 L84 144 L104 128 L160 184 L120 176 L96 150 L82 166 L64 142ZM214 112 L238 140 L256 130 L318 188 L276 176 L254 150 L236 164 L220 142ZM372 140 L410 166 V180 L384 164Z" fill="#6c8aa3" opacity=".7"/>'], farside: ['M-10 230 L36 178 L74 190 L120 160 L176 192 L240 172 L300 188 L356 164 L410 180 V240 H-10Z', 0] }[W.kind];
-  const wood = W.kind !== 'frost' ? Array.from({ length: 34 }, (_, i) => { const t = 22 + (i * 37) % 17; return `M${i * 12.5 - 8} 214 l6 -${t} l6 ${t}Z`; }).join('') : '';
+  const jag = { delta: ['M-10 230 L-10 190 Q30 160 74 176 Q120 150 170 174 Q220 156 268 176 Q320 150 410 172 V240 H-10Z', 0], summer: ['M-10 230 L30 178 L70 190 L118 158 L160 184 L210 164 L258 186 L306 150 L352 176 L410 160 V240 H-10Z', 0], harvest: ['M-10 230 L44 176 L96 192 L150 160 L204 188 L268 166 L330 186 L410 164 V240 H-10Z', 0], highlands: ['M-10 230 L22 168 L50 184 L96 132 L128 166 L150 152 L190 186 L232 150 L262 172 L300 158 L352 178 L410 148 V240 H-10Z', 0], ember: ['M-10 230 L40 170 L84 188 L140 150 L196 182 L260 160 L330 180 L410 158 V240 H-10Z', 0], frost: ['M-10 230 L58 104 L84 144 L104 128 L160 184 L214 112 L238 140 L256 130 L318 188 L372 140 L410 166 V240 H-10Z', '<path d="M58 104 L84 144 L104 128 L160 184 L120 176 L96 150 L82 166 L64 142ZM214 112 L238 140 L256 130 L318 188 L276 176 L254 150 L236 164 L220 142ZM372 140 L410 166 V180 L384 164Z" fill="#6c8aa3" opacity=".7"/>'], farside: ['M-10 230 L36 178 L74 190 L120 160 L176 192 L240 172 L300 188 L356 164 L410 180 V240 H-10Z', 0] }[W.kind];
+  const wood = W.kind === 'delta' ? Array.from({ length: 24 }, (_, i) => { const t = 16 + (i * 37) % 15; return `M${i * 18 - 12} 216 v-${t} q9 -13 18 0 v${t}Z`; }).join('') : W.kind !== 'frost' ? Array.from({ length: 34 }, (_, i) => { const t = 22 + (i * 37) % 17; return `M${i * 12.5 - 8} 214 l6 -${t} l6 ${t}Z`; }).join('') : '';
   return `<path d="${jag[0]}" fill="${a}" opacity="${W.kind === 'frost' ? 1 : 0.8}"/>${jag[1] || ''}${wood ? `<path d="${wood}" fill="${b}" opacity=".85"/>` : ''}<path d="M-10 226 Q70 186 170 206 T410 196 V240 H-10Z" fill="${b}"/>`;
 }
 
@@ -227,6 +241,12 @@ function homeAt(W, n) {
   S.water = dim('#4f7f92');
   const b = homeBox(n), y = homeY(n), path = n < 37 ? `<path d="M${HOME_X - 5} ${y + (n < 13 ? 1 : 12)}L${HOME_X + 5} ${y + (n < 13 ? 1 : 12)}L${HOME_X + 14} 250H${HOME_X - 8}Z" fill="${W.bed}" opacity=".7"/>` : '';
   return `${path}<g class="my-home" transform="translate(${HOME_X} ${y}) scale(${homeScale(n)})"><rect x="${b[0] - 14}" y="${b[1] - 14}" width="${b[2] - b[0] + 28}" height="${b[3] - b[1] + 14}" fill="transparent"/>${homeSvg(n, S)}</g>`;
+}
+
+/** The seat of a land that isn't yours: far off on the first road, right in front of you on the last. */
+function seatAt(L, W, index, n) {
+  const k = (roadIn(index) + n / PER_WORLD) / ROADS, dark = W.night || n > 15;
+  return `<g class="my-home seat" transform="translate(${HOME_X} ${f1(210 + k * 8)}) scale(${f1((0.42 + k * 0.6) * 100) / 100})"><rect x="${-L.seatW}" y="-120" width="${L.seatW * 2}" height="130" fill="transparent"/>${L.seat(k, dark)}</g>`;
 }
 
 /** Poles and planks going up beside your home as the road fills: the next building is on its way. */
@@ -268,15 +288,15 @@ export function worldSvg(index, quality, { locked = false } = {}) {
   const n = quality.length;
   const g = W.ground;
   const bands = [[196, 0], [300, 1], [418, 2], [548, 3]].map(([y, i]) => `<path d="M0 ${y + 10} Q100 ${y - 14 + (i % 2) * 22} 200 ${y + 4} T400 ${y + (i % 2 ? -8 : 8)} V680 H0Z" fill="${g[i]}"/>`).join('');
-  const water = W.kind === 'highlands' || W.kind === 'frost' ? `<g transform="translate(214 430)"><path d="M-56 2 Q-40 -12 -8 -11 Q38 -14 56 -2 Q50 10 14 12 Q-42 15 -56 2Z" fill="${W.sky[1]}" opacity=".85"/><path d="M-30 -2 h26 M4 5 h28 M-14 8 h14" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/></g>` : '';
+  const water = W.kind === 'highlands' || W.kind === 'frost' || W.kind === 'delta' ? `<g transform="translate(214 430)"><path d="M-56 2 Q-40 -12 -8 -11 Q38 -14 56 -2 Q50 10 14 12 Q-42 15 -56 2Z" fill="${W.sky[1]}" opacity=".85"/><path d="M-30 -2 h26 M4 5 h28 M-14 8 h14" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/></g>` : '';
   const scale = (y) => 0.5 + Math.max(0, (y - 205) / 440) * 0.55;
-  const level = Math.min(ROADS, index + (n >= PER_WORLD ? 1 : 0)), hb = homeBox(level), hy = homeY(level);
+  const L = landAt(index), level = Math.min(ROADS, index + (n >= PER_WORLD ? 1 : 0)), hb = L ? [-L.seatW * 0.72, -118, L.seatW * 0.72, 6] : homeBox(level), hy = L ? 214 : homeY(level);
   const keep = [[HOME_X + hb[0], hy + hb[1], HOME_X + hb[2], hy + hb[3]]];
   if (water) keep.push([154, 404, 274, 500]);
   return `<svg class="world" viewBox="0 ${MAP_TOP} ${MAP_W} ${MAP_H}" aria-hidden="true">${skySvg(W, id)}${farSvg(W)}${bands}${water}
   <rect y="190" width="400" height="490" fill="url(#${id}-dusk)"/>
   ${bedSvg(mapRoad, W, -1, PER_WORLD + 0.2)}
-  ${homeAt(W, level)}${n >= 4 && n < PER_WORLD && !locked ? scaffold(level, n / PER_WORLD) : ''}
+  ${L ? seatAt(L, W, index, n) : homeAt(W, level)}${!L && n >= 4 && n < PER_WORLD && !locked ? scaffold(level, n / PER_WORLD) : ''}
   <g class="props">${propsSvg(W, mapRoad, { x0: 8, x1: 392, y0: 222, y1: 674, keep }, 11 + (index % WORLDS.length) * 97, scale)}</g>
   ${duskSvg(W, id, n, level)}
   <g class="pieces-layer">${piecesSvg(mapRoad, W, (k) => quality[k] || '', 0, { next: locked ? -1 : n })}</g></svg>`;
@@ -296,7 +316,7 @@ export function stripSvg(index, quality, first = stripFirst(quality.length)) {
   const scale = () => 0.46;
   // piece colours follow the map, so shift the palette by `first`
   const end = PER_WORLD - first; // the castle, once it's in sight
-  const castle = end <= STRIP_N ? `<g transform="translate(${f1(stripRoad.pos(Math.min(end + 0.75, STRIP_N + 0.5)).x)} 62) scale(.36)">${homeSvg(Math.min(ROADS, index + (n >= PER_WORLD ? 1 : 0)))}</g>` : '';
+  const castle = end <= STRIP_N ? `<g transform="translate(${f1(stripRoad.pos(Math.min(end + 0.75, STRIP_N + 0.5)).x)} 62) scale(.36)">${landAt(index) ? landAt(index).seat(1, W.night) : homeSvg(Math.min(ROADS, index + (n >= PER_WORLD ? 1 : 0)))}</g>` : '';
   return `<svg class="strip-svg" viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${W.sky[0]}"/><stop offset=".7" stop-color="${W.sky[1]}"/><stop offset="1" stop-color="${W.sky[2]}"/></linearGradient></defs><rect width="400" height="42" fill="url(#${gid})"/>
   <path d="M0 34 L46 18 L82 27 L130 12 L176 28 L236 16 L282 27 L338 11 L400 26 V60 H0Z" fill="${W.far[0]}"/><path d="M0 34 Q100 24 200 32 T400 30 V92 H0Z" fill="${g[0]}"/><path d="M0 74 Q100 66 200 76 T400 70 V92 H0Z" fill="${g[2]}"/>
   <g>${propsSvg(W, stripRoad, { x0: 6, x1: 394, y0: 32, y1: 41 }, 5 + first * 13 + index, scale, 0.5)}</g>

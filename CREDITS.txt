@@ -28,3 +28,5 @@ Font (Puzzles screens): Archivo by the Archivo Project Authors, SIL Open Font Li
 Bram, the puzzle road, the kingdom and the badges: original drawings made for this app (js/hero.js, js/road.js, js/realm.js, js/awards.js, js/fx.js, js/finishers.js, js/gear.js, js/folk.js). The side quests, their people and stories: written for this app (js/questbook.js); their 60 positions are Lichess puzzles (CC0).
 
 Map of the continent (data/map/land.webp, js/atlasdata.js): drawn for this app by our own programs (tools/map). No outside artwork.
+
+Story, characters and ink pages (js/story.js, js/land2.js, js/ink.js, js/rumours.js): written and drawn for this app. No outside artwork.

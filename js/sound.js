@@ -72,6 +72,7 @@ export function play(kind) {
     case 'march': [0, 0.17, 0.34, 0.51].forEach((d) => tone({ freq: 170, dur: 0.11, noise: true, gain: 0.55, delay: d })); break;
     case 'gallop': [0, 0.09, 0.18, 0.42, 0.51, 0.6].forEach((d, i) => { tone({ freq: 330 + (i % 3) * 70, dur: 0.06, noise: true, gain: 0.5, delay: d }); tone({ freq: 105, dur: 0.08, type: 'sine', gain: 0.25, delay: d }); }); break;
     case 'crowd': [420, 560, 760, 940].forEach((f, i) => tone({ freq: f, dur: 0.7, noise: true, gain: 0.32, delay: i * 0.03 })); break;
+    case 'page': tone({ freq: 3400, dur: 0.16, noise: true, gain: 0.2 }); tone({ freq: 1700, dur: 0.2, noise: true, gain: 0.16, delay: 0.08 }); break;
     case 'hop': tone({ freq: 1200, dur: 0.05, noise: true, gain: 0.3 }); break;
     case 'tada': [196, 294, 392, 494].forEach((f, i) => tone({ freq: f, dur: 1.3, type: 'sine', gain: 0.09, delay: i * 0.07 })); break;
     case 'drama': // "dun-dun-DUUUN" before Mon Dieu
@@ -85,35 +86,24 @@ export function play(kind) {
   }
 }
 
-// ---------- background sounds: wind, birds, crickets, a fire ----------
+// ---------- background sounds: birds, crickets, a fire ----------
 let bedOn = true, bed = null, wanted = null;
 export function setAmbience(v) { bedOn = !!v; if (!bedOn) quiet(); else if (wanted) ambience(wanted); }
 function quiet() {
   if (!bed) return;
   const b = bed; bed = null;
   clearTimeout(b.timer);
-  try { b.out.gain.cancelScheduledValues(ctx.currentTime); b.out.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25); b.src.stop(ctx.currentTime + 1.5); } catch { /* already stopped */ }
 }
-/** wind: how much and how high; calls: what sounds now and then. */
-const BEDS = { spring: { wind: 0.05, freq: 420, calls: 'bird' }, summer: { wind: 0.035, freq: 520, calls: 'bird' }, harvest: { wind: 0.075, freq: 460, calls: 'crow' }, ember: { wind: 0.06, freq: 300, calls: 'fire' }, night: { wind: 0.03, freq: 260, calls: 'cricket' }, frost: { wind: 0.1, freq: 620, calls: null } };
-/** Start the air of a season (null: silence). Very quiet, under everything else. */
+/** What calls now and then in each season. The wind is separate, see gust: a constant one is annoying. */
+const BEDS = { spring: { calls: 'bird' }, summer: { calls: 'bird' }, harvest: { calls: 'crow' }, ember: { calls: 'fire' }, night: { calls: 'cricket' }, frost: { calls: null }, delta: { calls: 'river' } };
+/** Start the air of a season (null: silence), only on the road, never during a puzzle. Very quiet, under everything else. */
 export function ambience(id) {
   wanted = id;
   if (bed && bed.id === id) return;
   quiet();
   const B = BEDS[id];
   if (!B || !bedOn || !ctx || ctx.state !== 'running') return;
-  const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i++) { last = last * 0.96 + (Math.random() * 2 - 1) * 0.04; d[i] = last * 5; }
-  for (let i = 0; i < 4000; i++) d[i] = d[i] * (i / 4000) + d[len - 4000 + i] * (1 - i / 4000); // no click where it loops
-  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), out = ctx.createGain(), sway = ctx.createOscillator(), depth = ctx.createGain();
-  src.buffer = buf; src.loop = true; src.loopEnd = (len - 4000) / ctx.sampleRate;
-  f.type = 'lowpass'; f.frequency.value = B.freq; sway.frequency.value = 0.11; depth.gain.value = B.freq * 0.45;
-  sway.connect(depth); depth.connect(f.frequency); src.connect(f); f.connect(out); out.connect(ctx.destination);
-  out.gain.value = 0.0001; out.gain.setTargetAtTime(B.wind, ctx.currentTime, 1.2);
-  src.start(); sway.start(); src.onended = () => { sway.stop(); out.disconnect(); };
-  const me = bed = { id, src, out, timer: 0 };
+  const me = bed = { id, timer: 0 };
   const call = () => {
     if (bed !== me) return;
     if (!document.hidden) CALLS[B.calls]();
@@ -121,8 +111,22 @@ export function ambience(id) {
   };
   if (B.calls) me.timer = setTimeout(call, 1800);
 }
+/** One soft breath of wind from left to right, three seconds, then nothing. Only where you can see it blow. */
+export function gust(k = 1) {
+  if (!enabled || !bedOn || !ctx || ctx.state !== 'running' || document.hidden) return;
+  const dur = 3.4, t0 = ctx.currentTime, len = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  let last = 0; for (let i = 0; i < len; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 5; }
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  src.buffer = buf; f.type = 'lowpass'; f.frequency.setValueAtTime(260, t0); f.frequency.linearRampToValueAtTime(620, t0 + dur * 0.45); f.frequency.linearRampToValueAtTime(240, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.028 * k, t0 + dur * 0.42); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f); f.connect(g);
+  if (pan) { pan.pan.setValueAtTime(-0.7, t0); pan.pan.linearRampToValueAtTime(0.7, t0 + dur); g.connect(pan); pan.connect(ctx.destination); } else g.connect(ctx.destination);
+  src.start(t0); src.stop(t0 + dur);
+}
 const CALLS = {
   bird: () => { const f = 2300 + Math.random() * 1500, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) tone({ freq: f * (1 + (i % 2) * 0.12), dur: 0.09, type: 'sine', gain: 0.014, delay: i * 0.13, slide: 1.25 }); },
+  // frogs answering each other, a drip into still water, and now and then somebody's flute a long way off
+  river: () => { const r = Math.random(); if (r < 0.5) { const f = 150 + Math.random() * 60, n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone({ freq: f * (i % 2 ? 1.5 : 1), dur: 0.13, type: 'sawtooth', gain: 0.012, delay: i * 0.3, slide: 1.35 }); } else if (r < 0.82) for (let i = 0; i < 3; i++) tone({ freq: 900 + Math.random() * 700, dur: 0.07, type: 'sine', gain: 0.02, delay: i * (0.2 + Math.random() * 0.3), slide: 1.7 }); else [0, 3, 5, 3, 7].forEach((s, i) => tone({ freq: 523 * 2 ** (s / 12), dur: 0.5, type: 'sine', gain: 0.008, delay: i * 0.42 })); },
   crow: () => { for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) tone({ freq: 620, dur: 0.24, type: 'sawtooth', gain: 0.008, delay: i * 0.38, slide: 0.75 }); },
   cricket: () => { for (let i = 0; i < 6; i++) tone({ freq: 4300, dur: 0.035, type: 'sine', gain: 0.008, delay: i * 0.055 }); },
   fire: () => tone({ freq: 1500 + Math.random() * 2500, dur: 0.02 + Math.random() * 0.03, noise: true, gain: 0.06 }),
