@@ -203,7 +203,7 @@ function skySvg(W, id) {
   if (W.night) {
     const R = rng(77);
     for (let i = 0; i < 70; i++) extra += `<circle class="${i % 6 ? '' : 'tw'}" cx="${f1(R() * 400)}" cy="${f1(R() * 200)}" r="${f1(0.4 + R() * 0.9)}" fill="#fff" opacity="${f1(0.3 + R() * 0.6)}"/>`;
-extra += `<circle cx="${x}" cy="${y}" r="${r * 4}" fill="url(#${id}-glow)" opacity=".6"/><path d="M${x - 4} ${y - r}A${r} ${r} 0 1 0 ${x + r} ${y + 4}A${r * 0.86} ${r * 0.86} 0 0 1 ${x - 4} ${y - r}Z" fill="${c}"/>`;
+    extra += `<circle cx="${x}" cy="${y}" r="${r * 4}" fill="url(#${id}-glow)" opacity=".6"/><path d="M${x - 4} ${y - r}A${r} ${r} 0 1 0 ${x + r} ${y + 4}A${r * 0.86} ${r * 0.86} 0 0 1 ${x - 4} ${y - r}Z" fill="${c}"/>`;
   } else extra = `<circle cx="${x}" cy="${y}" r="${r * 4.5}" fill="url(#${id}-glow)"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>${band(20, 112, 130, 0.13)}${band(210, 90, 170, 0.1, 'drift slow')}${band(120, 146, 200, 0.12, 'drift slow')}`;
   return `<defs><linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset=".12" stop-color="${W.sky[0]}"/><stop offset=".55" stop-color="${W.sky[1]}"/><stop offset=".82" stop-color="${W.sky[2]}"/></linearGradient><radialGradient id="${id}-glow"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><linearGradient id="${id}-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient></defs><rect width="400" height="260" fill="url(#${id}-sky)"/>${extra}`;
 }
@@ -227,6 +227,27 @@ function homeAt(W, n) {
   S.water = dim('#4f7f92');
   const b = homeBox(n), y = homeY(n), path = n < 37 ? `<path d="M${HOME_X - 5} ${y + (n < 13 ? 1 : 12)}L${HOME_X + 5} ${y + (n < 13 ? 1 : 12)}L${HOME_X + 14} 250H${HOME_X - 8}Z" fill="${W.bed}" opacity=".7"/>` : '';
   return `${path}<g class="my-home" transform="translate(${HOME_X} ${y}) scale(${homeScale(n)})"><rect x="${b[0] - 14}" y="${b[1] - 14}" width="${b[2] - b[0] + 28}" height="${b[3] - b[1] + 14}" fill="transparent"/>${homeSvg(n, S)}</g>`;
+}
+
+/** Poles and planks going up beside your home as the road fills: the next building is on its way. */
+function scaffold(n, k) {
+  const b = homeBox(n), s = homeScale(n), x0 = HOME_X + Math.min(b[2] - 6, 96) * s - 30, y0 = homeY(n) + 2, floors = 1 + Math.floor(k * 3.9), fh = 11, w = 30;
+  let o = '';
+  for (let f = 0; f < floors; f++) {
+    const y = y0 - f * fh;
+    o += `<path d="M${f1(x0)} ${f1(y)}L${f1(x0 + w)} ${f1(y - fh)}M${f1(x0 + w)} ${f1(y)}L${f1(x0)} ${f1(y - fh)}" stroke="#5a4128" stroke-width="1"/><path d="M${f1(x0 - 3)} ${f1(y - fh)}H${f1(x0 + w + 3)}" stroke="#b58a55" stroke-width="2.2"/>`;
+  }
+  const top = y0 - floors * fh;
+  for (const x of [x0, x0 + w / 2, x0 + w]) o += `<path d="M${f1(x)} ${f1(y0)}V${f1(top - 5)}" stroke="#7d5c38" stroke-width="1.8"/>`;
+  return `<g class="scaffold" stroke-linecap="round" fill="none">${o}<g class="hoist" style="transform-origin:${f1(x0 + w)}px ${f1(top - 8)}px"><path d="M${f1(x0 + w)} ${f1(top - 5)}V${f1(top - 13)}H${f1(x0 + w + 13)}" stroke="#7d5c38" stroke-width="1.8"/><path d="M${f1(x0 + w + 12)} ${f1(top - 13)}V${f1(top - 2)}" stroke="#d8c7a3" stroke-width=".8"/><rect x="${f1(x0 + w + 8)}" y="${f1(top - 2)}" width="8" height="5" fill="#9aa0a3" stroke="none"/></g></g>`;
+}
+
+/** The day passes as the road fills: morning, a gold afternoon, dusk, and lit windows at the end. */
+function duskSvg(W, id, n, level) {
+  if (W.night || n < 7) return '';
+  const k = Math.min(1, (n - 6) / 14), gold = Math.sin(Math.min(1, k * 1.25) * Math.PI) * 0.26, dark = Math.max(0, (k - 0.45) / 0.55);
+  const R = rng(31), y = homeY(level), stars = dark > 0.35 ? Array.from({ length: 34 }, (_, i) => `<circle class="${i % 5 ? '' : 'tw'}" cx="${f1(R() * 400)}" cy="${f1(48 + R() * 92)}" r="${f1(0.4 + R() * 0.8)}" fill="#fff" opacity="${f1(dark * (0.35 + R() * 0.5) * 10) / 10}"/>`).join('') : '';
+  return `<g pointer-events="none"><rect y="${MAP_TOP}" width="400" height="${MAP_H}" fill="#d9792f" opacity="${f1(gold * 100) / 100}"/><rect y="${MAP_TOP}" width="400" height="${MAP_H}" fill="#0a1430" opacity="${Math.round(dark * 56) / 100}"/>${stars}${dark > 0.2 ? `<radialGradient id="${id}-lamp"><stop offset="0" stop-color="#ffc877" stop-opacity="${Math.round(dark * 62) / 100}"/><stop offset="1" stop-color="#ffc877" stop-opacity="0"/></radialGradient><ellipse cx="${HOME_X}" cy="${y - 12}" rx="${f1(70 + homeBox(level)[2] * 0.5)}" ry="46" fill="url(#${id}-lamp)"/>` : ''}</g>`;
 }
 
 const MAP_W = 400, MAP_TOP = 44, MAP_H = 620; // the picture is cropped to y = 44 … 664
@@ -255,8 +276,9 @@ export function worldSvg(index, quality, { locked = false } = {}) {
   return `<svg class="world" viewBox="0 ${MAP_TOP} ${MAP_W} ${MAP_H}" aria-hidden="true">${skySvg(W, id)}${farSvg(W)}${bands}${water}
   <rect y="190" width="400" height="490" fill="url(#${id}-dusk)"/>
   ${bedSvg(mapRoad, W, -1, PER_WORLD + 0.2)}
-  ${homeAt(W, level)}
+  ${homeAt(W, level)}${n >= 4 && n < PER_WORLD && !locked ? scaffold(level, n / PER_WORLD) : ''}
   <g class="props">${propsSvg(W, mapRoad, { x0: 8, x1: 392, y0: 222, y1: 674, keep }, 11 + (index % WORLDS.length) * 97, scale)}</g>
+  ${duskSvg(W, id, n, level)}
   <g class="pieces-layer">${piecesSvg(mapRoad, W, (k) => quality[k] || '', 0, { next: locked ? -1 : n })}</g></svg>`;
 }
 

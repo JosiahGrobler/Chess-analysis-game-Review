@@ -17,7 +17,8 @@ import { analyseGame, evalPosition, judgeRetry, ANALYSIS_VERSION, LEVELS } from 
 import { loadBook } from './openings.js';
 import { LABELS, LABEL_ORDER, evalText, barFill, winPctWhite, toWhiteEval } from './winmath.js';
 import { explainMove, gameSummaryText } from './coach.js';
-import { play, playAlways, soundForMove, unlockAudio, setSoundEnabled } from './sound.js';
+import { setEffects } from './fx.js';
+import { play, playAlways, soundForMove, unlockAudio, setSoundEnabled, setAmbience, ambience } from './sound.js';
 import { speak, stopSpeaking as stopSpeech, speechSupported, englishVoices, setVoice, setRate, onVoicesChanged, speakMonDieu, setVoiceEngine, usingNatural, prepareSpeech } from './speech.js';
 import { NATURAL_VOICES, naturalMode, loadNatural, naturalState, naturalProgress, onNaturalChange, unlockNatural, naturalSupported } from './voice.js';
 import { buildReport, reportSummaryText, PHASE_NAMES, TAG_INFO } from './habits.js';
@@ -30,12 +31,12 @@ import { COACH_CHAT_ON } from './config.js';
 import { roadBanner, closeParty } from './puzzlegame.js';
 import { renderAwards } from './awards.js';
 import { progressOf, buildAt } from './road.js';
-import { initTrain, renderTrain, renderCoachScreen, startPuzzles, replayPieces, askPz, answerOnBoard, _T, _boardMove } from './trainui.js';
+import { initTrain, renderTrain, renderCoachScreen, startPuzzles, replayPieces, askPz, answerOnBoard, _T, _boardMove, _fxTest, _board } from './trainui.js';
 import { saveStats } from './train.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
 
 // ---------- settings ----------
-const DEFAULT_SETTINGS = { theme: 'forest', sound: true, voice: false, arrows: true, level: 'balanced', voiceURI: '', rate: 1, reportSize: 10, coachVoice: false, onlyMistakes: true, monDieu: true, appearance: 'light', voiceEngine: 'phone', naturalVoice: 'af_heart', aiCoach: false };
+const DEFAULT_SETTINGS = { theme: 'forest', sound: true, effects: true, ambience: true, voice: false, arrows: true, level: 'balanced', voiceURI: '', rate: 1, reportSize: 10, coachVoice: false, onlyMistakes: true, monDieu: true, appearance: 'light', voiceEngine: 'phone', naturalVoice: 'af_heart', aiCoach: false };
 function loadSettings() {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('jcr.settings') || '{}') }; } catch { return { ...DEFAULT_SETTINGS }; }
 }
@@ -46,6 +47,8 @@ function applySettings() {
   document.documentElement.dataset.appearance = settings.appearance === 'dark' ? 'dark' : 'light';
   const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = settings.appearance === 'dark' ? '#0f1115' : '#ffffff';
   setSoundEnabled(settings.sound);
+  setEffects(settings.effects !== false);
+  setAmbience(settings.ambience !== false);
   if (!LEVELS[settings.level]) settings.level = 'balanced';
   setVoice(settings.voiceURI);
   setRate(settings.rate);
@@ -1411,7 +1414,7 @@ function renderAll(animate = true) {
 }
 
 // ---------- screens ----------
-function showScreen(name) {
+function showScreen(name, at = null) {
   if (name === 'coachscreen' && !COACH_CHAT_ON) name = 'train';
   closeParty();
   for (const id of ['home', 'review', 'report', 'train', 'pz', 'awards', 'coachscreen']) $(id).hidden = name !== id;
@@ -1422,8 +1425,9 @@ function showScreen(name) {
   for (const b of document.querySelectorAll('.appbar-btn')) b.classList.toggle('active', b.dataset.go === tab);
   document.body.dataset.screen = name;
   if (name === 'train') renderTrain();
+  if (name !== 'train' && name !== 'pz') ambience(null); // the wind belongs to the road
   if (name === 'home') renderHomeRoad();
-  if (name === 'awards') { renderAwards($('awards-body'), _T.stats, { onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onPlay: () => showScreen('train') }); saveStats(_T.stats); }
+  if (name === 'awards') { renderAwards($('awards-body'), _T.stats, { onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onPlay: () => showScreen('train'), onChange: () => saveStats(_T.stats) }); saveStats(_T.stats); if (at) requestAnimationFrame(() => $(at)?.scrollIntoView({ block: 'start' })); }
   if (name === 'coachscreen') renderCoachScreen();
   window.scrollTo(0, 0);
 }
@@ -1608,6 +1612,8 @@ function openSettings() {
   $('set-theme').value = settings.theme;
   $('set-appearance').value = settings.appearance === 'dark' ? 'dark' : 'light';
   $('set-sound').checked = settings.sound;
+  $('set-ambience').checked = settings.ambience !== false;
+  $('set-effects').checked = settings.effects !== false;
   $('set-mondieu').checked = !!settings.monDieu;
   $('set-arrows').checked = settings.arrows;
   $('set-level').value = settings.level;
@@ -1668,6 +1674,8 @@ function bindSettings() {
   $('set-theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); });
   $('set-appearance').addEventListener('change', (e) => { settings.appearance = e.target.value; saveSettings(); graph && renderAll(false); });
   $('set-sound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); });
+  $('set-ambience').addEventListener('change', (e) => { settings.ambience = e.target.checked; saveSettings(); });
+  $('set-effects').addEventListener('change', (e) => { settings.effects = e.target.checked; saveSettings(); if (document.body.dataset.screen === 'train') renderTrain(); });
   $('set-mondieu').addEventListener('change', (e) => { settings.monDieu = e.target.checked; saveSettings(); if (settings.monDieu) { stopSpeaking(); monDieu(); } else { monSeq++; stopSpeaking(); } });
   $('set-arrows').addEventListener('change', (e) => { settings.arrows = e.target.checked; saveSettings(); renderAll(false); });
   $('set-level').addEventListener('change', (e) => { settings.level = e.target.value; saveSettings(); toast('New strength is used for the next game you open.'); });
@@ -1753,7 +1761,8 @@ function startApp() {
 }
 
 if (isUnlocked()) startApp(); else showGate();
+window.__fxTest = _fxTest;
 window.__boardMove = (f, t, p) => _boardMove(f, t, p);
 
 // for automated tests only
-window.__jcr = { startPuzzles, askPz, answerOnBoard, T: _T, showScreen, startLesson, storyGo, openChat, askCoach, get orientation() { return board && board.orientation; }, S, settings, isMonDieuMove, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };
+window.__jcr = { board: _board, startPuzzles, askPz, answerOnBoard, T: _T, showScreen, startLesson, storyGo, openChat, askCoach, get orientation() { return board && board.orientation; }, S, settings, isMonDieuMove, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };

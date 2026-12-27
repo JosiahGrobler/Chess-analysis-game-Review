@@ -75,7 +75,7 @@ export const HEADS = {
   coronet: ([a, b], t) => f('M44 50 L42 26 L54 36 L62 20 L71 32 L80 14 L89 32 L98 20 L106 36 L118 26 L116 50 Q80 34 44 50Z', a) + f('M89 32 L98 20 L106 36 L118 26 L116 50 Q104 43 92 41Z', b) + dot(42, 25, 3.2, a) + dot(62, 19, 3.2, a) + dot(80, 12, 3.8, a) + dot(98, 19, 3.2, b) + dot(118, 25, 3.2, b) + gem(80, 36, 5, t[0]),
   crown: ([a, b], t) => f('M46 34 Q46 -2 80 -4 Q114 -2 114 34 Q80 22 46 34Z', t[0]) + f('M86 -4 Q114 0 114 34 Q104 30 94 28 Q98 8 86 -4Z', t[1]) + f('M42 52 L36 12 L50 26 L56 4 L69 24 L80 -8 L91 24 L104 4 L110 26 L124 12 L118 52 Q80 34 42 52Z', a) + f('M91 24 L104 4 L110 26 L124 12 L118 52 Q106 45 92 42Z', b) + l('M44 46 Q80 29 116 46', b, 2) + dot(36, 11, 4, a) + dot(56, 3, 4, a) + dot(80, -10, 5, a) + dot(104, 3, 4, b) + dot(124, 11, 4, b) + gem(80, 30, 6.5, '#c8433f') + gem(58, 34, 4.5, '#4f9fc4') + gem(102, 34, 4.5, '#4f9fc4'),
 };
-const HIDES_HAIR = new Set(['hood', 'coif', 'helm', 'greathelm', 'horned', 'winged']);
+const HIDES_HAIR = new Set(['hood', 'coif', 'helm', 'greathelm', 'horned', 'winged', 'sack', 'marsh', 'rebel', 'wolf', 'antlers']);
 
 /** The trunk and sleeves. */
 const ARM = 'M40 128 Q10 132 5 166 L1 262 Q0 274 14 275 Q27 275 28 264 L38 182Z';
@@ -160,7 +160,10 @@ const HOME_RANK = [0, 1, 4, 7, 10, 16, 22, 28, 34, 40, 46, 50];
 export const rankAt = (n) => { let k = 0; HOME_RANK.forEach((x, i) => { if (n >= x) k = i; }); return k; };
 export const nextRankAt = (rank) => HOME_RANK[rank + 1] ?? null;
 
-const part = (set, p) => (p && set[p[0]] ? set[p[0]](p[1], p[2] || GOLD) : '');
+let lit = (slot, art) => { const S = { head: HEADS, chest: CHESTS, feet: FEET, cape: CAPES, weapon: WEAPONS, shield: SHIELDS }[slot]; return S[art[0]] ? S[art[0]](art[1], art[2] || GOLD) : ''; };
+/** gear.js teaches him how to wear things that glow. */
+export const setLight = (fn) => { lit = fn; };
+const part = (slot, p) => (p ? (p[3] ? lit(slot, p, p[3], p[4]) : { head: HEADS, chest: CHESTS, feet: FEET, cape: CAPES, weapon: WEAPONS, shield: SHIELDS }[slot][p[0]](p[1], p[2] || GOLD)) : '');
 /** What he has on: his rank's clothes, with any gear on top. gear: { head, chest, feet, cape, weapon, shield } as [kind, colours, trim]. */
 const outfit = (rank, gear = {}) => { const R = RANKS[Math.max(0, Math.min(RANKS.length - 1, rank))]; const o = { ...R }; for (const k of ['head', 'chest', 'feet', 'cape', 'weapon', 'shield']) if (gear[k]) { o[k] = gear[k]; if (k === 'chest') o.ermine = false; if (k === 'shield') o.crest = false; if (k === 'cape') o.ermine = false; } return o; };
 
@@ -168,25 +171,27 @@ function head(o, m) {
   const kind = o.head ? o.head[0] : 'none';
   const covered = HIDES_HAIR.has(kind);
   const hair = covered ? hairs.under : hairs[o.hair];
-  const visor = kind === 'greathelm';
+  const visor = kind === 'greathelm', faceless = kind === 'sack';
   return `<g class="vk-head"><g transform="translate(0 ${m.drop || 0}) rotate(${m.tilt || 0} 80 112)">
     ${covered ? '' : f('M47 64 Q38 60 40 72 Q42 84 50 84ZM113 64 Q122 60 120 72 Q118 84 110 84Z', SKIN_D)}
     ${f('M46 60 Q46 26 80 26 Q114 26 114 60 L112 86 Q108 110 80 121 Q52 110 48 86Z', SKIN)}
     ${f('M94 28 Q114 34 114 60 L112 86 Q108 110 80 121 Q100 104 101 82 Q104 62 94 28Z', SKIN_D, 0.5)}
     ${f('M80 62 Q79 72 74 80 Q80 85.5 88 81 Q84 72 84 62Z', SKIN_D, 0.75)}
-    ${beards[o.beard]}${o.dirt ? dirt : ''}${m.f}${visor ? '' : hair}${part(HEADS, o.head)}</g></g>`;
+    ${faceless ? '' : beards[o.beard]}${o.dirt ? dirt : ''}${faceless ? '' : m.f}${visor ? '' : hair}${part('head', o.head)}</g></g>`;
 }
 
-function body(o, m) {
-  return `${part(CAPES, o.cape)}
-  ${o.weapon ? `<g class="hero-weapon" transform="translate(13 282) rotate(-4)">${part(WEAPONS, o.weapon)}</g>` : ''}
-  ${part(FEET, o.feet)}
+function body(o, m, face = head) {
+  return `${part('cape', o.cape)}
+  ${o.weapon ? `<g class="hero-weapon" transform="translate(13 282) rotate(-4)">${part('weapon', o.weapon)}</g>` : ''}
+  ${part('feet', o.feet)}
   ${f('M56 106 H104 V134 Q80 148 56 134Z', SKIN_D)}
-  ${part(CHESTS, o.chest)}${o.ermine ? ermineCollar : ''}
+  ${part('chest', o.chest)}${o.ermine ? ermineCollar : ''}
   ${both(f('M2 274 Q0 262 14 262 Q28 262 27 276 Q27 292 14 293 Q2 292 2 274Z', SKIN) + l('M8 282 h12', SKIN_D, 1.6))}
-  ${o.shield ? `<g transform="translate(148 246)">${part(SHIELDS, o.shield)}${o.crest ? crest : ''}</g>` : ''}
-  ${head(o, m)}`;
+  ${o.shield ? `<g transform="translate(148 246)">${part('shield', o.shield)}${o.crest ? crest : ''}</g>` : ''}
+  ${face(o, m)}`;
 }
+/** For the other people in this country (folk.js): the same body with another head. */
+export const kit = { eye, brow, body, part, HIDES_HAIR };
 const tidy = (s) => s.replace(/(\.\d)00\b/g, '$1');
 
 /** The portrait beside the board. */

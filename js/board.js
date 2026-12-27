@@ -158,6 +158,9 @@ export class Board {
     // 3. removed pieces fade out
     old.forEach((p, k) => {
       if (used.has(k)) return;
+      // a piece that was taken (someone else stands there now) gets the full treatment, if effects are on
+      const by = animate && this.fx && next.find((n) => n.sq === p.sq && n.color !== p.color);
+      if (by && this.fx.capture({ el: p.el, sq: p.sq, from: this.state.lastMove && this.state.lastMove.to === p.sq ? this.state.lastMove.from : null, color: p.color, type: p.type })) return;
       if (animate) { p.el.classList.add('gone'); setTimeout(() => p.el.remove(), 200); } else p.el.remove();
     });
     // 4. new pieces (promotions, first render)
@@ -206,6 +209,10 @@ export class Board {
       this.badgeEl.appendChild(el);
     }
   }
+
+  /** Column and row of a square as shown, and the picture of the piece on it (for effects). */
+  gridOf(sq) { return toXY(sq, this.orientation); }
+  pieceOn(sq) { const p = this._pieceAt(sq); return p ? p.el : null; }
 
   /** The middle of a square on the screen (for effects that start on the board). */
   squareCentre(sq) {

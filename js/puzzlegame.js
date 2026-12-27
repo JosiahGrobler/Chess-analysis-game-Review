@@ -1,13 +1,16 @@
 // The game side of Puzzles: the road map on the tab, Bram's reactions, the piece that flies onto the
 // road, streaks and celebrations. Chess logic stays in trainui.js; this file only draws and animates.
 import { h } from './util.js';
+import { weather, raiseDust, gleam, treasure, still as calm } from './fx.js';
+import { roadFog } from './fog.js';
 import { icon } from './icons.js';
-import { play } from './sound.js';
+import { play, ambience } from './sound.js';
 import { HOME_NAMES, homeStage } from './realm.js';
 import { Guide, portraitSvg, heroSvg, RANKS, rankAt } from './hero.js';
+import { waitingQuest, questMarker, questPanel, gearOf, skullsFor } from './quests.js';
+import { skullsSvg } from './gear.js';
 import { PER_WORLD, worldAt, buildAt, ROADS, worldSvg, stripSvg, stripSlot, stripFirst, standAt, loosePiece, MEDALS, MEDAL_ORDER, pieceSource, progressOf, worldQuality, roadOf } from './road.js';
 
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -25,17 +28,18 @@ const flame = () => art('<svg viewBox="0 0 24 24"><path d="M12.5 2.5C13.3 6.7 7.
 
 // ---------- the road map on the Puzzles tab ----------
 
-/** onPlay(): new puzzles. onReplay(indexes, title): play these pieces of the road again. */
-export function roadMap(stats, { onPlay, onReplay }) {
+/** onPlay(): new puzzles. onReplay(indexes, title): play these pieces of the road again. onQuest(): talk to who's on the road. onBag(): his armour. */
+export function roadMap(stats, { onPlay, onReplay, onQuest, onBag, onMap }) {
   const pr = progressOf(stats);
   const road = roadOf(stats);
-  let view = pr.world;
+  let view = pr.world, air = null, fog = null;
   const el = h('section', { class: 'road-map', attrs: { 'aria-label': 'Your puzzle road' } });
   const pic = h('div', { class: 'road-pic' });
   const hud = h('div', { class: 'road-hud' },
     h('span', { class: 'hud-chip', attrs: { title: 'Puzzle rating' } }, h('b', { text: stats.games ? String(stats.rating) : 'New' }), h('small', { text: 'rating' })),
     h('span', { class: 'hud-chip', attrs: { title: 'Solved in a row, first try' } }, h('b', { text: String(stats.streak || 0) }), h('small', { text: 'streak' })),
-    h('span', { class: 'hud-chip', attrs: { title: 'Puzzle pieces on your road' } }, h('b', { class: 'road-total', text: String(pr.total) }), h('small', { text: pr.total === 1 ? 'piece' : 'pieces' })));
+    h('span', { class: 'hud-chip', attrs: { title: 'Puzzle pieces on your road' } }, h('b', { class: 'road-total', text: String(pr.total) }), h('small', { text: pr.total === 1 ? 'piece' : 'pieces' })),
+    h('button', { class: 'hud-chip hud-bag', attrs: { type: 'button', 'aria-label': 'Armour and weapons' }, on: { click: () => { play('hop'); onBag(); } } }, art('<svg viewBox="0 0 24 24"><path d="M12 2.500L20 5.200V11.500C20 16.500 16.800 20 12 21.800C7.200 20 4 16.500 4 11.500V5.200Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.500V17M7.500 10.500H16.500" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', 'hud-ic'), h('b', { text: String((stats.bag || []).length) })));
   const chapter = h('span', { class: 'road-chapter' });
   const name = h('strong', { class: 'road-name' });
   const sub = h('span', { class: 'road-sub' });
@@ -46,6 +50,8 @@ export function roadMap(stats, { onPlay, onReplay }) {
   const goal = (left) => { go.querySelector('small').textContent = pr.world < ROADS ? `${plural(left, 'piece')} to ${low(buildAt(pr.world).name)}` : ''; };
   goal(pr.left);
   const again = h('div', { class: 'road-again' });
+  const chart = h('button', { class: 'map-btn', attrs: { type: 'button', 'aria-label': 'Map of the continent' }, on: { click: () => { play('hop'); if (air) air.stop(); air = null; onMap(() => { if (el.isConnected) show(); }); } } }, art('<svg viewBox="0 0 48 48"><path d="M6 11L17 7L31 12L42 8V37L31 41L17 36L6 40Z" fill="#d8c08f"/><path d="M17 7L31 12V41L17 36Z" fill="#b99c66"/><path d="M10 30Q15 22 21 26T30 20T38 15" fill="none" stroke="#7d2f2b" stroke-width="2.600" stroke-dasharray="4 3" stroke-linecap="round"/><path d="M35 11l6 7M41 11l-6 7" stroke="#7d2f2b" stroke-width="2.800" stroke-linecap="round"/><path d="M6 11L17 7L31 12L42 8V37L31 41L17 36L6 40Z" fill="none" stroke="#2a2118" stroke-width="2" stroke-linejoin="round"/></svg>', 'map-ic'), h('span', { text: 'Map' }));
+  hud.append(chart);
   el.append(pic, hud, foot, again, h('div', { class: 'play-row' }, go));
   // tap a piece to play its puzzle again
   pic.addEventListener('click', (e) => {
@@ -77,6 +83,10 @@ export function roadMap(stats, { onPlay, onReplay }) {
     el.style.setProperty('--g', W.ground[3]);
     el.classList.toggle('locked', locked);
     el.dataset.world = W.id;
+    if (air) air.stop();
+    air = null;
+    if (fog) fog.stop();
+    fog = null;
     pic.innerHTML = worldSvg(view, q, { locked }); // drawing code output, no user data
     chapter.textContent = `Road ${view + 1} of ${ROADS}`;
     name.textContent = buildAt(view).name;
@@ -86,9 +96,15 @@ export function roadMap(stats, { onPlay, onReplay }) {
     next.disabled = view >= pr.world + 1 || view >= ROADS - 1;
     drawAgain(q, locked);
     if (locked) { pic.append(art('<svg viewBox="0 0 60 70"><path d="M18 32V21a12 12 0 0124 0v11" fill="none" stroke="#d1ab67" stroke-width="5"/><rect x="9" y="31" width="42" height="33" rx="4" fill="#d1ab67"/><path d="M30 43v10" stroke="#14171c" stroke-width="5" stroke-linecap="round"/></svg>', 'map-lock')); return; }
-    const box = art(heroSvg(rankAt(Math.min(ROADS, view + (q.length >= PER_WORLD ? 1 : 0)))), 'map-marker viktor');
+    const box = art(heroSvg(rankAt(Math.min(ROADS, view + (q.length >= PER_WORLD ? 1 : 0))), { gear: gearOf(stats) }), 'map-marker viktor');
     pic.append(box);
     place(box, q.length);
+    if (q.length < PER_WORLD) fog = roadFog(pic, q.length);
+    // someone waits a few steps further on
+    const who = view === pr.world && waitingQuest(stats);
+    if (who) { const m = questMarker(who, () => onQuest()), s = standAt(Math.min(PER_WORLD, q.length + 3)); Object.assign(m.style, { left: `${Math.max(11, Math.min(89, s.left + (s.left > 50 ? -15 : 15)))}%`, top: `${s.top}%`, width: `${Math.max(15, s.w * 1.05)}%` }); pic.append(m); }
+    ambience(W.id);
+    air = weather(pic, W.id, { smokeFrom: () => [...pic.querySelectorAll('.realm .smoke')] });
     const slot = pic.querySelector('.slot.next');
     if (slot) slot.addEventListener('click', () => onPlay());
   }
@@ -124,13 +140,14 @@ export function roadMap(stats, { onPlay, onReplay }) {
       play('snap');
       total.textContent = String(pr.total - pr.quality.length + n);
       place(box, n, true);
+      if (fog) fog.to(n);
       await wait(fresh > 5 ? 260 : 460);
     }
     sub.textContent = `${plural(pr.left, 'piece')} to build it`;
     drawAgain(pr.quality, false);
   }
   show(pr.quality.slice(0, Math.max(0, Math.min(road.seen || 0, pr.total) - pr.world * PER_WORLD)));
-  return { el, start: () => { setTimeout(reveal, 60); catchUp(); }, stop: () => {} };
+  return { el, start: () => { setTimeout(reveal, 60); catchUp(); }, stop: () => { if (air) air.stop(); air = null; if (fog) fog.stop(); fog = null; } };
 }
 
 /** The little scene on the home screen's Puzzles card. */
@@ -140,7 +157,7 @@ export function roadBanner(stats) {
   return box;
 }
 
-let rank = 0; // Bram's rank right now, for the portraits in messages
+let rank = 0, gear = {}; // Bram's rank right now and what he has on, for the portraits in messages
 // ---------- the puzzle screen ----------
 export class PuzzleStage {
   constructor({ faceEl, hudEl, stripEl, onExit, onSettings }) {
@@ -152,6 +169,12 @@ export class PuzzleStage {
 
   mood(m, ms = 0) { this.face.set(m, ms); }
 
+  /** The weather lies over the strip in a box of its own, so redrawing the road doesn't touch it. */
+  airBox() {
+    if (!this.sky) { this.sky = h('div', { class: 'strip-air' }); this.strip.after(this.sky); }
+    return this.sky;
+  }
+
   /** Dress the screen for the world you're in, or for the piece you're playing again (index). */
   scene(stats, index = -1) {
     const pr = progressOf(stats);
@@ -161,7 +184,13 @@ export class PuzzleStage {
     s.setProperty('--sky1', W.sky[0]); s.setProperty('--sky2', W.sky[1]);
     document.body.dataset.world = W.id;
     rank = rankAt(Math.min(ROADS, pr.world));
-    this.face.dress(rank);
+    gear = gearOf(stats);
+    this.face.dress(rank, gear);
+    document.body.dataset.quest = '';
+    this.sky && (this.sky.hidden = false);
+    ambience(W.id);
+    if (this.air) this.air.stop();
+    this.air = weather(this.airBox(), W.id, { scale: 0.7, sky: 0.4 });
     if (index >= 0) {
       const first = stripFirst(slot);
       this.strip.innerHTML = stripSvg(world, worldQuality(stats, world), first); // drawing code output, no user data
@@ -172,6 +201,26 @@ export class PuzzleStage {
     }
     this.strip.innerHTML = stripSvg(pr.world, pr.quality); // drawing code output, no user data
     this.strip.append(h('span', { class: 'strip-left', text: `${pr.left} to go` }));
+  }
+
+  /** The screen for a side quest: the person who asked is under the board instead of the road. */
+  quest(stats, q, { onLeave }) {
+    this.scene(stats);
+    document.body.dataset.quest = String(q.skulls);
+    this.sky.hidden = true;
+    questPanel(this.strip, q);
+    this.hud.replaceChildren(
+      h('button', { class: 'pz-round', attrs: { type: 'button', id: 'pz-exit', 'aria-label': `Leave ${q.who}` }, on: { click: onLeave } }, icon('cross')),
+      h('strong', { class: 'q-title', text: `${q.who}, ${q.trade}` }),
+      h('button', { class: 'pz-round', attrs: { type: 'button', 'aria-label': 'Settings' }, on: { click: this.onSettings } }, icon('gear')));
+  }
+
+  /** How hard this puzzle is, in skulls, on the corner of the road strip. */
+  skulls(rating) {
+    this.strip.querySelector('.strip-skulls')?.remove();
+    const n = skullsFor(rating), s = art(skullsSvg(n), 'strip-skulls');
+    s.setAttribute('role', 'img'); s.setAttribute('aria-label', `Difficulty: ${n} of 5 skulls`);
+    this.strip.append(s);
   }
 
   /** Top bar: close, one little piece per puzzle in this set, streak, settings. results[k]: a medal letter, 'x' (missed) or undefined */
@@ -221,6 +270,7 @@ export class PuzzleStage {
     land();
     play('snap');
     burst(tx, ty, 10, 46);
+    if (got.medal !== 'K') gleam(tx, ty - 6, got.medal === 'D' ? 96 : 60, got.medal === 'D' ? '#eafaff' : '#ffe9bd');
   }
 }
 
@@ -239,7 +289,7 @@ export function closeParty() { document.querySelector('.party')?.remove(); }
 
 function party({ kicker, title, text, mood = 'star', extra = null, buttons, scene = '', pic = null, quiet = false }) {
   closeParty();
-  const card = h('div', { class: 'party-card' }, scene ? art(scene, 'party-scene') : null, pic === false ? null : pic ? (pic.classList.contains('rankup') ? pic : h('div', { class: 'party-pic' }, pic)) : art(portraitSvg(mood, rank), 'party-face viktor'),
+  const card = h('div', { class: 'party-card' }, scene ? art(scene, 'party-scene') : null, pic === false ? null : pic ? (pic.classList.contains('rankup') ? pic : h('div', { class: 'party-pic' }, pic)) : art(portraitSvg(mood, rank, gear), 'party-face viktor'),
     kicker ? h('span', { class: 'party-kicker', text: kicker }) : null, h('h2', { text: title }), extra, h('p', { text }),
     h('div', { class: 'party-btns' }, ...buttons.map(([t, fn, cls]) => h('button', { class: `btn ${cls || ''}`, attrs: { type: 'button' }, text: t, on: { click: () => { closeParty(); fn(); } } }))));
   document.body.append(h('div', { class: 'party', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title } }, card));
@@ -251,8 +301,12 @@ export function worldParty(world, quality, { onNext, onStay }) {
   const B = buildAt(world), N = buildAt(world + 1), last = world + 1 >= ROADS, clean = [...quality].filter((x) => x === 'D').length;
   const was = rankAt(world), now = rankAt(world + 1), up = now > was && world < ROADS;
   rank = now;
-  const looks = up ? h('div', { class: 'rankup' }, art(heroSvg(was, { mood: 'idle' }), 'rankup-pic was viktor'), art(heroSvg(now, { mood: 'star' }), 'rankup-pic viktor')) : null;
+  const looks = up ? h('div', { class: 'rankup' }, art(heroSvg(was, { mood: 'idle', gear }), 'rankup-pic was viktor'), art(heroSvg(now, { mood: 'star', gear }), 'rankup-pic viktor')) : null;
   party({ kicker: `Road ${world + 1} of ${ROADS}`, title: `You built ${low(B.name)}`, pic: looks, extra: tally(quality), text: `${up ? `Bram is now a ${RANKS[now].name.toLowerCase()}. ` : ''}${B.text}${clean === PER_WORLD ? ' And every piece of this road is diamond.' : ''}${last ? '' : ` Next: ${low(N.name)}.`}`, scene: `<div class="was">${worldSvg(world, quality.slice(0, -1))}</div><div class="now">${worldSvg(world, quality)}</div>`, buttons: [[last ? 'See my kingdom' : 'Start the next road', onNext, 'primary'], ['Keep solving', onStay]] });
+  const scene = document.querySelector('.party-scene');
+  if (scene) { raiseDust(scene, 50, 92, { delay: 520 }); if (!calm()) setTimeout(() => play('build'), 520); }
+  const figure = document.querySelector('.rankup');
+  if (figure) { treasure(figure, { delay: 1500 }); if (!calm()) [1500, 1720, 1900, 2060].forEach((t) => setTimeout(() => { if (figure.isConnected) play('coin'); }, t)); }
 }
 const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 /** Your home up close: what stands there, and what comes next. */

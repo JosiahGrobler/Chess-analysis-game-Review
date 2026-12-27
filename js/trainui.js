@@ -12,7 +12,7 @@ import { describeMove } from './narrate.js';
 import { uciLineToSan, parsePgn } from './pgn.js';
 import { lineMaterial } from './why.js';
 import { play, soundForMove, unlockAudio } from './sound.js';
-import { THEME_INFO, buildPlan, loadPuzzles, loadIndex, findPuzzles, pickPuzzles, PuzzleRun, loadStats, saveStats, recordResult, chooseHumanMove, replayStart, weakThemes, topHabits, opponentStyle } from './train.js';
+import { THEME_INFO, buildPlan, loadPuzzles, loadIndex, findPuzzles, pickPuzzles, PuzzleRun, loadStats, saveStats, recordResult, waitingFor, keepWaiting, hash, chooseHumanMove, replayStart, weakThemes, topHabits, opponentStyle } from './train.js';
 import { openingTable, topThree, bestForYou } from './openingstats.js';
 import { safetyCheck, moveWarning, development, materialDiff, aggressionScore } from './safety.js';
 import { OPENINGS } from './openings-practice.js';
@@ -20,8 +20,11 @@ import { argue, isArgument, trainingAdvice, explainPosition } from './coachbrain
 import { parseMoveText, namedMoveProblem, rewordMessages, checkReword } from './coachchat.js';
 import { aiState, askAi } from './llm.js';
 import { COACH_CHAT_ON } from './config.js';
+import { openAtlas } from './atlas.js';
 import { roadMap, PuzzleStage, burst, setParty, worldParty, closeParty } from './puzzlegame.js';
-import { addFeat, announce } from './awards.js';
+import { BoardFx, openFrom, still } from './fx.js';
+import { addFeat, announce, heroRank } from './awards.js';
+import { meet, waitingQuest, questsOf, questOffer, questLeave, questWon, winQuest, questPuzzle, goalText, askLabel, advice } from './quests.js';
 import { placePiece, pieceSource, worldQuality, medalFor, MEDALS, roadOf } from './road.js';
 import { TAG_INFO, PHASE_NAMES } from './habits.js';
 
@@ -36,6 +39,9 @@ let api = null; // provided by app.js
 let board = null;
 const T = { mode: null, stats: null, report: null, plan: [], chat: [], busy: false, job: 0 };
 export const _T = T; // for tests
+export const _board = () => board;
+/** For tests: show one position, then a move on it. */
+export async function _fxTest(fen, uci) { T.run = null; draw({ fen, orientation: new Chess(fen).turn(), movable: false }); await new Promise((r) => setTimeout(r, 60)); const c = new Chess(fen), m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined }); draw({ fen: c.fen(), lastMove: { from: m.from, to: m.to }, movable: false }); }
 export function _boardMove(from, to, promotion) { return onMove(from, to, promotion); }
 
 export function initTrain(a) {
@@ -55,7 +61,7 @@ function ensureStage() {
 }
 
 function ensureBoard() {
-  if (!board) board = new Board($('pz-board'), { onUserMove: onMove });
+  if (!board) { board = new Board($('pz-board'), { onUserMove: onMove }); new BoardFx(board); }
   return board;
 }
 
@@ -82,7 +88,8 @@ export async function renderTrain(sub) {
   if (map) { map.stop(); map = null; }
   document.body.dataset.sub = sub || '';
   if (sub) return renderSub(box, sub, user);
-  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); startPuzzles({ random: true, title: 'Random puzzles', why: 'A random mix from more than 52,000 puzzles at your level.' }); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); } });
+  const road = () => startPuzzles({ random: true, title: 'Random puzzles', why: 'Positions from titled players\' games, at your level.' });
+  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); } });
   box.append(map.el);
   const side = h('div', { class: 'train-side' });
   box.append(side);
@@ -103,7 +110,7 @@ export async function renderTrain(sub) {
   side.append(grid);
   side.append(planCard(user));
   side.append(themesCard());
-  side.append(h('p', { class: 'fine', text: 'Puzzles come from the free Lichess puzzle database (CC0): real positions from real games, checked by Stockfish.' }));
+  side.append(h('p', { class: 'fine', text: 'Puzzles come from the free Lichess puzzle database (CC0): real positions from games with titled players, picked with Stockfish so the answer isn\'t the first move you\'d think of. Mate in 1 and free pieces only come up when you choose them as a theme.' }));
   map.start();
   cheer();
 }
@@ -159,7 +166,7 @@ async function renderSub(box, sub, user) {
     const weak = T.plan.slice(0, 4).map((p) => p.theme);
     const spots = mySpots({ phase: P.phase, attack: P.attack });
     const list = h('div', { class: 'practice-list' });
-    list.append(choice(`${P.title} puzzles`, 'Thousands of puzzles at your level.', () => startPuzzles({ phase: P.tag || null, themes: P.themes || null, title: `${P.title} puzzles`, why: P.lead, random: true }), true, 'all'));
+    list.append(choice(`${P.title} puzzles`, 'From titled players\' games, at your level.', () => startPuzzles({ phase: P.tag || null, themes: P.themes || null, title: `${P.title} puzzles`, why: P.lead, random: true }), true, 'all'));
     if (T.report && weak.length) list.append(choice(`${P.title}: my weak spots`, `${P.title} puzzles that also train ${T.plan.slice(0, 2).map((p) => p.name.toLowerCase()).join(' and ')}.`, () => startPuzzles({ phase: P.tag || null, themes: P.attack ? P.themes : weak, title: `${P.title}: my weak spots`, why: 'Picked from your 50-game check.', random: true }), false, 'weak'));
     list.append(choice(`From my games (${spots.length})`, spots.length ? `${P.title} positions from your own games where you missed the best move.` : hasSpots() ? 'No positions like this in your last games yet.' : 'Needs your 50-game check first.', () => (spots.length ? startGamePuzzles({ phase: P.phase, attack: P.attack, title: `${P.title}: from my games` }) : renderTrain('check')), false, 'mine'));
     box.append(list);
@@ -336,7 +343,7 @@ export function startGamePuzzles({ phase = null, attack = false, tags = null, un
   if (!pool.length) { renderTrain(hasSpots() ? 'mygames' : 'check'); return; }
   // new positions first, then the ones you missed, then ones you already solved
   const rank = (s) => (!done[key(s)] ? 0 : done[key(s)] === 2 ? 1 : 2);
-  const use = pool.map((s) => ({ s, r: rank(s) + Math.random() * 0.9 })).sort((a, b) => a.r - b.r).slice(0, n).map((x) => x.s);
+  const use = pool.map((s) => ({ s, r: rank(s) + (hash(key(s)) % 1000) / 1100 })).sort((a, b) => a.r - b.r).slice(0, n).map((x) => x.s);
   openPz(title, 'Real positions from your own games. Find the move you missed.', true);
   T.mode = 'gp';
   T.gset = { list: use, idx: 0, title, solvedClean: 0, results: [], opts: { phase, attack, tags, unsolved, title, n } };
@@ -398,10 +405,10 @@ function gpActions() {
   if (!G) return;
   if (G.done) {
     const last = T.gset.idx >= T.gset.list.length - 1;
-    setActions([[last ? 'Finish' : 'Next puzzle', () => (last ? gpFinish() : loadGamePuzzle(T.gset.idx + 1)), 'primary go'], G.shown ? ['Try it now', () => loadGamePuzzle(T.gset.idx, 4)] : T.gset.results[T.gset.idx] === 'D' ? null : ['Replay', () => loadGamePuzzle(T.gset.idx)], ['Show the line', gpShowLine, '', 'eye']]);
+    setActions([[last ? 'Finish' : 'Next puzzle', () => questFirst(() => (last ? gpFinish() : loadGamePuzzle(T.gset.idx + 1))), 'primary go'], G.shown ? ['Try it now', () => loadGamePuzzle(T.gset.idx, 4)] : T.gset.results[T.gset.idx] === 'D' ? null : ['Replay', () => loadGamePuzzle(T.gset.idx)], ['Show the line', gpShowLine, '', 'eye']]);
     return;
   }
-  setActions([['Hint', gpHint, '', 'bulb'], prevAction(), ['Show answer', gpShowAnswer, 'ghost', 'eye'], ['Skip', () => gpNext(), 'ghost', 'skip']]);
+  setActions([[askLabel(heroRank(T.stats)), gpHint, 'ask', 'bulb'], prevAction(), ['Show answer', gpShowAnswer, 'ghost', 'eye'], ['Skip', () => gpNext(), 'ghost', 'skip']]);
 }
 
 async function onGamePuzzleMove(from, to, promotion) {
@@ -434,7 +441,7 @@ async function onGamePuzzleMove(from, to, promotion) {
     const reply = (G.lines.find((l) => l.uci === u) || {}).pv;
     const rep = reply && reply[1] ? reply[1] : G.reply;
     const repText = rep ? ` They would answer ${PMu(c.fen(), rep)}.` : '';
-    setMsg(`${cap(plainMove(mv.san))} isn't the best here.${repText} ${G.mistakes >= 2 ? 'Try "Hint".' : 'Look again: checks, captures, threats.'}`, 'bad');
+    setMsg(`${cap(plainMove(mv.san))} isn't the best here.${repText} ${G.mistakes >= 2 ? `Try "${askLabel(heroRank(T.stats))}".` : 'Look again: checks, captures, threats.'}`, 'bad');
     setTimeout(() => { if (T.gp === G && !G.done) draw({ fen: G.fen, lastMove: T.prev && T.prev.after === G.fen ? { from: T.prev.from, to: T.prev.to } : null, movable: true }); }, 1100);
     return;
   }
@@ -499,7 +506,7 @@ function gpHint() {
   stage.mood('wink', 2600);
   const u = G.lines[0].uci;
   const pc = new Chess(G.fen).get(u.slice(0, 2));
-  if (level === 1) { draw({ fen: G.fen, lastMove: { from: u.slice(0, 2), to: u.slice(0, 2) }, movable: true }); setMsg(`Hint: look at your ${NAMES[pc.type]} on ${u.slice(0, 2)}.${G.lines[0].mate ? ' It leads to checkmate.' : ''} ${cap(openMedal(G))} is now the best you can get.`); }
+  if (level === 1) { draw({ fen: G.fen, lastMove: { from: u.slice(0, 2), to: u.slice(0, 2) }, movable: true }); setMsg(`Bram says: look at your ${NAMES[pc.type]} on ${u.slice(0, 2)}.${G.lines[0].mate ? ' It leads to checkmate.' : ''} ${cap(openMedal(G))} is now the best you can get.`); }
   else { draw({ fen: G.fen, arrows: [{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'best' }], movable: true }); setMsg(`Play ${PMu(G.fen, u)} (the green arrow).`); }
 }
 
@@ -612,7 +619,7 @@ function themesCard() {
   const card = h('section', { class: 'card' });
   card.append(h('h3', { class: 'card-title', text: 'Puzzles by theme' }));
   const grid = h('div', { class: 'theme-grid' });
-  const order = ['hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'mateIn1', 'mateIn2', 'mateIn3', 'backRankMate', 'defensiveMove', 'trappedPiece', 'sacrifice', 'deflection', 'attraction', 'capturingDefender', 'intermezzo', 'quietMove', 'kingsideAttack', 'attackingF2F7', 'exposedKing', 'crushing', 'equality', 'advancedPawn', 'promotion', 'endgame', 'rookEndgame', 'pawnEndgame', 'opening', 'zugzwang', 'smotheredMate', 'doubleCheck', 'xRayAttack', 'clearance', 'interference'];
+  const order = ['hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'mateIn1', 'mateIn2', 'mateIn3', 'backRankMate', 'defensiveMove', 'trappedPiece', 'sacrifice', 'deflection', 'attraction', 'capturingDefender', 'intermezzo', 'quietMove', 'kingsideAttack', 'attackingF2F7', 'exposedKing', 'crushing', 'advancedPawn', 'promotion', 'endgame', 'rookEndgame', 'pawnEndgame', 'opening', 'zugzwang', 'smotheredMate', 'doubleCheck', 'xRayAttack', 'clearance', 'interference'];
   const SHOW = 8;
   order.forEach((th, k) => {
     const info = THEME_INFO[th];
@@ -686,7 +693,9 @@ async function lossesCard(user) {
 function openPz(title, sub, game = false) {
   if (document.body.dataset.screen === 'train') T.returnSub = T.sub || null;
   api.stopOthers();
+  const was = document.body.dataset.screen;
   api.show('pz');
+  if (was !== 'pz') openFrom($('pz'));
   ensureBoard();
   closeParty();
   document.body.dataset.pz = game ? 'game' : 'board'; // the full game look for puzzles, a calmer one for openings and play
@@ -758,18 +767,38 @@ function setActions(list) {
   for (const [text, fn, cls, ic, img] of shown) box.append(h('button', { class: 'btn ' + (cls || ''), attrs: { type: 'button' }, on: { click: fn } }, ic ? icon(ic) : null, h('span', { text }), img ? h('img', { class: 'took', attrs: { src: img, alt: 'They took this piece' } }) : null));
 }
 
-function draw({ fen, lastMove = null, arrows = [], movable = true, orientation, taken = null }) {
+function draw({ fen, lastMove = null, arrows = [], movable = true, orientation, taken = null, slow = false }) {
   const b = ensureBoard();
   if (orientation) b.setOrientation(orientation === 'w' ? 'white' : 'black');
   let check = null;
   try { const c = new Chess(fen); if (c.inCheck()) check = c.findPiece({ type: 'k', color: c.turn() })[0] || null; } catch { /* ignore */ }
   T.replay = (T.replay || 0) + 1;
+  const before = b.fen, moved = b.fen && b.fen !== fen && lastMove && lastMove.from !== lastMove.to;
+  if (b.fen !== fen) b.fx.clear();
+  if (moved && slow) b.fx.slow(lastMove.to);
   b.set({ fen, lastMove, arrows, movable, check, taken });
+  if (!moved) return;
+  const on = b.pieceOn(lastMove.to) && new Chess(fen).get(lastMove.to);
+  if (on) {
+    b.fx.land(lastMove.to, on.type);
+    const was = new Chess(before), piece = was.get(lastMove.from), long = Math.hypot(lastMove.from.charCodeAt(0) - lastMove.to.charCodeAt(0), lastMove.from[1] - lastMove.to[1]);
+    if (piece && piece.type === 'p' && on.type !== 'p') b.fx.promote(lastMove.to);
+    if (piece && was.get(lastMove.to) && long >= 4) b.fx.trail(lastMove.from, lastMove.to, 'blade');
+    else if (piece && T.run && piece.color === T.run.color && T.mode === 'puzzle' && !T.set.replay && streakNow() >= 5) b.fx.trail(lastMove.from, lastMove.to, 'spark');
+  }
+  if (check) { if (new Chess(fen).isCheckmate()) b.fx.mate(check, matedBy(fen, check, lastMove.to)); else b.fx.check(check); }
+}
+
+/** Which piece gives the mate: the one that moved, unless it only opened the way for another. */
+function matedBy(fen, king, moved) {
+  const c = new Chess(fen), by = c.attackers(king, c.turn() === 'w' ? 'b' : 'w');
+  const sq = by.includes(moved) || !by.length ? moved : by[0];
+  return { sq, type: c.get(sq).type };
 }
 
 /** The board answers back: a shake for a wrong move, a pop of colour on the square for a right one. */
-function shake() { const el = $('pz-board'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
-function pop(sq, n = 8) { const c = board.squareCentre(sq); burst(c.x, c.y, n, c.size * 1.1); }
+function shake() { board.fx.dim(); const el = $('pz-board'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+function pop(sq, n = 8) { if (still()) return; const c = board.squareCentre(sq); burst(c.x, c.y, n, c.size * 1.1); }
 const streakNow = () => T.stats.streak || 0;
 function bar() {
   const S = T.mode === 'gp' ? T.gset : T.set;
@@ -792,14 +821,17 @@ function earnPiece(source, medal, sq) {
   if (got.isNew) S.placed = (S.placed || 0) + 1; else if (got.better) { S.improved = (S.improved || 0) + 1; if (got.medal === 'D') addFeat(T.stats, 'polished'); }
   saveStats(T.stats);
   bar();
+  if (clean) board.fx.glint(sq);
   stage.mood(clean ? 'star' : medal === 'K' ? 'think' : 'cool', 2600);
   const idx = S.idx;
-  stage.award(T.stats, got, board.squareCentre(sq)).then(() => {
+  board.fx.busy.then(() => stage.award(T.stats, got, board.squareCentre(sq))).then(() => {
     cheer();
     if (document.body.dataset.screen !== 'pz' || (T.set !== S && T.gset !== S)) return;
     if (got.worldDone && S.idx === idx) worldParty(got.world, worldQuality(T.stats, got.world), { onNext: () => api.show('train'), onStay: () => { stage.scene(T.stats); } });
+    else if (S.idx === idx && waitingQuest(T.stats) && !questsOf(T.stats).now.took) setTimeout(() => { if (S.idx === idx && ['puzzle', 'gp'].includes(T.mode) && document.body.dataset.screen === 'pz' && !document.querySelector('.party')) $('pz-actions').querySelector('.go')?.click(); }, 1100);
     else if (S.idx === idx && clean && streakNow() >= 3 && T.mode === 'puzzle') stage.mood('cool', 2500);
   });
+  if (got.isNew && !got.worldDone && meet(T.stats)) saveStats(T.stats); // someone is waiting further on: see questFirst
   const name = MEDALS[got.medal].name;
   return got.isNew ? `${cap(name)} piece.` : got.better ? `Your piece went from ${MEDALS[got.old].name} to ${name}.` : got.medal === 'D' ? 'Still a diamond piece.' : `Your piece stays ${name}.`;
 }
@@ -849,6 +881,7 @@ function onMove(from, to, promotion) {
   if (T.mode === 'opening') return onOpeningMove(from, to, promotion);
   if (T.mode === 'play') return onPlayMove(from, to, promotion);
   if (T.mode === 'gp') return onGamePuzzleMove(from, to, promotion);
+  if (T.mode === 'quest') return onQuestMove(from, to, promotion);
   return undefined;
 }
 
@@ -863,6 +896,11 @@ export async function startPuzzles({ theme = null, themes = null, phase = null, 
   if (job !== T.job) return;
   if (!T.stats.games && api.myRating()) { T.stats.rating = api.myRating(); saveStats(T.stats); } // start at your real rating
   const rating = T.stats.games >= 10 ? T.stats.rating : myRating();
+  // first the puzzles that are still waiting for you in this set, then new ones behind them
+  const waiting = waitingFor(T.stats, title).filter((w) => !(w.id in T.stats.done));
+  let kept;
+  try { kept = (await findPuzzles(waiting)).filter(Boolean).slice(0, n); } catch { kept = []; }
+  if (job !== T.job) return;
   let set = [];
   if (mixed && T.plan.length) {
     // a mix of your top plan themes: 4 + 3 + 2 + 1
@@ -870,9 +908,12 @@ export async function startPuzzles({ theme = null, themes = null, phase = null, 
     const seen = new Set();
     T.plan.slice(0, 4).forEach((p, k) => { for (const x of pickPuzzles(all, { theme: p.theme, rating, n: counts[k] + 3, done: T.stats.done })) if (!seen.has(x.id) && set.filter((y) => y._theme === p.theme).length < counts[k]) { seen.add(x.id); set.push({ ...x, _theme: p.theme }); } });
   } else set = pickPuzzles(all, { theme, themes, phase, opening, rating, n, done: T.stats.done, random, spread: random ? 250 : 150 });
+  set = kept.concat(set.filter((p) => !kept.some((k) => k.id === p.id))).slice(0, n);
   if (!set.length) { setMsg('No puzzles found for that. Try another theme.', 'error'); return; }
   T.mode = 'puzzle';
-  T.set = { list: set, idx: 0, title, theme, themes, phase, opening, random, why, solvedClean: 0, results: [] };
+  T.set = { list: set, idx: 0, title, theme, themes, phase, opening, random, why, solvedClean: 0, results: [], waiting: set.map((p) => waiting.find((w) => w.id === p.id) || { id: p.id, rating: p.rating, m: 0 }) };
+  keepWaiting(T.stats, title, T.set.waiting);
+  saveStats(T.stats);
   loadPuzzle(0);
 }
 
@@ -882,8 +923,8 @@ function loadPuzzle(k, base = 0) {
   const S = T.set;
   S.idx = k;
   const p = S.list[k];
-  const run = new PuzzleRun(p);
-  run.base = base;
+  const run = new PuzzleRun(p), wait = S.waiting && S.waiting.find((w) => w.id === p.id);
+  run.base = Math.max(base, wait ? wait.m : 0); // wrong moves from before you left still count
   T.run = run;
   T.hintArrow = [];
   T.prev = null;
@@ -891,6 +932,7 @@ function loadPuzzle(k, base = 0) {
   stage.scene(T.stats, S.slots ? S.slots[k] : S.at && S.at[k] != null ? S.at[k] : -1);
   stage.mood('idle');
   bar();
+  stage.skulls(p.rating);
   $('pz-count').textContent = `${k + 1} of ${S.list.length}`;
   const start = new Chess(p.fen);
   const setup = { from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4) };
@@ -906,7 +948,7 @@ function loadPuzzle(k, base = 0) {
     play(pv && pv.captured ? 'capture' : 'move');
     stage.mood(pv && pv.captured ? 'shock' : 'think', 1800);
     const opp = PMu(p.fen, p.moves[0]);
-    setMsg(`${theyDid(pv, opp)}. Find the best move for ${run.color === 'w' ? 'White' : 'Black'}.`);
+    setMsg(`${theyDid(pv, opp)}. Find the best move for ${run.color === 'w' ? 'White' : 'Black'}.${wait && wait.m && !base ? ` You have ${wait.m} wrong move${wait.m === 1 ? '' : 's'} here from before.` : ''}`);
     puzzleActions();
   }, 700);
 }
@@ -916,10 +958,10 @@ function puzzleActions() {
   if (!run) return;
   if (run.done) {
     const last = T.set.idx >= T.set.list.length - 1;
-    setActions([[last ? 'Finish' : 'Next puzzle', () => (last ? finishSet() : loadPuzzle(T.set.idx + 1)), 'primary go'], run.shown ? ['Try it now', () => loadPuzzle(T.set.idx, 4)] : T.set.results[T.set.idx] === 'D' ? null : ['Replay', () => loadPuzzle(T.set.idx)], ['Explain', explainSolution, '', 'bulb'], COACH_CHAT_ON ? ['Talk to coach', () => $('pz-chat-input').focus()] : null]);
+    setActions([[last ? 'Finish' : 'Next puzzle', () => questFirst(() => (last ? finishSet() : loadPuzzle(T.set.idx + 1))), 'primary go'], run.shown ? ['Try it now', () => loadPuzzle(T.set.idx, 4)] : T.set.results[T.set.idx] === 'D' ? null : ['Replay', () => loadPuzzle(T.set.idx)], ['Explain', explainSolution, '', 'bulb'], COACH_CHAT_ON ? ['Talk to coach', () => $('pz-chat-input').focus()] : null]);
     return;
   }
-  setActions([['Hint', puzzleHint, '', 'bulb'], prevAction(), ['Show answer', showAnswer, 'ghost', 'eye'], ['Skip', () => skipPuzzle(), 'ghost', 'skip']]);
+  setActions([[askLabel(heroRank(T.stats)), puzzleHint, 'ask', 'bulb'], prevAction(), ['Show answer', showAnswer, 'ghost', 'eye'], ['Skip', () => skipPuzzle(), 'ghost', 'skip']]);
 }
 
 function onPuzzleMove(from, to, promotion) {
@@ -929,13 +971,14 @@ function onPuzzleMove(from, to, promotion) {
   const res = run.tryMove(from, to, promotion || 'q');
   if (res.illegal) return;
   if (!res.ok) {
+    noteRun(run);
     play('bad');
     shake();
     stage.mood(run.mistakes >= 3 ? 'sad' : run.mistakes === 2 ? 'shock' : 'oops', 2200);
     const mv = res.move;
     draw({ fen: mv.after, lastMove: { from: mv.from, to: mv.to }, movable: false });
     const tried = plainMove(mv.san);
-    setMsg(`${quip('bad')} ${cap(tried)} isn't it. ${run.mistakes >= 2 ? 'Try "Hint" if you\'re stuck.' : 'Look again: checks, captures, threats.'}`, 'bad');
+    setMsg(`${quip('bad')} ${cap(tried)} isn't it. ${run.mistakes >= 2 ? `Try "${askLabel(heroRank(T.stats))}" if you\'re stuck.` : 'Look again: checks, captures, threats.'}`, 'bad');
     setTimeout(() => { if (T.run === run && !run.done) draw({ fen: fenBefore, lastMove: T.prev && T.prev.after === fenBefore ? { from: T.prev.from, to: T.prev.to } : null, movable: true }); }, 900);
     T.lastWrong = uciOf(mv);
     return;
@@ -949,16 +992,34 @@ function onPuzzleMove(from, to, promotion) {
   T.prev = null;
   setTimeout(() => {
     if (T.run !== run) return;
-    if (res.reply) { draw({ fen: run.fen, lastMove: { from: res.reply.from, to: res.reply.to }, movable: true }); play(soundForMove(res.reply)); const pv = setPrev(res.move.after, uciOf(res.reply)); if (pv && pv.captured) stage.mood('shock', 1500); setMsg(`${theyDid(pv, plainMove(res.reply.san), 'answer')}. What now?`); }
+    if (res.reply) { draw({ fen: run.fen, lastMove: { from: res.reply.from, to: res.reply.to }, movable: true }); play(soundForMove(res.reply)); const pv = setPrev(res.move.after, uciOf(res.reply)); if (pv && pv.captured) stage.mood('shock', 1500); if (gaveUp(res)) board.fx.ghost(res.reply.to, `pieces/${res.move.color}${res.reply.captured.toUpperCase()}.svg`); setMsg(`${theyDid(pv, plainMove(res.reply.san), 'answer')}. What now?`); }
     puzzleActions();
   }, 650);
 }
 
+/** Remember the wrong moves on this puzzle, in case you leave; or that it's no longer waiting. */
+function noteRun(run, over = false) {
+  const S = T.set;
+  if (!S || !S.waiting) return;
+  const w = S.waiting.find((x) => x.id === run.p.id);
+  if (!w) return;
+  if (over) S.waiting = S.waiting.filter((x) => x !== w); else w.m = wrongMoves(run);
+  keepWaiting(T.stats, S.title, S.waiting);
+  saveStats(T.stats);
+}
+
+/** You let them take the piece you just moved, for less than it's worth, and it was the right move. */
+function gaveUp(res) {
+  const worth = { p: 1, n: 3, b: 3, r: 5, q: 9 }, r = res.reply;
+  return !!(r && r.captured && r.to === res.move.to && worth[r.captured] - (worth[res.move.captured] || 0) >= 2);
+}
+
 function puzzleSolved(res) {
   const run = T.run;
-  draw({ fen: run.fen, lastMove: { from: res.move.from, to: res.move.to }, movable: false });
+  draw({ fen: run.fen, lastMove: { from: res.move.from, to: res.move.to }, movable: false, slow: hardOne(run) });
   const S = T.set;
-  const r = first(S) ? recordResult(T.stats, run.p, { solved: true, mistakes: run.mistakes, hints: run.hints }) : { change: 0, clean: false };
+  noteRun(run, true);
+  const r = first(S) ? recordResult(T.stats, run.p, { solved: true, mistakes: run.mistakes + (run.base || 0), hints: run.hints }) : { change: 0, clean: false };
   if (r.clean) S.solvedClean++;
   play('good');
   T.prev = null;
@@ -968,6 +1029,8 @@ function puzzleSolved(res) {
   say(r.clean ? 'Well done.' : 'Solved.');
   puzzleActions();
 }
+/** A puzzle worth a slow last move: a quick look misses the idea, or it's well above your rating. */
+const hardOne = (run) => run.p.deep || run.p.rating >= T.stats.rating + 150;
 /** Only the first go at a puzzle counts for your rating and streak. */
 function first(S) {
   if (S.replay || (S.counted = S.counted || [])[S.idx]) return false;
@@ -990,11 +1053,12 @@ function puzzleHint() {
   const h1 = run.hint(level);
   if (!h1) return;
   run.hints = run.helps;
+  noteRun(run);
   stage.mood('wink', 2600);
   if (level === 1) {
     const th = (T.set && T.set.theme && run.p.themes.includes(T.set.theme) ? T.set.theme : null) || run.p.themes.find((t) => THEME_INFO[t] && !['middlegame', 'endgame', 'opening', 'short', 'long', 'crushing', 'advantage', 'equality'].includes(t));
     draw({ fen: run.fen, lastMove: { from: h1.from, to: h1.from }, movable: true });
-    setMsg(`Hint: look at your ${NAMES[h1.piece] || 'piece'} on ${h1.from}.${th ? ` Idea: ${THEME_INFO[th].name.toLowerCase()}.` : ''} ${cap(openMedal(run))} is now the best you can get.`);
+    setMsg(`Bram says: look at your ${NAMES[h1.piece] || 'piece'} on ${h1.from}.${th ? ` Idea: ${THEME_INFO[th].name.toLowerCase()}.` : ''} ${cap(openMedal(run))} is now the best you can get.`);
   } else {
     draw({ fen: run.fen, arrows: [{ from: h1.from, to: h1.to, color: 'best' }], movable: true });
     setMsg(`Play ${PMu(run.fen, run.expected)} (the green arrow).`);
@@ -1015,6 +1079,7 @@ function showAnswer() {
     steps.push(plainMove(r.move.san) + (r.reply ? `, they play ${plainMove(r.reply.san)}` : ''));
     void fen0;
   }
+  noteRun(run, true);
   if (first(T.set)) recordResult(T.stats, run.p, { solved: false });
   saveStats(T.stats);
   T.prev = null;
@@ -1028,7 +1093,7 @@ function showAnswer() {
 
 function skipPuzzle() {
   const run = T.run;
-  if (run && !run.done) { if (first(T.set)) recordResult(T.stats, run.p, { solved: false }); saveStats(T.stats); if (!T.set.results[T.set.idx]) T.set.results[T.set.idx] = 'x'; }
+  if (run && !run.done) { noteRun(run, true); if (first(T.set)) recordResult(T.stats, run.p, { solved: false }); saveStats(T.stats); if (!T.set.results[T.set.idx]) T.set.results[T.set.idx] = 'x'; }
   if (T.set.idx >= T.set.list.length - 1) finishSet(); else loadPuzzle(T.set.idx + 1);
 }
 
@@ -1049,6 +1114,139 @@ function finishParty(S, again, rating) {
   // pieces of this set that could still become diamond
   const rest = (S.at || []).filter((i) => i != null && roadOf(T.stats).q[i] !== 'D');
   setParty({ results, rating, title: S.title, replay: !!S.replay, placed: S.placed || 0, improved: S.improved || 0, rest: rest.length, onRest: () => replayPieces(rest, S.title), onAgain: again, onRoad: () => { T.returnSub = null; api.show('train'); } });
+}
+
+// ----- side quests -----
+/** Someone on the road wants a word? Then that comes first; after it, next() carries on where you were. */
+function questFirst(next) {
+  const q = waitingQuest(T.stats);
+  if (!q) return next();
+  if (questsOf(T.stats).now.took) return startQuest(q, next);
+  return questOffer(T.stats, q, { onTake: () => { saveStats(T.stats); startQuest(q, next); }, onGone: () => { saveStats(T.stats); next(); } });
+}
+
+function startQuest(q, next) {
+  const from = { mode: T.mode, run: T.run, gp: T.gp };
+  openPz(q.who, '', true);
+  T.mode = 'quest';
+  T.gp = null;
+  T.quest = { q, p: questPuzzle(q), next: () => { T.quest = null; T.mode = from.mode; T.run = null; T.gp = null; if (from.mode) stage.scene(T.stats); next(); }, helps: {} };
+  document.querySelector('.party')?.remove();
+  stage.quest(T.stats, q, { onLeave: leaveQuest });
+  resetQuest(true);
+}
+
+/** Back to the position as you were given it. Try as often as you like. */
+function resetQuest(first = false) {
+  const Q = T.quest, run = new PuzzleRun(Q.p), p = Q.p;
+  T.run = run;
+  T.prev = null;
+  run.last = { from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4) };
+  const side = run.color === 'w' ? 'White' : 'Black', tries = questsOf(T.stats).now.tries;
+  const go = () => {
+    if (T.run !== run) return;
+    draw({ fen: run.fen, lastMove: run.last, movable: true });
+    const pv = setPrev(p.fen, p.moves[0]);
+    if (first) play(pv && pv.captured ? 'capture' : 'move');
+    stage.mood('think', 1800);
+    setMsg(`${theyDid(pv, PMu(p.fen, p.moves[0]))}. You play ${side}. ${tries && first ? `You've tried ${tries} ${tries === 1 ? 'time' : 'times'}.` : `${goalText(Q.q)}.`}`);
+    questActions();
+  };
+  if (!first) return go();
+  draw({ fen: p.fen, orientation: run.color, movable: false });
+  setMsg(`${Q.q.who}: "It's all here, the way we left it."`);
+  setActions([]);
+  return setTimeout(go, 900);
+}
+
+function questActions() {
+  const run = T.run;
+  if (T.mode !== 'quest' || !run) return;
+  if (run.lost) { setActions([['Start again', () => resetQuest(), 'primary go', 'replay'], [askLabel(heroRank(T.stats)), () => { resetQuest(); questHelp(); }, 'ask', 'bulb']]); return; }
+  setActions([[askLabel(heroRank(T.stats)), questHelp, 'ask', 'bulb'], prevAction(), ['Reset', () => resetQuest(), 'ghost', 'replay'], ['Leave', leaveQuest, 'ghost', 'cross']]);
+}
+
+function leaveQuest() {
+  const Q = T.quest;
+  if (!Q || (T.run && T.run.done)) return;
+  questLeave(T.stats, Q.q, { onStay: () => {}, onGone: () => { saveStats(T.stats); Q.next(); } });
+}
+
+/** Bram helps, but doesn't give the move away: first what kind of move, then which piece. */
+function questHelp() {
+  const Q = T.quest, run = T.run;
+  if (!Q || !run || run.done || run.lost || run.wait) return;
+  const n = Q.helps[run.step] = Math.min(2, (Q.helps[run.step] || 0) + 1);
+  stage.mood('wink', 3200);
+  const u = run.expected;
+  if (n === 2) draw({ fen: run.fen, lastMove: { from: u.slice(0, 2), to: u.slice(0, 2) }, movable: true });
+  setMsg(advice(heroRank(T.stats), run.chess, u, n));
+}
+
+async function onQuestMove(from, to, promotion) {
+  const Q = T.quest, run = T.run;
+  if (!Q || !run || run.done || run.lost) return;
+  const fen0 = run.fen, res = run.tryMove(from, to, promotion || 'q');
+  if (res.illegal) return;
+  if (res.ok) {
+    if (!res.solved) play(soundForMove(res.move));
+    if (res.solved) { questSolved(res); return; }
+    draw({ fen: res.move.after, lastMove: { from: res.move.from, to: res.move.to }, movable: false });
+    setMsg(`${quip('good')} ${cap(plainMove(res.move.san))}.`, 'good');
+    stage.mood('happy', 1500);
+    pop(res.move.to);
+    T.prev = null;
+    run.wait = true;
+    setTimeout(() => {
+      if (T.run !== run) return;
+      run.wait = false;
+      run.last = { from: res.reply.from, to: res.reply.to };
+      draw({ fen: run.fen, lastMove: run.last, movable: true });
+      play(soundForMove(res.reply));
+      const pv = setPrev(res.move.after, uciOf(res.reply));
+      if (gaveUp(res)) board.fx.ghost(res.reply.to, `pieces/${res.move.color}${res.reply.captured.toUpperCase()}.svg`);
+      setMsg(`${theyDid(pv, plainMove(res.reply.san), 'answer')}. What now?`);
+      questActions();
+    }, 750);
+    return;
+  }
+  // a wrong move stays on the board, so you can see what's wrong with it
+  run.lost = true;
+  questsOf(T.stats).now.tries++;
+  saveStats(T.stats);
+  const mv = res.move, told = `${cap(plainMove(mv.san))} lets it slip.`;
+  T.prev = null;
+  draw({ fen: mv.after, lastMove: { from: mv.from, to: mv.to }, movable: false });
+  play('bad');
+  shake();
+  stage.mood(questsOf(T.stats).now.tries % 4 === 0 ? 'sad' : 'oops', 2600);
+  setMsg(`${told} Start again: ${Q.q.who} has time.`, 'bad');
+  questActions();
+  try {
+    const r = await evalPosition(fen0, [uciOf(mv)], mv.after, settings().level, { multipv: 1, spec: { depth: 12, movetime: 900 } });
+    const u = r.lines[0] && r.lines[0].pv[0];
+    if (!u || T.run !== run || document.body.dataset.screen !== 'pz') return;
+    draw({ fen: mv.after, lastMove: { from: mv.from, to: mv.to }, arrows: [{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'threat' }], movable: false });
+    setMsg(`${told} They answer ${PMu(mv.after, u)}. Start again: ${Q.q.who} has time.`, 'bad');
+  } catch { /* without the answer it still says it was wrong */ }
+}
+
+function questSolved(res) {
+  const Q = T.quest, run = T.run;
+  draw({ fen: run.fen, lastMove: { from: res.move.from, to: res.move.to }, movable: false, slow: Q.q.skulls >= 3 });
+  T.prev = null;
+  setActions([]);
+  setMsg(res.mate ? 'Checkmate. That\'s the quest done.' : 'That\'s it. The quest is done.', 'good');
+  stage.mood('star', 4000);
+  play('good');
+  board.fx.glint(res.move.to);
+  winQuest(T.stats); // the reward is yours from here on, even if you close the app now
+  saveStats(T.stats);
+  board.fx.busy.then(() => new Promise((r) => setTimeout(r, 900))).then(() => {
+    if (T.run !== run) return;
+    if (document.body.dataset.screen !== 'pz') { T.quest = null; T.mode = null; return; }
+    questWon(T.stats, Q.q, { rank: heroRank(T.stats), onChange: () => saveStats(T.stats), onDone: () => { Q.next(); cheer(); } });
+  });
 }
 
 /** Explain the puzzle's solution in words, straight from the Lichess solution (checked by Stockfish). */

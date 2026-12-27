@@ -78,7 +78,7 @@ export const PHASE_THEMES = [[['opening', 1], ['attackingF2F7', 0.6]], [['middle
 
 let INDEX = null;
 const BANDS_CACHE = new Map();
-const PACK = '?p=36'; // change with the puzzle files, so phones don't keep the old ones
+const PACK = '?p=40'; // change with the puzzle files, so phones don't keep the old ones
 
 export async function loadIndex(base = 'data/puzzles/') {
   if (INDEX) return INDEX;
@@ -104,27 +104,33 @@ export async function loadPuzzles(rating, base = 'data/puzzles/') {
   return out;
 }
 
-async function loadBand(b, idx, base) {
-  if (!BANDS_CACHE.has(b)) {
-    const r = await fetch(`${base}band-${b}.json${PACK}`);
+/** file 'band' is what you're given to solve; 'old' keeps puzzles from earlier versions, only for playing them again. */
+async function loadBand(b, idx, base, file = 'band') {
+  const key = file + b;
+  if (!BANDS_CACHE.has(key)) {
+    const r = await fetch(`${base}${file}-${b}.json${PACK}`);
     if (!r.ok) throw new Error('Could not load the puzzles. Check your connection and try again.');
     const j = await r.json();
-    BANDS_CACHE.set(b, j.rows.map((row) => toPuzzle(row, idx)));
+    BANDS_CACHE.set(key, j.rows.map((row) => toPuzzle(row, idx)));
   }
-  return BANDS_CACHE.get(b);
+  return BANDS_CACHE.get(key);
 }
 
 /** Find puzzles again by id. refs: [{ id, rating }] → the puzzles in the same order, null when one is no longer shipped. */
 export async function findPuzzles(refs, base = 'data/puzzles/') {
   const idx = await loadIndex(base);
   const out = [];
-  for (const ref of refs) out.push(ref ? (await loadBand(bandFor(ref.rating, idx.bands), idx, base)).find((p) => p.id === ref.id) || null : null);
+  for (const ref of refs) {
+    let p = null;
+    for (const file of ['band', 'old']) if (ref && !p) p = (await loadBand(bandFor(ref.rating, idx.bands), idx, base, file)).find((x) => x.id === ref.id) || null;
+    out.push(p);
+  }
   return out;
 }
 
 export function toPuzzle(row, idx) {
-  const [id, fen, moves, rating, themeIdx, openIdx, obvious] = row;
-  return { id, fen, moves: moves.split(' '), rating, themes: themeIdx.map((i) => idx.themes[i]), opening: openIdx >= 0 ? idx.openings[openIdx] : null, obvious: !!obvious };
+  const [id, fen, moves, rating, themeIdx, openIdx, flag] = row;
+  return { id, fen, moves: moves.split(' '), rating, themes: themeIdx.map((i) => idx.themes[i]), opening: openIdx >= 0 ? idx.openings[openIdx] : null, obvious: flag === 1, deep: flag === 2 };
 }
 
 /** The training plan: which puzzle themes match your mistakes, and why, in plain words. */
@@ -177,8 +183,8 @@ export function topHabits(report, infos) {
 }
 
 /**
- * Pick puzzles for a theme near a rating, the ones you haven't solved first. Puzzles where the opponent's
- * mistake is easy to spot (p.obvious) are only used when a theme has too few others.
+ * Pick puzzles for a theme near a rating, the ones you haven't solved first. Easy ones (p.obvious: a mate in one,
+ * a free piece) are only used when you ask for a theme that has too few others.
  */
 export function pickPuzzles(all, { theme = null, themes = null, phase = null, opening = null, rating = 1200, n = 10, done = {}, spread = 150, random = false } = {}) {
   const fit = all.filter((p) => (!theme || p.themes.includes(theme)) && (!themes || themes.some((t) => p.themes.includes(t)))
@@ -196,7 +202,21 @@ export function pickPuzzles(all, { theme = null, themes = null, phase = null, op
   return keyed.slice(0, n).map((x) => x.p).sort((a, b) => a.rating - b.rating);
 }
 
-function hash(s) { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; }
+// ---------- the puzzles that wait for you ----------
+/**
+ * Every place on the road has its puzzle: once a puzzle is given out it stays there, with the wrong moves you made,
+ * until you solve it, skip it or see the answer. stats.waiting = { set name: [{ id, rating, m: wrong moves so far }] }.
+ */
+export function waitingFor(stats, name) { return ((stats.waiting || {})[name] || []).slice(); }
+export function keepWaiting(stats, name, list) {
+  const w = stats.waiting = stats.waiting || {};
+  delete w[name]; // the newest set goes last
+  if (list.length) w[name] = list;
+  for (const k of Object.keys(w).slice(0, -12)) if (k !== name && k !== ROAD_SET) delete w[k];
+}
+export const ROAD_SET = 'Random puzzles';
+
+export function hash(s) { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; }
 
 /**
  * A puzzle in play. Lichess puzzles start one move early: the first move is the opponent's,

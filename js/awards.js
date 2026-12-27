@@ -4,6 +4,7 @@
 import { h } from './util.js';
 import { homeSvg, HOME_STYLE, BUILDS } from './realm.js';
 import { heroSvg, RANKS, rankAt, nextRankAt } from './hero.js';
+import { bagSection, gearOf, questsOf, questOf } from './quests.js';
 import { PER_WORLD, ROADS, roadOf, buildAt, loosePiece } from './road.js';
 
 const f1 = (n) => Math.round(n * 10) / 10;
@@ -45,7 +46,15 @@ const AWARDS = [
   F('w10', 'Old scores settled', 'Win 10 games against Stockfish', 'G', 'swords', (s) => feats(s).wins || 0, 10),
   F('o1', 'By the book', 'Practise an opening to the end', 'B', 'book', (s) => Object.keys(feats(s).openings || {}).length, 1),
   F('o10', 'The scholar', 'Practise 10 different openings to the end', 'G', 'book', (s) => Object.keys(feats(s).openings || {}).length, 10),
+  F('q1', 'A favour done', 'Finish a side quest', 'B', 'chest', (s) => won(s).length, 1),
+  F('q10', 'Known on the road', 'Finish 10 side quests', 'S', 'chest', (s) => won(s).length, 10),
+  F('q30', 'They ask for you by name', 'Finish 30 side quests', 'G', 'chest', (s) => won(s).length, 30),
+  F('qset', 'Dressed for trouble', 'Wear a reward in all six places', 'S', 'helm', (s) => Object.keys(s.gear || {}).length, 6),
+  F('qs4', 'Four skulls', 'Finish a quest with 4 skulls', 'G', 'skull', (s) => won(s).filter((q) => q.skulls >= 4).length, 1),
+  F('qs5', 'Lightning struck', 'Finish a quest with 5 skulls', 'D', 'skull', (s) => won(s).filter((q) => q.skulls === 5).length, 1),
+  F('qs5all', 'They tell stories about you', 'Finish 5 quests with 5 skulls', 'D', 'skull', (s) => won(s).filter((q) => q.skulls === 5).length, 5),
 ];
+const won = (s) => Object.entries(questsOf(s).log).filter(([, r]) => r === 1).map(([id]) => questOf(id)).filter(Boolean);
 const peak = (s) => (s.games >= 10 ? Math.max(s.peak || 0, s.rating || 0) : 0);
 
 /** Count something that happened: flawless sets, pieces made diamond by replaying, wins, openings (by name). */
@@ -72,7 +81,7 @@ const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
 // ---------- drawing ----------
 const METAL = { B: ['#c98552', '#8a5230', '#5a331d'], S: ['#d3dae0', '#97a2ad', '#59636e'], G: ['#efc873', '#bd8f3b', '#74541d'], D: ['#d3f1fa', '#7fc4dc', '#35748c'], X: ['#4a515c', '#363c46', '#22262d'] };
-const FIELD = { gem: '#24465a', gems: '#24465a', road: '#2b4a43', flame: '#4d2820', boot: '#46382a', target: '#3c2230', again: '#2c3b57', peak: '#2b3f55', swords: '#4b2425', book: '#2f4632' };
+const FIELD = { gem: '#24465a', gems: '#24465a', road: '#2b4a43', flame: '#4d2820', boot: '#46382a', target: '#3c2230', again: '#2c3b57', peak: '#2b3f55', swords: '#4b2425', book: '#2f4632', chest: '#33402f', helm: '#3a3550', skull: '#3b1d1d' };
 const star = (x, y, r, n = 5, k = 0.45) => { let d = ''; for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, q = i % 2 ? r * k : r; d += `${i ? 'L' : 'M'}${f1(x + Math.cos(a) * q)} ${f1(y + Math.sin(a) * q)}`; } return d + 'Z'; };
 const p = (d, c, o) => `<path d="${d}" fill="${c}"${o ? ` opacity="${o}"` : ''}/>`;
 const cut = (x, y, r) => `<g transform="translate(${x} ${y}) scale(${r / 10})">${p('M-6 -7H6L10.5 -2L0 10L-10.5 -2Z', '#8fd3ea')}${p('M-6 -7H6L3.5 -2H-3.500ZM-10.5 -2H-3.500L0 10Z', '#dff6fd')}${p('M10.5 -2H3.500L0 10Z', '#4fa3c2')}</g>`;
@@ -86,6 +95,9 @@ const ART = {
   peak: () => p('M18 88L48 38L58 52L70 30L102 88Z', '#8ba1b3') + p('M70 30L102 88H66L74 60Z', '#5e7486') + p('M70 30L81 50L74 47L70 54L64 45L60 49Z', '#f2f6f8') + p('M48 38L56 50L50 52L46 48L41 51Z', '#f2f6f8') + `<path d="M70 32V14" stroke="#2b2320" stroke-width="2.4"/>` + p('M70 13L86 18L70 24Z', '#c24a41'),
   swords: () => ['', 'translate(120 0) scale(-1 1)'].map((t) => `<g transform="${t}"><g transform="rotate(45 60 58)">${p('M56 74V20L60 11L64 20V74Z', '#aab6c1')}${p('M56 74V20L60 11V74Z', '#e6edf2')}${p('M47 72H73V78H47Z', '#e8c06a')}${p('M57.5 78H62.500V92H57.500Z', '#5b4030')}<circle cx="60" cy="95" r="4" fill="#e8c06a"/></g></g>`).join(''),
   book: () => p('M22 34Q42 26 60 36V86Q42 77 22 84Z', '#efe6d6') + p('M98 34Q78 26 60 36V86Q78 77 98 84Z', '#d3c7b0') + `<path d="M30 43Q42 39 53 44M30 52Q42 48 53 53M30 61Q42 57 53 62" stroke="#8d7f69" stroke-width="2.4" fill="none" stroke-linecap="round"/>` + p('M79 43a6 6 0 0 1 4 10.500q4 5 5 11.500h-18q1 -6.5 5 -11.500a6 6 0 0 1 4 -10.500Z', '#35302a') + p('M18 34L22 34V84Q42 77 60 86Q78 77 98 84V34H102V92Q78 84 60 93Q42 84 18 92Z', '#7a3b34'),
+  chest: () => p('M26 58V48Q28 30 46 30H74Q92 30 94 48V58Z', '#9a7148') + p('M74 30Q92 30 94 48V58H70Q78 44 74 30Z', '#6d4d30') + p('M26 60H94V90H26Z', '#8a643f') + p('M66 60H94V90H26V84H66Z', '#5e4229') + p('M26 55H94V62H26ZM38 30H47V90H38ZM73 30H82V90H73Z', '#e0b45e') + p('M53 54H67V68Q67 75 60 77Q53 75 53 68Z', '#f3d38e') + '<circle cx="60" cy="64" r="3.4" fill="#2b2320"/>',
+  helm: () => p('M36 62Q34 26 60 22Q86 26 84 62L80 90L66 94V66H54V94L40 90Z', '#c3cbd3') + p('M62 22Q86 26 84 62L80 90L66 94V66H62Z', '#8792a0') + p('M34 54H86V63H34Z', '#e8c06a') + p('M57 20H63V54H57Z', '#e8c06a') + p('M60 20Q74 6 92 16Q80 18 76 28Q68 22 60 24Z', '#b5423d'),
+  skull: () => p('M60 22C38 22 30 37 30 52C30 63 36 68 42 71L44 88H76L78 71C84 68 90 63 90 52C90 37 82 22 60 22Z', '#ece5d6') + p('M62 22C82 22 90 37 90 52C90 63 84 68 78 71L76 88H64Q78 58 62 22Z', '#b9b0a0') + p('M39 50Q47 42 55 50Q56 62 47 62Q38 61 39 50ZM81 50Q73 42 65 50Q64 62 73 62Q82 61 81 50Z', '#e8674a') + p('M60 60L55 70H65Z', '#2b1616') + '<path d="M52 76V88M60 76V88M68 76V88" stroke="#2b1616" stroke-width="2.6"/>',
   road: () => p('M46 92Q28 74 58 62Q86 52 62 40Q50 34 58 24L66 24Q62 33 74 39Q102 54 74 66Q52 76 74 92Z', '#8fd3ea') + `<path d="M59 92Q36 74 65 64Q92 54 68 40Q57 34 62 24" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-dasharray="5 4" fill="none"/>` + cut(32, 42, 9) + cut(92, 80, 8),
 };
 let uid = 0;
@@ -108,7 +120,7 @@ export function badgeSvg(a, on = true) {
 function art(markup, cls) { const d = h('div', { class: cls }); d.innerHTML = markup; return d; } // our own drawings only
 
 // ---------- the page ----------
-export function renderAwards(box, stats, { onReplay, onPlay }) {
+export function renderAwards(box, stats, { onReplay, onPlay, onChange = () => {} }) {
   newAwards(stats);
   queue = [];
   document.querySelector('.aw-note')?.remove();
@@ -117,12 +129,14 @@ export function renderAwards(box, stats, { onReplay, onPlay }) {
   const n = roadsDone(stats), rank = rankAt(n), R = RANKS[rank], next = nextRankAt(rank);
   const got = AWARDS.filter((a) => a.get(stats) >= a.need).length + n + diamondRoads(stats);
   box.append(h('section', { class: 'hero-card' },
-    art(heroSvg(rank, { mood: 'cool' }), 'hero-pic'),
+    art(heroSvg(rank, { mood: 'cool', gear: gearOf(stats) }), 'hero-pic'),
     h('div', { class: 'hero-text' }, h('h2', { text: `Bram the ${R.name.toLowerCase()}` }), h('p', { text: `${R.look}.` }),
       next == null ? h('p', { class: 'hero-next', text: 'He started barefoot. Look at him now.' }) : h('p', { class: 'hero-next', text: `${RANKS[rank + 1].name} when you build ${low(buildAt(next - 1).name)}: ${next - n} more ${next - n === 1 ? 'road' : 'roads'}.` }),
       next == null ? null : bar(roadOf(stats).q.length - (rank ? lastAt(rank) * PER_WORLD : 0), (next - lastAt(rank)) * PER_WORLD))));
+  const bag = () => bagSection(stats, { rank, onChange: () => { onChange(); box.querySelector('.hero-pic').innerHTML = heroSvg(rank, { mood: 'cool', gear: gearOf(stats) }); box.querySelector('#bag').replaceWith(bag()); } }); // our own drawings
   // every look he will have
   box.append(h('div', { class: 'ranks', attrs: { 'aria-label': 'His ranks' } }, ...RANKS.map((r, i) => h('div', { class: `rank${i > rank ? ' off' : ''}${i === rank ? ' now' : ''}` }, art(heroSvg(i), 'rank-pic'), h('span', { text: i > rank + 1 ? '?' : r.name })))));
+  box.append(bag());
   const total = AWARDS.length + ROADS * 2;
   box.append(h('div', { class: 'aw-head' }, h('h2', { text: 'Achievements' }), h('span', { text: `${got} of ${total}` })));
   const section = (title, list) => {

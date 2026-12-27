@@ -15,7 +15,7 @@ Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
   (Apache-2.0, vendor/LICENSE-transformers.js.txt), ONNX Runtime Web 1.22 (MIT, vendor/ort/) and phonemizer
   (Apache-2.0) with eSpeak NG data (GPL v3, https://github.com/espeak-ng/espeak-ng).
 - Puzzles: the Lichess puzzle database (https://database.lichess.org/#puzzles), via huggingface.co/datasets/Lichess/chess-puzzles.
-  Public domain (CC0). 51,882 puzzles are included in data/puzzles/.
+  Public domain (CC0). 49,010 puzzles from games with titled players are included (old-*.json: earlier ones, kept so they can be replayed) in data/puzzles/.
 - Accuracy formula: based on the open Lichess accuracy method.
 - Everything else (design, code, coach text): written for this project.
 
@@ -25,4 +25,6 @@ AI chat coach (optional download)
 - Llama 3.2 1B Instruct by Meta, used under the Llama 3.2 Community License. "Built with Llama". The model weights are downloaded by the user's browser from huggingface.co/mlc-ai and are not part of this site. License: https://www.llama.com/llama3_2/license/ . Acceptable use policy: https://www.llama.com/llama3_2/use-policy/
 
 Font (Puzzles screens): Archivo by the Archivo Project Authors, SIL Open Font License 1.1 (fonts/LICENSE-archivo.txt).
-Bram, the puzzle road, the kingdom and the badges: original drawings made for this app (js/hero.js, js/road.js, js/realm.js, js/awards.js).
+Bram, the puzzle road, the kingdom and the badges: original drawings made for this app (js/hero.js, js/road.js, js/realm.js, js/awards.js, js/fx.js, js/finishers.js, js/gear.js, js/folk.js). The side quests, their people and stories: written for this app (js/questbook.js); their 60 positions are Lichess puzzles (CC0).
+
+Map of the continent (data/map/land.webp, js/atlasdata.js): drawn for this app by our own programs (tools/map). No outside artwork.

@@ -578,8 +578,8 @@ main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 /* no text selection on boards (long-press or drag used to paint the coordinates purple) */
 .board, .board-root, .mini-board { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* ---------- v3.2: "What do you want to practise?" ---------- */
-.practice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 16px; }
-@media (min-width: 700px) { .practice-grid { grid-template-columns: 1fr 1fr 1fr; } }
+.practice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0 16px; }
+@media (min-width: 700px) { .practice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .practice-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; padding: 14px; min-height: 112px;
   background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius, 14px); box-shadow: var(--shadow-sm); cursor: pointer; }
 .practice-tile:active { transform: scale(.98); }
