@@ -4,6 +4,10 @@
 import { h, svg } from './util.js';
 import { finish } from './finishers.js';
 
+/** The 3D part (mate3d.js and three.js) is only fetched when you go and play. Without it, or on a phone that can't, the flat effects do the work. */
+let deep = null, asked = null;
+export function loadDeep() { if (!enabled || still()) return null; asked = asked || import('./mate3d.js').then((m) => { if (m.canFilm()) { deep = m; m.warm(); } }).catch(() => { asked = null; }); return asked; }
+
 let enabled = true;
 export function setEffects(v) { enabled = !!v; document.documentElement.dataset.fx = enabled ? 'on' : 'off'; }
 /** True when nothing should move. */
@@ -23,6 +27,10 @@ const AIR = {
   ember: { kind: 'cinder', n: 24, tones: ['#ffb45e', '#f0803a', '#ffd999'] },
   night: { kind: 'firefly', n: 16, tones: ['#f3e08c', '#d9ec9a'], stars: true },
   delta: { kind: 'sunrain', n: 40, tones: ['#fffbe0', '#dff0d8', '#f0d9ea'], birds: true },
+  even: { kind: 'shade', n: 5, tones: ['#10180f'], birds: true }, // the shadows of big slow clouds
+  steppe: { kind: 'devil', n: 26, tones: ['#e8c89a', '#c99a68', '#f3dfbd'], birds: true }, // two columns of turning dust
+  arches: { kind: 'glint', n: 22, tones: ['#ffffff', '#fff3cf', '#dcefee'], birds: true }, // the sun on slow water
+  hedge: { kind: 'wing', n: 13, tones: ['#c9c06a', '#8fae58', '#e2c56c'], birds: true }, // winged seeds, spinning down
   frost: { kind: 'snow', n: 46, tones: ['#ffffff', '#dfeaf1'] },
 };
 
@@ -31,6 +39,9 @@ function spawn(kind, w, hgt, tones, first) {
   const p = { x: rnd(-0.1, 1) * w, y: first ? rnd(0, hgt) : -12, z: depth, a: rnd(0, TAU), s: rnd(0.6, 1.6), t: rnd(0, 9), c: pick(tones) };
   if (kind === 'cinder') { p.y = first ? rnd(0, hgt) : hgt + 8; p.life = rnd(4, 8); }
   if (kind === 'sunrain') p.petal = Math.random() < 0.16; // some of the rain is blossom
+  if (kind === 'shade') { p.x = first ? rnd(-0.2, 1) * w : -0.14 * w; p.y = rnd(0.42, 0.98) * hgt; p.z = p.y / hgt; p.s = rnd(0.8, 1.3); }
+  if (kind === 'devil') { p.home = Math.random() < 0.6 ? 0 : 1; p.k = rnd(0, 1); p.x = w / 2; p.y = hgt / 2; }
+  if (kind === 'glint') { p.x = rnd(0, w); p.y = hgt * (0.34 + 0.64 * Math.random() ** 1.4); p.t = first ? rnd(0, 2.4) : 0; }
   if (kind === 'firefly') { p.x = rnd(0, w); p.y = rnd(hgt * 0.36, hgt * 0.95); }
   if (kind === 'mote') { p.x = rnd(0, w); p.y = first ? rnd(hgt * 0.25, hgt) : hgt + 4; }
   return p;
@@ -38,6 +49,9 @@ function spawn(kind, w, hgt, tones, first) {
 
 function drawBit(g, kind, p, u) {
   g.fillStyle = p.c;
+  if (kind === 'shade') { g.globalAlpha = 0.075; for (const [dx, dy, r] of [[-0.6, 0.05, 0.7], [0, -0.12, 1], [0.7, 0.08, 0.75]]) { g.beginPath(); g.ellipse(p.x + dx * 62 * p.s * u, p.y + dy * 60 * u, 62 * r * p.s * u, 17 * r * p.z * u, 0, 0, TAU); g.fill(); } g.globalAlpha = 1; return; }
+  if (kind === 'wing') { const r = 7 * p.z * u, k = Math.cos(p.t * 9 + p.a); g.save(); g.translate(p.x, p.y); g.rotate(0.25 * Math.sin(p.t * 1.3)); g.globalAlpha = 0.45 + p.z * 0.45; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * k * 0.5, -r * 0.7, r * k * 1.5, -r * 0.35); g.quadraticCurveTo(r * k, r * 0.1, 0, 0); g.fill(); g.beginPath(); g.ellipse(0, r * 0.1, r * 0.24, r * 0.3, 0, 0, TAU); g.fillStyle = '#6b5a2c'; g.fill(); g.restore(); g.globalAlpha = 1; return; }
+  if (kind === 'glint') { const k = Math.sin(Math.min(1, p.t / 2.4) * Math.PI), r = (2.2 + 3 * p.z) * k * u; g.globalAlpha = k * 0.75; g.beginPath(); g.moveTo(p.x - r * 2, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y - r); g.quadraticCurveTo(p.x, p.y, p.x + r * 2, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y + r); g.quadraticCurveTo(p.x, p.y, p.x - r * 2, p.y); g.fill(); g.globalAlpha = 1; return; }
   if (kind === 'sunrain' && !p.petal) { g.globalAlpha = 0.22 + p.z * 0.4; g.strokeStyle = p.c; g.lineWidth = 1.1 * u; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - 1.6 * p.z * u, p.y - 11 * p.z * u); g.stroke(); g.globalAlpha = 1; return; }
   if (kind === 'petal' || kind === 'leaf' || kind === 'sunrain') { // a flat shape turning over as it falls
     const r = (kind === 'leaf' ? 5.2 : 3.6) * p.z * u;
@@ -60,6 +74,8 @@ function drawBit(g, kind, p, u) {
 function step(kind, p, dt, wind, u) {
   p.t += dt;
   const v = 26 * p.z * u;
+  if (kind === 'shade') { p.x += (7 + 5 * wind) * p.s * u * dt; return; }
+  if (kind === 'devil') { const T = performance.now() / 1000, W = 400 * u, c = ((T * (p.home ? 9 : 14) + p.home * 260) % 520) - 60; p.k = (p.k + dt * 0.35) % 1; p.a += dt * (7 - p.k * 3); const r = (4 + p.k * 20) * (p.home ? 0.6 : 1) * u; p.x = (c / 400) * W + Math.sin(T * 1.3 + p.k * 5) * 6 * u + Math.cos(p.a) * r; p.y = (p.home ? 178 : 250) * u - p.k * (p.home ? 44 : 78) * u + Math.sin(p.a) * r * 0.25; return; }
   if (kind === 'sunrain' && !p.petal) { p.y += 230 * p.z * u * dt; p.x += 30 * p.z * u * dt; }
   else if (kind === 'sunrain') { p.y += v * 0.6 * dt; p.x += (wind * 18 + Math.sin(p.t * 1.4) * 14) * p.z * u * dt; p.a += dt * p.s; }
   else if (kind === 'snow') { p.y += v * 0.85 * dt; p.x += (wind * 9 + Math.sin(p.t + p.a) * 7) * p.z * u * dt; }
@@ -192,7 +208,7 @@ export class BoardFx {
     return el;
   }
 
-  clear() { if (this.fallen) this.fallen.style.opacity = ''; this.fallen = null; this.run = null; this.lag = 130; this.board.piecesEl.classList.remove('slow'); if (this.scene) this.scene.stop(); this.scene = null; this.layer.textContent = ''; }
+  clear() { if (this.fallen) this.fallen.style.opacity = ''; this.fallen = null; this.run = null; this.stamp = null; this.filming = this.ended = false; this.info = this.over = null; this.lag = 130; this.board.piecesEl.classList.remove('slow'); if (this.scene) this.scene.stop(); this.scene = null; this.layer.textContent = ''; }
 
   /** A piece has just been set down: a little dust on both sides. */
   land(sq, type) {
@@ -210,6 +226,11 @@ export class BoardFx {
     const w = WEIGHT[type] || 1, c = this.board.gridOf(sq), f = from ? this.board.gridOf(from) : { x: c.x, y: c.y + 1 };
     const len = Math.hypot(c.x - f.x, c.y - f.y) || 1, dx = (c.x - f.x) / len, dy = (c.y - f.y) / len, turn = (Math.atan2(dy, dx) * 180) / Math.PI;
     const hit = this.lag;
+    if (deep) {
+      const by = from && this.board.pieceOn(sq), put = { box: this.layer, type, color, cx: c.x, cy: c.y, dx, dy, big: w, by: by && (by.getAttribute('src').match(/[wb]([KQRBNP])\.svg/) || [])[1]?.toLowerCase() };
+      const token = this.stamp = {}; setTimeout(() => { el.remove(); if (this.stamp !== token || !this.layer.isConnected || !this.layer.offsetParent) return; if (!deep.smash(put)) this.chips(sq, TONE[color], 6, { dx, dy }); }, hit);
+      this.nudge(dx * 4 * w, dy * 4 * w, hit); return true;
+    }
     // two halves, cut along the way the attacker came
     const src = el.getAttribute('src');
     setTimeout(() => el.remove(), hit);
@@ -257,11 +278,25 @@ export class BoardFx {
   mate(sq, by) {
     const p = this.board.pieceOn(sq), m = this.board.pieceOn(by.sq);
     if (still() || !p || !m) return;
+    this.info = this.over = null; this.ended = true;
+    if (deep && by.type !== 'k') { this.film(sq, by); return; }
     const mid = (q) => { const c = this.board.gridOf(q); return { x: c.x * 100 + 50, y: c.y * 100 + 50 }; };
     const start = () => { if (!p.isConnected || !this.layer.isConnected) return Promise.resolve(); p.style.opacity = '0'; this.fallen = p; this.scene = finish(this.layer, by.type, mid(sq), p.getAttribute('src'), { ...mid(by.sq), src: m.getAttribute('src') }, this.board.el.clientWidth); return this.scene.done; };
     if (this.lag <= 130) { this.busy = start(); return; }
     const run = this.run = {}; // a slow move first: the scene starts when the piece has arrived
     this.busy = new Promise((r) => setTimeout(r, this.lag + 60)).then(() => (this.run === run ? start() : undefined));
+  }
+
+  /** The mate as a film over the whole screen. this.info() gives the words for the end; busy settles with 'next' or 'board'. */
+  film(sq, by) {
+    const b = this.board, at = (q) => b.gridOf(q), list = b.pieceEls.map((p) => ({ ...at(p.sq), color: p.color, type: p.type, sq: p.sq })), king = list.find((p) => p.sq === sq), from = list.find((p) => p.sq === by.sq), css = getComputedStyle(b.el), tone = (k, d) => css.getPropertyValue(k).trim() || d;
+    const run = this.run = {}; this.layer.style.transform = ''; this.filming = true;
+    this.busy = new Promise((r) => setTimeout(r, this.lag + 420)).then(() => {
+      if (this.run !== run || !b.el.isConnected || !b.el.offsetParent) return undefined;
+      const mine = king.color === (b.orientation === 'white' ? 'w' : 'b');
+      this.scene = deep.film({ type: by.type, king, from, pieces: list.filter((p) => p !== king && p !== from), light: tone('--light-sq', '#e9e3cf'), dark: tone('--dark-sq', '#6e8b6b'), onOver: () => { if (this.over) this.over(); }, info: () => (this.info ? this.info() : mine ? { sub: 'He got you this time.', next: 'Back to the board' } : {}) });
+      return this.scene.done;
+    });
   }
 
   /** Not that one: the lights go down for a moment. */

@@ -57,7 +57,7 @@ function gameSoFar(n) {
   const men = {}; 'rnbqkbnr'.split('').forEach((m, i) => { men['abcdefgh'[i] + 8] = `b${m.toUpperCase()}`; men['abcdefgh'[i] + 7] = 'bP'; men['abcdefgh'[i] + 2] = 'wP'; men['abcdefgh'[i] + 1] = `w${m.toUpperCase()}`; });
   let last = null; for (const m of MOVES.slice(0, n)) { men[m.slice(2, 4)] = men[m.slice(0, 2)]; delete men[m.slice(0, 2)]; last = m; }
   const b = h('div', { class: 'given-board', attrs: { role: 'img', 'aria-label': `The game after ${n} ${n === 1 ? 'move' : 'moves'}` } });
-  for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) { const sq = 'abcdefgh'[f] + r; b.append(h('span', { class: `${(f + r) % 2 ? 'dk' : 'lt'}${last && last.includes(sq) ? ' hit' : ''}` }, men[sq] ? h('img', { attrs: { src: `pieces/${men[sq]}.svg`, alt: '' } }) : null)); }
+  for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) { const sq = 'abcdefgh'[f] + r; b.append(h('span', { class: `${(f + r) % 2 ? 'dk' : 'lt'}${last && last.includes(sq) ? ' hit' : ''}` }, men[sq] ? h('img', { attrs: { src: `pieces/${men[sq]}.svg?s=2`, alt: '' } }) : null)); }
   return b;
 }
 /** The table of contents: read any chapter again. */

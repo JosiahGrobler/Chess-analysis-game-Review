@@ -2,6 +2,10 @@
 // page: panels. draw() returns an SVG; half: two of these share a row; cap: narration; say + who: a line of speech.
 import { K, f, l, at, box, dot, rng, bands, hatch, hill, pines, fogBank, rain, moon, beam, bram, bust, face, home, shape, envelope, board, candle, chair, table, rider, stonePawn, nobody } from './ink.js';
 import { VESSAMER } from './land2.js';
+import { CORROW } from './land3.js';
+import { TARRANDS } from './land4.js';
+import { LINDMOOR } from './land5.js';
+import { HOLLIN } from './land6.js';
 
 const W = 360, H = 200, h2 = 172;
 export const panel = (w, ...parts) => `<svg class="panel" viewBox="0 0 ${w} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${parts.join('')}</svg>`;
@@ -62,6 +66,6 @@ const ASHLAR = [
     { cap: 'He took a horse, a board and the envelope, and followed the road south, to where the trees begin to drip.', draw: () => wide(bands(W, H, ['#26433f', '#3f6b58', '#8fae7a']), Array.from({ length: 9 }, (_, i) => { const x = i < 5 ? i * 24 - 10 : 236 + (i - 5) * 32; return f(`M${x} 200Q${x + 12} 90 ${x - 2} -4H${x + 20}Q${x + 22} 90 ${x + 26} 200Z`, i % 2 ? '#15231f' : '#1d322c'); }).join(''), f('M-4 -4H364V34Q330 58 300 34Q270 66 236 36Q190 52 150 34Q110 64 76 36Q40 60 -4 40Z', '#142420'), f('M110 200Q160 150 176 122H200Q214 160 262 200Z', '#6d7d56'), at(182, 176, 0.66, rider(K, true)), fogBank(W, 90, 250, '#b9cbb4', 17), rain(W, H, 26, '#d9eacb', 6, 1)) }] },
 ];
 
-export const CHAPTERS = [...ASHLAR, ...VESSAMER(panel)];
+export const CHAPTERS = [...ASHLAR, ...VESSAMER(panel), ...CORROW(panel), ...TARRANDS(panel), ...LINDMOOR(panel), ...HOLLIN(panel)];
 /** The moves you've been given, one per land you've crossed. */
-export const MOVES = ['d2d4'];
+export const MOVES = ['d2d4', 'd7d6', 'e2e4', 'g7g6', 'f2f4'];

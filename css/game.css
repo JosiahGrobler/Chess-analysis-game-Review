@@ -434,3 +434,42 @@ body[data-quest]:not([data-quest=""]) .pz-strip { background: #1a1e25; height: 9
 .book-auto { display: flex; align-items: center; gap: 11px; margin-top: 24px; min-height: 44px; font-size: 15.5px; cursor: pointer; } .book-auto input { width: 21px; height: 21px; accent-color: #d1ab67; }
 @media (min-width: 640px) and (max-height: 520px) { .ink-page { width: min(620px, 100%); } }
 [data-fx="off"] .book, [data-fx="off"] .book * { animation: none !important; transition: none !important; } @media (prefers-reduced-motion: reduce) { .book, .book * { animation: none !important; transition: none !important; } }
+
+/* ---------- checkmate, filmed (mate3d.js) ---------- */
+.mate-film { position: fixed; inset: 0; z-index: 90; background: #0a0c11; animation: mate-in .32s ease both; overflow: hidden; touch-action: manipulation; }
+.mate-film.out { opacity: 0; transition: opacity .25s; }
+@keyframes mate-in { from { opacity: 0; } }
+.mate-pic { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.mate-shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 62% at 50% 42%, transparent 45%, rgba(4, 5, 8, .62) 100%); }
+.mate-shade::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; background: linear-gradient(0deg, rgba(6, 7, 10, .96) 18%, rgba(6, 7, 10, .72) 48%, transparent); opacity: 0; transition: opacity .6s; }
+.mate-film.over .mate-shade::after { opacity: 1; }
+.mate-end { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); width: min(400px, calc(100% - 40px)); transform: translate(-50%, 16px); opacity: 0; transition: opacity .5s .1s, transform .5s .1s cubic-bezier(.2, .8, .3, 1); display: grid; gap: 10px; text-align: center; color: #f4ecda; }
+.mate-film.over .mate-end { opacity: 1; transform: translate(-50%, 0); }
+.mate-words { display: grid; gap: 2px; margin-bottom: 10px; }
+.mate-words strong { font-size: clamp(2.5rem, 13vw, 3.7rem); font-weight: 800; letter-spacing: -.02em; line-height: 1; color: #f6e2b6; text-shadow: 0 2px 22px rgba(0, 0, 0, .8); }
+.mate-words span { font-size: 1.35rem; font-weight: 600; margin-top: 4px; }
+.mate-words small { font-size: .95rem; color: #c3b9a4; margin-top: 4px; }
+.mate-film .btn.mate-next { min-height: 56px; font-size: 1.12rem; background: #d1ab67; border-color: #d1ab67; color: #17130b; font-weight: 700; } .mate-next:focus-visible { outline: 3px solid #f6e2b6; outline-offset: 3px; }
+.mate-back { background: none; border: 0; color: #cfc5b0; font: inherit; padding: 10px; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(207, 197, 176, .4); }
+@media (max-height: 520px) and (orientation: landscape) { .mate-end { left: auto; right: max(24px, env(safe-area-inset-right)); width: min(300px, 42%); transform: translate(0, 12px); bottom: 20px; } .mate-film.over .mate-end { transform: none; } .mate-words strong { font-size: 2.6rem; } }
+.smash-pic { position: absolute; inset: 0; width: 100% !important; height: 100% !important; pointer-events: none; }
+.atlas-pins .atlas-name { transition: opacity .3s; } .atlas-pins.far .atlas-name:not(.here) { opacity: 0; }
+.atlas-pins .atlas-name { z-index: 3; }
+
+/* ---------- battles ---------- */
+.truce h2 { margin-top: 20px; }
+.war-field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.party.war { padding: 0; display: grid; grid-template: minmax(0, 1fr) auto / 100%; overflow: hidden; background: #0f1217; } .war-pic { position: absolute; inset: 0 0 auto; height: calc(100% - var(--card, 300px) + 26px); }
+.war-pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 72%, rgba(15, 18, 23, .7) 90%, #0f1217); } .war.lost .war-pic::after { background: linear-gradient(rgba(20, 8, 8, .35), rgba(15, 12, 15, .3) 66%, rgba(15, 18, 23, .8) 90%, #0f1217); }
+.war-card { position: relative; grid-row: 2; width: 100%; box-sizing: border-box; max-width: 520px; margin: 0 auto; padding: 0 22px max(22px, env(safe-area-inset-bottom)); color: #f2eee4; font-family: var(--face); display: grid; gap: 8px; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); animation: warin .6s .5s both; }
+@keyframes warin { from { opacity: 0; transform: translateY(18px); } }
+.war-kicker { color: #e6bf6c; font-size: 15px; font-weight: 600; } .party.war .war-card h2 { margin: 0; font: 750 32px/1.08 var(--face); font-stretch: 88%; } .party.war p { margin: 0; } .party.war .war-line { font-size: 18px; line-height: 1.42; color: #ece7da; } .party.war .war-rule { font-size: 15px; color: #b9bcc0; }
+.war .party-btns { margin: 10px 0 0; } .party.war.won :is(h2, .war-line) { padding-right: 78px; } .war-prize { position: absolute; right: 14px; top: -34px; width: 84px; height: 110px; pointer-events: none; filter: drop-shadow(0 0 14px rgba(230, 191, 108, .5)); transform-origin: 10% 100%; animation: warflag .7s 1.4s cubic-bezier(.2, 1.4, .4, 1) both; } .war-prize svg { width: 100%; height: 100%; } @keyframes warflag { from { opacity: 0; transform: translateY(26px) rotate(-16deg); } }
+body[data-battle="1"] .pz-strip { height: 128px; background: #1a1e25; } @media (max-height: 700px) { body[data-battle="1"] .pz-strip { height: 100px; } }
+@media (max-height: 620px) and (orientation: portrait) { body[data-battle="1"] .pz-strip { height: 76px; } .party.war .war-card h2 { font-size: 26px; } .party.war .war-line { font-size: 16px; } .war-card { gap: 6px; } }
+.war-flags { position: absolute; left: 8px; top: 6px; display: flex; gap: 2px; padding: 4px 6px 3px; border-radius: 8px; background: rgba(14, 17, 22, .45); } .war-flags svg { width: 25px; height: 33px; overflow: visible; transition: transform .5s, opacity .5s, filter .5s; transform-origin: 10% 100%; } .war-flags svg.down { transform: rotate(38deg) translateY(4px); opacity: .32; filter: grayscale(1); }
+.war-waves { position: absolute; right: 8px; top: 8px; padding: 3px 8px; border-radius: 7px; background: rgba(14, 17, 22, .7); color: #f2eee4; font: 600 14px/1.4 var(--face); } .war-waves:empty { display: none; } body[data-battle="1"] .strip-skulls { left: auto; right: 8px; top: auto; bottom: 7px; }
+.war-marker { position: absolute; transform: translate(-50%, -88%); padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); } .war-marker > * { display: block; } .war-marker .war-flag { position: absolute; right: -28%; top: -26%; width: 66%; } .war-marker svg { display: block; width: 100%; height: auto; overflow: visible; } .war-marker .war-foe { transform: scaleX(-1); }
+.war-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px 4px; margin: 4px 0 14px; } .war-row svg { width: 100%; height: auto; display: block; } .war-row .no { opacity: .16; filter: grayscale(1); }
+@media (max-height: 520px) and (orientation: landscape) { .war-card { max-width: 640px; gap: 4px; } .party.war h2 { font-size: 24px; } .party.war .war-line { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .war-card, .war-prize { animation: none; } }

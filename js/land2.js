@@ -133,4 +133,4 @@ The Seed Vault | One of everything that ever flowered.
 The Queen's Landing | No boat but hers has tied up here in ten years. Until now.
 The Great Dome | Two hundred years old, and one cracked pane.
 The Glasswort Palace | She opened the door herself.`);
-export const LAND = { name: 'Vessamer', queen: 'Queen Oriande Vesk', worlds: WORLDS, places: PLACES, seat: palace, seatW: 128 };
+export const LAND = { name: 'Vessamer', queen: 'Queen Oriande Vesk', worlds: WORLDS, places: PLACES, seat: palace, seatW: 128, home: 'The palace', kind: 'delta' };

@@ -3,6 +3,10 @@
 // All pictures are drawn here from numbers and constants (no image files, no user text in markup).
 import { homeSvg, homeBox, BUILDS, HOME_STYLE } from './realm.js';
 import { LAND as VESSAMER } from './land2.js';
+import { LAND as CORROW } from './land3.js';
+import { LAND as TARRANDS } from './land4.js';
+import { LAND as LINDMOOR } from './land5.js';
+import { LAND as HOLLIN } from './land6.js';
 
 export const PER_WORLD = 20;
 
@@ -17,7 +21,7 @@ export const WORLDS = [
 ];
 export const ROADS = BUILDS.length; // roads per land
 /** Lands after your own that are open, in order. Each brings its own palettes, places and seat (see land2.js). */
-export const AWAY = [VESSAMER];
+export const AWAY = [VESSAMER, CORROW, TARRANDS, LINDMOOR, HOLLIN];
 export const ALL_ROADS = ROADS * (1 + AWAY.length);
 /** The land road n runs through: null at home. */
 export const landAt = (n) => (n < ROADS ? null : AWAY[Math.min(AWAY.length, Math.floor(n / ROADS)) - 1]);
@@ -186,6 +190,8 @@ const PROPS = {
   ember: [[pine('#a35a38', '#6b3527'), 20, 86, 9], [pine('#c07a43', '#844428'), 20, 86, 5], [bareTree('#1d1010'), 17, 64, 5], [boulder('#7b5a4e', '#4c3430'), 17, 21, 5], [grass('#8e5636'), 11, 17, 10]],
   frost: [[pine('#3d5a6c', '#263f52', true), 20, 86, 14], [boulder('#dbe6ec', '#6f8899'), 17, 21, 7], [slab('#c9dbe5', '#7f9db1', 40), 11, 42, 5], [bareTree('#2b3f50'), 17, 64, 3]],
 };
+for (const L of AWAY) if (L.props) PROPS[L.kind] = L.props; // later lands bring their own plants and skyline
+const OWN_LINE = Object.fromEntries(AWAY.filter((L) => L.horizon).map((L) => [L.kind, L]));
 
 /** Scatter props over the ground, never on top of the road . */
 function propsSvg(W, road, box, seed, scaleAt, count = 1) {
@@ -223,7 +229,8 @@ function skySvg(W, id) {
 }
 
 function farSvg(W) {
-  const [a, b] = W.far;
+  const [a, b] = W.far, own = OWN_LINE[W.kind];
+  if (own) return `<path d="${own.horizon}" fill="${a}" opacity=".85"/>${own.beyond ? own.beyond(a, b) : ''}<path d="M-10 226 Q70 186 170 206 T410 196 V240 H-10Z" fill="${b}"/>`;
   const jag = { delta: ['M-10 230 L-10 190 Q30 160 74 176 Q120 150 170 174 Q220 156 268 176 Q320 150 410 172 V240 H-10Z', 0], summer: ['M-10 230 L30 178 L70 190 L118 158 L160 184 L210 164 L258 186 L306 150 L352 176 L410 160 V240 H-10Z', 0], harvest: ['M-10 230 L44 176 L96 192 L150 160 L204 188 L268 166 L330 186 L410 164 V240 H-10Z', 0], highlands: ['M-10 230 L22 168 L50 184 L96 132 L128 166 L150 152 L190 186 L232 150 L262 172 L300 158 L352 178 L410 148 V240 H-10Z', 0], ember: ['M-10 230 L40 170 L84 188 L140 150 L196 182 L260 160 L330 180 L410 158 V240 H-10Z', 0], frost: ['M-10 230 L58 104 L84 144 L104 128 L160 184 L214 112 L238 140 L256 130 L318 188 L372 140 L410 166 V240 H-10Z', '<path d="M58 104 L84 144 L104 128 L160 184 L120 176 L96 150 L82 166 L64 142ZM214 112 L238 140 L256 130 L318 188 L276 176 L254 150 L236 164 L220 142ZM372 140 L410 166 V180 L384 164Z" fill="#6c8aa3" opacity=".7"/>'], farside: ['M-10 230 L36 178 L74 190 L120 160 L176 192 L240 172 L300 188 L356 164 L410 180 V240 H-10Z', 0] }[W.kind];
   const wood = W.kind === 'delta' ? Array.from({ length: 24 }, (_, i) => { const t = 16 + (i * 37) % 15; return `M${i * 18 - 12} 216 v-${t} q9 -13 18 0 v${t}Z`; }).join('') : W.kind !== 'frost' ? Array.from({ length: 34 }, (_, i) => { const t = 22 + (i * 37) % 17; return `M${i * 12.5 - 8} 214 l6 -${t} l6 ${t}Z`; }).join('') : '';
   return `<path d="${jag[0]}" fill="${a}" opacity="${W.kind === 'frost' ? 1 : 0.8}"/>${jag[1] || ''}${wood ? `<path d="${wood}" fill="${b}" opacity=".85"/>` : ''}<path d="M-10 226 Q70 186 170 206 T410 196 V240 H-10Z" fill="${b}"/>`;
@@ -279,6 +286,14 @@ export const MAP_SIZE = { w: MAP_W, h: MAP_H };
 export function standAt(n) {
   const p = mapRoad.pos(n <= 0 ? 0.5 : n - 0.5);
   return { left: (p.x / MAP_W) * 100, top: ((p.y - MAP_TOP) / MAP_H) * 100, w: (p.w * 1.5 / MAP_W) * 100 };
+}
+
+/** The same land without its road, for the battlefield. tall: the whole screen; otherwise a strip along the horizon. */
+export function vistaSvg(index, tall) {
+  const W = worldAt(index), L = landAt(index), g = W.ground, id = `vista${++uid}`;
+  const flat = [[196, 0], [300, 1], [418, 2], [548, 3]].map(([y, i]) => `<path d="M0 ${y + 10} Q100 ${y - 14 + (i % 2) * 22} 200 ${y + 4} T400 ${y + (i % 2 ? -8 : 8)} V680 H0Z" fill="${g[i]}"/>`).join('');
+  const nowhere = { n: 0, pos: () => ({ x: -999, y: -999, w: 1 }) };
+  return `${skySvg(W, id)}${farSvg(W)}${flat}${L ? seatAt(L, W, index, 6) : ''}<g>${propsSvg(W, nowhere, { x0: 6, x1: 394, y0: tall ? 560 : 226, y1: tall ? 664 : 250, keep: [] }, 5 + index, (y) => (tall ? 1.15 : 0.5), tall ? 0.55 : 0.4)}</g>`;
 }
 
 /** The whole picture of one world. quality: one medal letter per piece placed. */

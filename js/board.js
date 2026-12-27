@@ -7,7 +7,7 @@ import { LABELS } from './winmath.js';
 import { icon } from './icons.js';
 
 const FILES = 'abcdefgh';
-const PIECE_SRC = (color, type) => `pieces/${color}${type.toUpperCase()}.svg`;
+const PIECE_SRC = (color, type) => `pieces/${color}${type.toUpperCase()}.svg?s=2`;
 
 export function squareToFR(sq) { return { f: FILES.indexOf(sq[0]), r: Number(sq[1]) - 1 }; }
 

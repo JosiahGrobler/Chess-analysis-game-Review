@@ -7,7 +7,12 @@ Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
   (https://github.com/nmrugg/stockfish.js). Licence: GNU GPL v3 — see engine/COPYING-stockfish.txt.
   Source code: https://github.com/official-stockfish/Stockfish and https://github.com/nmrugg/stockfish.js
 - Chess rules: chess.js 1.4.0 by Jeff Hlywa (https://github.com/jhlywa/chess.js). Licence: BSD-2-Clause.
-- Chess pieces: "cburnett" set by Colin M.L. Burnett. Licence: GPL v2 or later.
+- Chess pieces (pieces/): original drawings made for this app (tools/pieces/draw.mjs).
+- 3D scenes: three.js r188 by the three.js authors (https://threejs.org). Licence: MIT, see vendor/LICENSE-three.js.txt.
+- Recorded sounds (data/sfx.json): mixed from Kenney's sound packs (https://kenney.nl, CC0) and the SFX Kit by Wyzowl (CC0).
+- Bram's voice (data/voice.json): short lines cut from LibriTTS-R by Google (https://www.openslr.org/141/), Licence: CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/), reader 7902. The recordings are public-domain LibriVox readings
+  (https://librivox.org). Changes: cut into single lines, volume evened out, saved as MP3.
 - Opening names: lichess-org/chess-openings (https://github.com/lichess-org/chess-openings). Public domain (CC0).
 - Natural voice (optional): Kokoro-82M by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), ONNX build from
   onnx-community/Kokoro-82M-v1.0-ONNX, downloaded from Hugging Face only when you turn it on. Licence: Apache-2.0.
@@ -29,4 +34,4 @@ Bram, the puzzle road, the kingdom and the badges: original drawings made for th
 
 Map of the continent (data/map/land.webp, js/atlasdata.js): drawn for this app by our own programs (tools/map). No outside artwork.
 
-Story, characters and ink pages (js/story.js, js/land2.js, js/ink.js, js/rumours.js): written and drawn for this app. No outside artwork.
+Story, characters and ink pages (js/story.js, js/land2.js to land4.js, js/ink.js, js/rumours.js): written and drawn for this app. No outside artwork.

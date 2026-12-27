@@ -9,6 +9,7 @@ import { HOME_NAMES, homeStage } from './realm.js';
 import { Guide, portraitSvg, heroSvg, RANKS, rankAt } from './hero.js';
 import { waitingQuest, questMarker, questPanel, gearOf, skullsFor } from './quests.js';
 import { skullsSvg } from './gear.js';
+import { battleDue, toBattle, battle, warOf, battleMarker, BattleStrip } from './war.js';
 import { PER_WORLD, worldAt, buildAt, placeName, landAt, ALL_ROADS, ROADS, worldSvg, stripSvg, stripSlot, stripFirst, standAt, loosePiece, MEDALS, MEDAL_ORDER, pieceSource, progressOf, worldQuality, roadOf } from './road.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -47,7 +48,9 @@ export function roadMap(stats, { onPlay, onReplay, onQuest, onBag, onMap, onBook
   const prev = arrow('prev', 'Previous world', -1), next = arrow('next', 'Next world', 1);
   const foot = h('div', { class: 'road-foot' }, prev, h('div', { class: 'road-title' }, chapter, name, sub), next);
   const go = h('button', { class: 'play-btn', attrs: { type: 'button', 'data-tile': 'random' }, on: { click: () => onPlay() } }, h('span', { text: 'Play' }), h('small', { class: 'play-sub' }));
-  const goal = (left) => { go.querySelector('small').textContent = pr.world < ALL_ROADS ? `${plural(left, 'piece')} to ${placeName(pr.world)}` : ''; };
+  const fight = battleDue(stats);
+  if (fight) go.firstChild.textContent = 'To battle';
+  const goal = (left) => { go.querySelector('small').textContent = fight ? fight.name : pr.world < ALL_ROADS ? `${plural(left, 'piece')} to ${placeName(pr.world)}` : ''; };
   goal(pr.left);
   const again = h('div', { class: 'road-again' });
   const chart = h('button', { class: 'map-btn', attrs: { type: 'button', 'aria-label': 'Map of the continent' }, on: { click: () => { play('hop'); if (air) air.stop(); air = null; onMap(() => { if (el.isConnected) show(); }); } } }, art('<svg viewBox="0 0 48 48"><path d="M6 11L17 7L31 12L42 8V37L31 41L17 36L6 40Z" fill="#d8c08f"/><path d="M17 7L31 12V41L17 36Z" fill="#b99c66"/><path d="M10 30Q15 22 21 26T30 20T38 15" fill="none" stroke="#7d2f2b" stroke-width="2.600" stroke-dasharray="4 3" stroke-linecap="round"/><path d="M35 11l6 7M41 11l-6 7" stroke="#7d2f2b" stroke-width="2.800" stroke-linecap="round"/><path d="M6 11L17 7L31 12L42 8V37L31 41L17 36L6 40Z" fill="none" stroke="#2a2118" stroke-width="2" stroke-linejoin="round"/></svg>', 'map-ic'), h('span', { text: 'Map' }));
@@ -103,6 +106,8 @@ export function roadMap(stats, { onPlay, onReplay, onQuest, onBag, onMap, onBook
     place(box, q.length);
     // someone waits a few steps further on
     const who = view === pr.world && waitingQuest(stats);
+    const ahead = view === pr.world ? toBattle(stats) : null; // the next battle, if it's on this road
+    if (ahead != null && battle(warOf(stats).won).road === view) { const m = battleMarker(battle(warOf(stats).won), () => (fight ? onPlay() : play('drum'))), s = standAt(Math.min(PER_WORLD, q.length + ahead + (ahead ? 0 : 1))); Object.assign(m.style, { left: `${Math.max(12, Math.min(88, s.left + (s.left > 50 ? 15 : -15)))}%`, top: `${s.top}%`, width: `${Math.max(13, s.w * 0.95)}%` }); pic.append(m); }
     if (who) { const m = questMarker(who, () => onQuest()), s = standAt(Math.min(PER_WORLD, q.length + 3)); Object.assign(m.style, { left: `${Math.max(11, Math.min(89, s.left + (s.left > 50 ? -15 : 15)))}%`, top: `${s.top}%`, width: `${Math.max(15, s.w * 1.05)}%` }); pic.append(m); }
     ambience(W.air || W.id);
     air = weather(pic, W.air || W.id, { smokeFrom: () => [...pic.querySelectorAll('.realm .smoke')] });
@@ -188,6 +193,8 @@ export class PuzzleStage {
     gear = gearOf(stats);
     this.face.dress(rank, gear);
     document.body.dataset.quest = '';
+    document.body.dataset.battle = '';
+    if (this.war) { this.war.stop(); this.war = null; }
     this.sky && (this.sky.hidden = false);
     ambience(null); // no background sounds while you think
     if (this.air) this.air.stop();
@@ -214,6 +221,20 @@ export class PuzzleStage {
       h('button', { class: 'pz-round', attrs: { type: 'button', id: 'pz-exit', 'aria-label': `Leave ${q.who}` }, on: { click: onLeave } }, icon('cross')),
       h('strong', { class: 'q-title', text: `${q.who}, ${q.trade}` }),
       h('button', { class: 'pz-round', attrs: { type: 'button', 'aria-label': 'Settings' }, on: { click: this.onSettings } }, icon('gear')));
+  }
+
+  /** The screen for a battle: both armies stand under the board. Returns the strip. */
+  battle(stats, b, { onLeave }) {
+    this.scene(stats);
+    document.body.dataset.battle = '1';
+    this.sky.hidden = true;
+    if (this.air) this.air.stop();
+    this.war = new BattleStrip(this.strip, b);
+    this.hud.replaceChildren(
+      h('button', { class: 'pz-round', attrs: { type: 'button', id: 'pz-exit', 'aria-label': 'Leave the battle' }, on: { click: onLeave } }, icon('cross')),
+      h('strong', { class: 'q-title', text: b.name }),
+      h('button', { class: 'pz-round', attrs: { type: 'button', 'aria-label': 'Settings' }, on: { click: this.onSettings } }, icon('gear')));
+    return this.war;
   }
 
   /** How hard this puzzle is, in skulls, on the corner of the road strip. */
@@ -313,7 +334,7 @@ const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 /** Your home up close: what stands there, and what comes next. */
 function homeCard(road, quality) {
   const L = landAt(road);
-  if (L) { party({ kicker: `${L.name}, road ${(road % ROADS) + 1} of ${ROADS}`, title: 'The palace', scene: worldSvg(road, quality), pic: false, text: `${L.queen} lives here. ${(road % ROADS) < 25 ? 'It\'s still a long way off.' : 'You can see people in the windows now.'}`, buttons: [['Close', () => {}, 'primary']], quiet: true }); return; }
+  if (L) { party({ kicker: `${L.name}, road ${(road % ROADS) + 1} of ${ROADS}`, title: L.home || 'The palace', scene: worldSvg(road, quality), pic: false, text: `${L.queen} lives here. ${(road % ROADS) < 25 ? 'It\'s still a long way off.' : 'You can see people in the windows now.'}`, buttons: [['Close', () => {}, 'primary']], quiet: true }); return; }
   const n = Math.min(ROADS, road + (quality.length >= PER_WORLD ? 1 : 0));
   party({ kicker: `${n} of ${ROADS} built`, title: HOME_NAMES[homeStage(n)], scene: worldSvg(road, quality), pic: false,
     text: `${n ? `Last built: ${low(buildAt(n - 1).name)}. ` : 'It has a hole in the roof, but it\'s yours. '}${n < ROADS ? `Next: ${low(buildAt(n).name)}. Finish the road of ${PER_WORLD} puzzles to build it.` : 'There is nothing left to build here.'}`,

@@ -18,6 +18,7 @@ import { loadBook } from './openings.js';
 import { LABELS, LABEL_ORDER, evalText, barFill, winPctWhite, toWhiteEval } from './winmath.js';
 import { explainMove, gameSummaryText } from './coach.js';
 import { setEffects } from './fx.js';
+import { setBramVoice, hush } from './bramvoice.js';
 import { play, playAlways, soundForMove, unlockAudio, setSoundEnabled, setAmbience, ambience } from './sound.js';
 import { speak, stopSpeaking as stopSpeech, speechSupported, englishVoices, setVoice, setRate, onVoicesChanged, speakMonDieu, setVoiceEngine, usingNatural, prepareSpeech } from './speech.js';
 import { NATURAL_VOICES, naturalMode, loadNatural, naturalState, naturalProgress, onNaturalChange, unlockNatural, naturalSupported } from './voice.js';
@@ -36,7 +37,7 @@ import { saveStats } from './train.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
 
 // ---------- settings ----------
-const DEFAULT_SETTINGS = { theme: 'forest', sound: true, effects: true, ambience: true, voice: false, arrows: true, level: 'balanced', voiceURI: '', rate: 1, reportSize: 10, coachVoice: false, onlyMistakes: true, monDieu: true, appearance: 'light', voiceEngine: 'phone', naturalVoice: 'af_heart', aiCoach: false };
+const DEFAULT_SETTINGS = { theme: 'forest', sound: true, effects: true, ambience: true, bram: true, voice: false, arrows: true, level: 'balanced', voiceURI: '', rate: 1, reportSize: 10, coachVoice: false, onlyMistakes: true, monDieu: true, appearance: 'light', voiceEngine: 'phone', naturalVoice: 'af_heart', aiCoach: false };
 function loadSettings() {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('jcr.settings') || '{}') }; } catch { return { ...DEFAULT_SETTINGS }; }
 }
@@ -49,6 +50,7 @@ function applySettings() {
   setSoundEnabled(settings.sound);
   setEffects(settings.effects !== false);
   setAmbience(settings.ambience !== false);
+  setBramVoice(settings.bram !== false);
   if (!LEVELS[settings.level]) settings.level = 'balanced';
   setVoice(settings.voiceURI);
   setRate(settings.rate);
@@ -1425,6 +1427,7 @@ function showScreen(name, at = null) {
   for (const b of document.querySelectorAll('.appbar-btn')) b.classList.toggle('active', b.dataset.go === tab);
   document.body.dataset.screen = name;
   if (name === 'train') renderTrain();
+  hush();
   if (name !== 'train') ambience(null); // the birds belong to the road, a puzzle is quiet
   if (name === 'home') renderHomeRoad();
   if (name === 'awards') { renderAwards($('awards-body'), _T.stats, { onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onPlay: () => showScreen('train'), onChange: () => saveStats(_T.stats) }); saveStats(_T.stats); if (at) requestAnimationFrame(() => $(at)?.scrollIntoView({ block: 'start' })); }
@@ -1613,6 +1616,7 @@ function openSettings() {
   $('set-appearance').value = settings.appearance === 'dark' ? 'dark' : 'light';
   $('set-sound').checked = settings.sound;
   $('set-ambience').checked = settings.ambience !== false;
+  $('set-bram').checked = settings.bram !== false;
   $('set-effects').checked = settings.effects !== false;
   $('set-mondieu').checked = !!settings.monDieu;
   $('set-arrows').checked = settings.arrows;
@@ -1675,6 +1679,7 @@ function bindSettings() {
   $('set-appearance').addEventListener('change', (e) => { settings.appearance = e.target.value; saveSettings(); graph && renderAll(false); });
   $('set-sound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); });
   $('set-ambience').addEventListener('change', (e) => { settings.ambience = e.target.checked; saveSettings(); });
+  $('set-bram').addEventListener('change', (e) => { settings.bram = e.target.checked; saveSettings(); setBramVoice(settings.bram); });
   $('set-effects').addEventListener('change', (e) => { settings.effects = e.target.checked; saveSettings(); if (document.body.dataset.screen === 'train') renderTrain(); });
   $('set-mondieu').addEventListener('change', (e) => { settings.monDieu = e.target.checked; saveSettings(); if (settings.monDieu) { stopSpeaking(); monDieu(); } else { monSeq++; stopSpeaking(); } });
   $('set-arrows').addEventListener('change', (e) => { settings.arrows = e.target.checked; saveSettings(); renderAll(false); });

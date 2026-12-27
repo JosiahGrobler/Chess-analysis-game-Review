@@ -6,6 +6,9 @@ let enabled = true;
 
 export function setSoundEnabled(v) { enabled = !!v; }
 
+/** The shared context, for recorded sounds. now: only if it may make a sound at this moment. */
+export const audio = (now = false) => (now && (!enabled || !ctx || ctx.state !== 'running') ? null : ctx);
+
 export function unlockAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().then(() => wanted && ambience(wanted)).catch(() => {}); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -68,6 +71,8 @@ export function play(kind) {
     case 'glass': for (let i = 0; i < 9; i++) tone({ freq: 2100 + Math.random() * 3600, dur: 0.12 + Math.random() * 0.3, type: 'sine', gain: 0.045, delay: i * 0.028 }); tone({ freq: 5200, dur: 0.3, noise: true, gain: 0.35 }); break;
     case 'crack': [0, 0.12, 0.2, 0.34, 0.41].forEach((d) => tone({ freq: 3000 + Math.random() * 2400, dur: 0.05, noise: true, gain: 0.4, delay: d })); break;
     case 'choir': [220, 277, 330, 440].forEach((f) => tone({ freq: f, dur: 1.2, gain: 0.05, delay: 0.02 })); break;
+    case 'horn': // a war horn: a fifth, then up
+      [[147, 0, 0.55], [220, 0.5, 1.25]].forEach(([q, d, n]) => [1, 1.004, 2, 0.5].forEach((m, i) => tone({ freq: q * m, dur: n, type: i === 3 ? 'sine' : 'sawtooth', gain: [0.05, 0.05, 0.014, 0.09][i], delay: d }))); break;
     case 'drum': tone({ freq: 88, dur: 0.42, type: 'sine', gain: 0.5, slide: 0.5 }); tone({ freq: 190, dur: 0.1, noise: true, gain: 0.3 }); break;
     case 'march': [0, 0.17, 0.34, 0.51].forEach((d) => tone({ freq: 170, dur: 0.11, noise: true, gain: 0.55, delay: d })); break;
     case 'gallop': [0, 0.09, 0.18, 0.42, 0.51, 0.6].forEach((d, i) => { tone({ freq: 330 + (i % 3) * 70, dur: 0.06, noise: true, gain: 0.5, delay: d }); tone({ freq: 105, dur: 0.08, type: 'sine', gain: 0.25, delay: d }); }); break;
@@ -95,7 +100,7 @@ function quiet() {
   clearTimeout(b.timer);
 }
 /** What calls now and then in each season. The wind is separate, see gust: a constant one is annoying. */
-const BEDS = { spring: { calls: 'bird' }, summer: { calls: 'bird' }, harvest: { calls: 'crow' }, ember: { calls: 'fire' }, night: { calls: 'cricket' }, frost: { calls: null }, delta: { calls: 'river' } };
+const BEDS = { spring: { calls: 'bird' }, summer: { calls: 'bird' }, harvest: { calls: 'crow' }, ember: { calls: 'fire' }, night: { calls: 'cricket' }, frost: { calls: null }, delta: { calls: 'river' }, even: { calls: 'cowbell' }, steppe: { calls: 'riders' }, arches: { calls: 'toll' }, hedge: { calls: 'branches' } };
 /** Start the air of a season (null: silence), only on the road, never during a puzzle. Very quiet, under everything else. */
 export function ambience(id) {
   wanted = id;
@@ -127,6 +132,14 @@ const CALLS = {
   bird: () => { const f = 2300 + Math.random() * 1500, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) tone({ freq: f * (1 + (i % 2) * 0.12), dur: 0.09, type: 'sine', gain: 0.014, delay: i * 0.13, slide: 1.25 }); },
   // frogs answering each other, a drip into still water, and now and then somebody's flute a long way off
   river: () => { const r = Math.random(); if (r < 0.5) { const f = 150 + Math.random() * 60, n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone({ freq: f * (i % 2 ? 1.5 : 1), dur: 0.13, type: 'sawtooth', gain: 0.012, delay: i * 0.3, slide: 1.35 }); } else if (r < 0.82) for (let i = 0; i < 3; i++) tone({ freq: 900 + Math.random() * 700, dur: 0.07, type: 'sine', gain: 0.02, delay: i * (0.2 + Math.random() * 0.3), slide: 1.7 }); else [0, 3, 5, 3, 7].forEach((s, i) => tone({ freq: 523 * 2 ** (s / 12), dur: 0.5, type: 'sine', gain: 0.008, delay: i * 0.42 })); },
+  // one cow with a bell, somewhere in the long grass
+  cowbell: () => { const n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) { const d = i * (0.42 + Math.random() * 0.25), k = 0.5 + Math.random() * 0.5; tone({ freq: 587, dur: 0.34, gain: 0.012 * k, delay: d }); tone({ freq: 845, dur: 0.24, type: 'square', gain: 0.003 * k, delay: d }); } },
+  // orders given by whistling, an answer from further off, and sometimes hooves
+  riders: () => { if (Math.random() < 0.65) { const f = 1500 + Math.random() * 400; [[1, 0.2, 1.5], [1.5, 0.12, 0.8], [1.2, 0.34, 1.35]].forEach(([k, dur, slide], i) => { tone({ freq: f * k, dur, type: 'sine', gain: 0.013, delay: i * 0.26, slide }); tone({ freq: f * k * 0.94, dur, type: 'sine', gain: 0.005, delay: 1.7 + i * 0.26, slide }); }); } else for (let i = 0; i < 12; i++) tone({ freq: 120 + (i % 3) * 22, dur: 0.07, noise: true, gain: 0.05 * Math.sin(((i + 1) / 13) * Math.PI), delay: Math.floor(i / 3) * 0.42 + (i % 3) * 0.1 }); },
+  // water slapping under an arch; now and then a coin rolls into a box and a bell answers
+  toll: () => { if (Math.random() < 0.6) { const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone({ freq: 340 + Math.random() * 260, dur: 0.09, type: 'sine', gain: 0.013, delay: i * (0.2 + Math.random() * 0.25), slide: 1.6 }); } else { [0, 0.16, 0.27, 0.34, 0.39].forEach((d, i) => tone({ freq: 3100 + (i % 2) * 420, dur: 0.05, type: 'triangle', gain: 0.009, delay: d })); tone({ freq: 1318, dur: 0.9, type: 'sine', gain: 0.009, delay: 0.8 }); tone({ freq: 3480, dur: 0.4, type: 'sine', gain: 0.002, delay: 0.8 }); } },
+  // a bough creaking as it turns over, leaves settling after it; sometimes a woodpecker
+  branches: () => { if (Math.random() < 0.7) { const f = 85 + Math.random() * 45; tone({ freq: f, dur: 0.5, type: 'sawtooth', gain: 0.008, slide: 1.4 }); tone({ freq: f * 1.5, dur: 0.35, type: 'sawtooth', gain: 0.005, delay: 0.5, slide: 0.7 }); for (let i = 0; i < 5; i++) tone({ freq: 2600 + Math.random() * 1800, dur: 0.07, noise: true, gain: 0.02, delay: 0.7 + i * 0.11 }); } else for (let i = 0; i < 9; i++) tone({ freq: 760, dur: 0.03, type: 'square', gain: 0.007, delay: i * 0.055 }); },
   crow: () => { for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) tone({ freq: 620, dur: 0.24, type: 'sawtooth', gain: 0.008, delay: i * 0.38, slide: 0.75 }); },
   cricket: () => { for (let i = 0; i < 6; i++) tone({ freq: 4300, dur: 0.035, type: 'sine', gain: 0.008, delay: i * 0.055 }); },
   fire: () => tone({ freq: 1500 + Math.random() * 2500, dur: 0.02 + Math.random() * 0.03, noise: true, gain: 0.06 }),

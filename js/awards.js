@@ -6,6 +6,7 @@ import { homeSvg, HOME_STYLE, BUILDS } from './realm.js';
 import { heroSvg, RANKS, rankAt, nextRankAt } from './hero.js';
 import { bagSection, gearOf, questsOf, questOf } from './quests.js';
 import { PER_WORLD, ROADS, roadOf, buildAt, loosePiece } from './road.js';
+import { bannerSection } from './war.js';
 
 const f1 = (n) => Math.round(n * 10) / 10;
 const count = (q, m) => { let n = 0; for (const x of q) if (x === m) n++; return n; };
@@ -46,6 +47,11 @@ const AWARDS = [
   F('w10', 'Old scores settled', 'Win 10 games against Stockfish', 'G', 'swords', (s) => feats(s).wins || 0, 10),
   F('o1', 'By the book', 'Practise an opening to the end', 'B', 'book', (s) => Object.keys(feats(s).openings || {}).length, 1),
   F('o10', 'The scholar', 'Practise 10 different openings to the end', 'G', 'book', (s) => Object.keys(feats(s).openings || {}).length, 10),
+  F('b1', 'First over the wall', 'Win a battle', 'B', 'banner', battles, 1),
+  F('b10', 'They hear you coming', 'Win 10 battles', 'S', 'banner', battles, 10),
+  F('b20', 'A second crown', 'Win all 20 battles of a land', 'G', 'banner', battles, 20),
+  F('b60', 'The long war', 'Win 60 battles', 'D', 'banner', battles, 60),
+  F('b3f', 'Not a banner lost', 'Win 5 battles without one wrong move', 'G', 'swords', (s) => feats(s).unbroken || 0, 5),
   F('q1', 'A favour done', 'Finish a side quest', 'B', 'chest', (s) => won(s).length, 1),
   F('q10', 'Known on the road', 'Finish 10 side quests', 'S', 'chest', (s) => won(s).length, 10),
   F('q30', 'They ask for you by name', 'Finish 30 side quests', 'G', 'chest', (s) => won(s).length, 30),
@@ -54,6 +60,7 @@ const AWARDS = [
   F('qs5', 'Lightning struck', 'Finish a quest with 5 skulls', 'D', 'skull', (s) => won(s).filter((q) => q.skulls === 5).length, 1),
   F('qs5all', 'They tell stories about you', 'Finish 5 quests with 5 skulls', 'D', 'skull', (s) => won(s).filter((q) => q.skulls === 5).length, 5),
 ];
+function battles(s) { return (s.war && s.war.taken) || 0; } // only the ones you fought
 const won = (s) => Object.entries(questsOf(s).log).filter(([, r]) => r === 1).map(([id]) => questOf(id)).filter(Boolean);
 const peak = (s) => (s.games >= 10 ? Math.max(s.peak || 0, s.rating || 0) : 0);
 
@@ -81,7 +88,7 @@ const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
 // ---------- drawing ----------
 const METAL = { B: ['#c98552', '#8a5230', '#5a331d'], S: ['#d3dae0', '#97a2ad', '#59636e'], G: ['#efc873', '#bd8f3b', '#74541d'], D: ['#d3f1fa', '#7fc4dc', '#35748c'], X: ['#4a515c', '#363c46', '#22262d'] };
-const FIELD = { gem: '#24465a', gems: '#24465a', road: '#2b4a43', flame: '#4d2820', boot: '#46382a', target: '#3c2230', again: '#2c3b57', peak: '#2b3f55', swords: '#4b2425', book: '#2f4632', chest: '#33402f', helm: '#3a3550', skull: '#3b1d1d' };
+const FIELD = { gem: '#24465a', gems: '#24465a', road: '#2b4a43', flame: '#4d2820', boot: '#46382a', target: '#3c2230', again: '#2c3b57', peak: '#2b3f55', swords: '#4b2425', book: '#2f4632', chest: '#33402f', helm: '#3a3550', skull: '#3b1d1d', banner: '#2c3a2c' };
 const star = (x, y, r, n = 5, k = 0.45) => { let d = ''; for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, q = i % 2 ? r * k : r; d += `${i ? 'L' : 'M'}${f1(x + Math.cos(a) * q)} ${f1(y + Math.sin(a) * q)}`; } return d + 'Z'; };
 const p = (d, c, o) => `<path d="${d}" fill="${c}"${o ? ` opacity="${o}"` : ''}/>`;
 const cut = (x, y, r) => `<g transform="translate(${x} ${y}) scale(${r / 10})">${p('M-6 -7H6L10.5 -2L0 10L-10.5 -2Z', '#8fd3ea')}${p('M-6 -7H6L3.5 -2H-3.500ZM-10.5 -2H-3.500L0 10Z', '#dff6fd')}${p('M10.5 -2H3.500L0 10Z', '#4fa3c2')}</g>`;
@@ -94,6 +101,7 @@ const ART = {
   again: () => `<g transform="translate(29 27) scale(.62)">${loosePiece('D').replace(/<\/?svg[^>]*>/g, '')}</g><path d="M33 40A33 33 0 0 1 88 44M88 76A33 33 0 0 1 32 74" fill="none" stroke="#e8c06a" stroke-width="5" stroke-linecap="round"/>${p('M95 38L88 54L78 42Z', '#e8c06a')}${p('M25 80L32 64L42 76Z', '#e8c06a')}`,
   peak: () => p('M18 88L48 38L58 52L70 30L102 88Z', '#8ba1b3') + p('M70 30L102 88H66L74 60Z', '#5e7486') + p('M70 30L81 50L74 47L70 54L64 45L60 49Z', '#f2f6f8') + p('M48 38L56 50L50 52L46 48L41 51Z', '#f2f6f8') + `<path d="M70 32V14" stroke="#2b2320" stroke-width="2.4"/>` + p('M70 13L86 18L70 24Z', '#c24a41'),
   swords: () => ['', 'translate(120 0) scale(-1 1)'].map((t) => `<g transform="${t}"><g transform="rotate(45 60 58)">${p('M56 74V20L60 11L64 20V74Z', '#aab6c1')}${p('M56 74V20L60 11V74Z', '#e6edf2')}${p('M47 72H73V78H47Z', '#e8c06a')}${p('M57.5 78H62.500V92H57.500Z', '#5b4030')}<circle cx="60" cy="95" r="4" fill="#e8c06a"/></g></g>`).join(''),
+  banner: () => `<path d="M40 100V20" stroke="#c9b48a" stroke-width="5" stroke-linecap="round"/>${p('M42 24Q58 16 72 24T98 24V62Q86 68 72 62T42 62Z', '#b8443c')}${p('M72 24T98 24V62Q86 68 72 62Z', '#8e2a2e')}${p('M57 52L54 36L62 42L69 32L76 42L84 36L81 52Z', '#f0cd84')}`,
   book: () => p('M22 34Q42 26 60 36V86Q42 77 22 84Z', '#efe6d6') + p('M98 34Q78 26 60 36V86Q78 77 98 84Z', '#d3c7b0') + `<path d="M30 43Q42 39 53 44M30 52Q42 48 53 53M30 61Q42 57 53 62" stroke="#8d7f69" stroke-width="2.4" fill="none" stroke-linecap="round"/>` + p('M79 43a6 6 0 0 1 4 10.500q4 5 5 11.500h-18q1 -6.5 5 -11.500a6 6 0 0 1 4 -10.500Z', '#35302a') + p('M18 34L22 34V84Q42 77 60 86Q78 77 98 84V34H102V92Q78 84 60 93Q42 84 18 92Z', '#7a3b34'),
   chest: () => p('M26 58V48Q28 30 46 30H74Q92 30 94 48V58Z', '#9a7148') + p('M74 30Q92 30 94 48V58H70Q78 44 74 30Z', '#6d4d30') + p('M26 60H94V90H26Z', '#8a643f') + p('M66 60H94V90H26V84H66Z', '#5e4229') + p('M26 55H94V62H26ZM38 30H47V90H38ZM73 30H82V90H73Z', '#e0b45e') + p('M53 54H67V68Q67 75 60 77Q53 75 53 68Z', '#f3d38e') + '<circle cx="60" cy="64" r="3.4" fill="#2b2320"/>',
   helm: () => p('M36 62Q34 26 60 22Q86 26 84 62L80 90L66 94V66H54V94L40 90Z', '#c3cbd3') + p('M62 22Q86 26 84 62L80 90L66 94V66H62Z', '#8792a0') + p('M34 54H86V63H34Z', '#e8c06a') + p('M57 20H63V54H57Z', '#e8c06a') + p('M60 20Q74 6 92 16Q80 18 76 28Q68 22 60 24Z', '#b5423d'),
@@ -137,6 +145,7 @@ export function renderAwards(box, stats, { onReplay, onPlay, onChange = () => {}
   // every look he will have
   box.append(h('div', { class: 'ranks', attrs: { 'aria-label': 'His ranks' } }, ...RANKS.map((r, i) => h('div', { class: `rank${i > rank ? ' off' : ''}${i === rank ? ' now' : ''}` }, art(heroSvg(i), 'rank-pic'), h('span', { text: i > rank + 1 ? '?' : r.name })))));
   box.append(bag());
+  const flags = bannerSection(stats); if (flags) box.append(flags);
   const total = AWARDS.length + ROADS * 2;
   box.append(h('div', { class: 'aw-head' }, h('h2', { text: 'Achievements' }), h('span', { text: `${got} of ${total}` })));
   const section = (title, list) => {
@@ -183,7 +192,7 @@ function step(onOpen, sound) {
   const x = queue.shift();
   if (!x || document.body.dataset.screen === 'awards') { queue = []; showing = false; return; }
   showing = true;
-  if (document.body.classList.contains('has-book')) { queue.unshift(x); setTimeout(() => step(onOpen, sound), 1200); return; } // not over the story
+  if (document.body.matches('.has-book, .has-mate')) { queue.unshift(x); setTimeout(() => step(onOpen, sound), 1200); return; } // not over the story
   const el = h('button', { class: 'aw-note', attrs: { type: 'button' }, on: { click: () => { queue = []; el.remove(); showing = false; onOpen(); } } }, art(badgeSvg(x.a, true), 'aw-pic'), h('span', {}, h('small', { text: x.sub }), h('strong', { text: x.title })));
   document.body.append(el);
   if (sound) sound();

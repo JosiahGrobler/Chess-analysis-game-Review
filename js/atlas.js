@@ -89,8 +89,8 @@ export function openAtlas(stats, { onClose = () => {} } = {}) {
   const roads = Math.min(ROADS, Math.floor(road.q.length / PER_WORLD)), seat = LANDS[0];
   pin(148, 610, art(COMPASS, 'atlas-compass'), 1);
   pin(seat[1], seat[2] + 6, art(`<svg viewBox="-150 -190 300 220">${homeSvg(roads, HOME_STYLE)}</svg>`, 'atlas-home'), 1);
-  pin(seat[1], seat[2] + 12, h('div', { class: 'atlas-name', text: REALM }));
-  AWAY.slice(0, c.now).forEach((L, k) => { const s = LANDS[k + 1]; pin(s[1], s[2] + 6, art(`<svg viewBox="-150 -190 300 220">${L.seat(1)}</svg>`, 'atlas-home'), 1); pin(s[1], s[2] + 12, h('div', { class: 'atlas-name', text: L.name })); });
+  pin(seat[1], seat[2] + 12, h('div', { class: `atlas-name${c.now ? '' : ' here'}`, text: REALM }));
+  AWAY.slice(0, c.now).forEach((L, k) => { const s = LANDS[k + 1]; pin(s[1], s[2] + 6, art(`<svg viewBox="-150 -190 300 220">${L.seat(1)}</svg>`, 'atlas-home'), 1); pin(s[1], s[2] + 12, h('div', { class: `atlas-name${k + 1 === c.now ? ' here' : ''}`, text: L.name })); });
   for (let i = 0; i < c.won; i++) { const f = pin(LANDS[i][1] + 16, LANDS[i][2] - 6, art(flagSvg, 'atlas-flag')); if ((stats.flags || 0) <= i && !quiet) { f.classList.add('raise'); setTimeout(() => el.isConnected && play('drum'), 1700); } }
   if (c.won > (stats.flags || 0)) stats.flags = c.won;
 
@@ -132,6 +132,7 @@ export function openAtlas(stats, { onClose = () => {} } = {}) {
     ox.globalCompositeOperation = 'destination-in'; ox.imageSmoothingQuality = 'high'; ox.setTransform(K, 0, 0, K, view.x * dpr, view.y * dpr); ox.drawImage(mask, 0, 0, SIZE, SIZE);
     x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(old, 0, 0);
     // borders you can only guess at
+    pins.classList.toggle('far', view.k < fit * 1.9); // from far away only the land you're in says its name
     x.setTransform(K, 0, 0, K, view.x * dpr, view.y * dpr); for (let i = c.now + 1; i < LANDS.length; i++) line(PATHS[i], 'rgba(58, 38, 22, .62)', 1.3, [2, 4]);
     if (picked !== c.now || c.won) line(PATHS[picked], '#f7e3b4', 2.6);
     x.setLineDash([]);
