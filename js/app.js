@@ -19,6 +19,7 @@ import { LABELS, LABEL_ORDER, evalText, barFill, winPctWhite, toWhiteEval } from
 import { explainMove, gameSummaryText } from './coach.js';
 import { setEffects } from './fx.js';
 import { setBramVoice, hush } from './bramvoice.js';
+import { setVows } from './victory.js';
 import { play, playAlways, soundForMove, unlockAudio, setSoundEnabled, setAmbience, ambience } from './sound.js';
 import { speak, stopSpeaking as stopSpeech, speechSupported, englishVoices, setVoice, setRate, onVoicesChanged, speakMonDieu, setVoiceEngine, usingNatural, prepareSpeech } from './speech.js';
 import { NATURAL_VOICES, naturalMode, loadNatural, naturalState, naturalProgress, onNaturalChange, unlockNatural, naturalSupported } from './voice.js';
@@ -51,7 +52,7 @@ function applySettings() {
   setSoundEnabled(settings.sound);
   setEffects(settings.effects !== false);
   setAmbience(settings.ambience !== false);
-  setBramVoice(settings.bram !== false);
+  setBramVoice(settings.bram !== false); setVows(settings.vows !== false);
   if (!LEVELS[settings.level]) settings.level = 'balanced';
   setVoice(settings.voiceURI);
   setRate(settings.rate);
@@ -1617,7 +1618,7 @@ function openSettings() {
   $('set-appearance').value = settings.appearance === 'dark' ? 'dark' : 'light';
   $('set-sound').checked = settings.sound;
   $('set-ambience').checked = settings.ambience !== false;
-  $('set-bram').checked = settings.bram !== false;
+  $('set-bram').checked = settings.bram !== false; $('set-vows').checked = settings.vows !== false;
   $('set-effects').checked = settings.effects !== false;
   $('set-mondieu').checked = !!settings.monDieu;
   $('set-arrows').checked = settings.arrows;
@@ -1681,6 +1682,7 @@ function bindSettings() {
   $('set-sound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); });
   $('set-ambience').addEventListener('change', (e) => { settings.ambience = e.target.checked; saveSettings(); });
   $('set-bram').addEventListener('change', (e) => { settings.bram = e.target.checked; saveSettings(); setBramVoice(settings.bram); });
+  $('set-vows').addEventListener('change', (e) => { settings.vows = e.target.checked; saveSettings(); setVows(settings.vows); });
   $('set-effects').addEventListener('change', (e) => { settings.effects = e.target.checked; saveSettings(); if (document.body.dataset.screen === 'train') renderTrain(); });
   $('set-mondieu').addEventListener('change', (e) => { settings.monDieu = e.target.checked; saveSettings(); if (settings.monDieu) { stopSpeaking(); monDieu(); } else { monSeq++; stopSpeaking(); } });
   $('set-arrows').addEventListener('change', (e) => { settings.arrows = e.target.checked; saveSettings(); renderAll(false); });
@@ -1769,6 +1771,7 @@ function startApp() {
 
 if (isUnlocked()) startApp(); else showGate();
 freshStart();
+if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 3000)); // keeps the game's files on the phone (sw.js)
 window.__fxTest = _fxTest;
 window.__boardMove = (f, t, p) => _boardMove(f, t, p);
 

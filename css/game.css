@@ -503,3 +503,8 @@ body[data-battle="1"] .pz-strip { height: 128px; background: #1a1e25; } @media (
 .war-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px 4px; margin: 4px 0 14px; } .war-row svg { width: 100%; height: auto; display: block; } .war-row .no { opacity: .16; filter: grayscale(1); }
 @media (max-height: 520px) and (orientation: landscape) { .war-card { max-width: 640px; gap: 4px; } .party.war h2 { font-size: 24px; } .party.war .war-line { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .war-card, .war-prize { animation: none; } }
+
+.mate-say { position: absolute; left: 50%; bottom: max(15%, 90px); width: min(560px, calc(100% - 44px)); margin: 0; transform: translate(-50%, 8px); opacity: 0; text-align: center; pointer-events: none; display: grid; gap: 4px; transition: opacity .45s, transform .45s cubic-bezier(.2, .8, .3, 1); text-shadow: 0 1px 3px #000, 0 0 18px #000, 0 0 4px #000; }
+.mate-say.on { opacity: 1; transform: translate(-50%, 0); } .mate-say q { font-size: clamp(1.15rem, 5vw, 1.5rem); line-height: 1.32; font-weight: 560; color: #f3ead6; text-wrap: balance; } .mate-say small { font-size: .92rem; color: #c3b9a4; }
+.mate-film.over .mate-say { bottom: auto; top: max(28px, env(safe-area-inset-top)); } .pit-quote { bottom: 16px; }
+@media (prefers-reduced-motion: reduce) { .mate-say { transform: translate(-50%, 0); transition: opacity .2s; } }

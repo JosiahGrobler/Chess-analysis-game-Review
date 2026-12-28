@@ -3,12 +3,13 @@
 import { WebGLRenderer, Scene, PerspectiveCamera, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, PlaneGeometry, ExtrudeGeometry, Shape, Vector2, Vector3, Matrix4, Quaternion, Euler, Color, CanvasTexture, Fog, MeshBasicMaterial, MeshLambertMaterial, NoToneMapping, SRGBColorSpace, PCFShadowMap, DoubleSide } from '../vendor/three.js';
 import { pieceGeometry } from './solid.js';
 import { flesh, statue, cast, puppet, quarry, BUILD, STONE, TRIM, WOOD, SEAM } from './warriors.js';
-import { board, lamps, mist, sweep, Kick, Eye } from './arena.js';
+import { board, lamps, mist, sweep, Kick, Eye, sharp } from './arena.js';
 import { Shards, shardsOf } from './breakage.js';
 import { Duel, Mess } from './duel.js';
 import { bannerSvg, guestsAt } from './battlefield.js';
 import { vistaSvg, AWAY } from './road.js';
 import { sfx, readyFight } from './sfx.js';
+import { vow } from './victory.js';
 
 const T = 1.32, TAU = Math.PI * 2, C = (r, g, b) => new Color(r, g, b), V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, pick = (l) => l[Math.floor(Math.random() * l.length)];
 
@@ -110,7 +111,7 @@ export class StoneField {
       if (this.dead) return; this.people();
       if (far) { const g = new CylinderGeometry(24, 24, 26, 40, 1, true, Math.PI * 0.5, Math.PI); this.trash.push(far, g); const m = this.far = new Mesh(g, new MeshBasicMaterial({ map: far, color: haze.clone().multiplyScalar(4.4), side: DoubleSide, fog: false, transparent: true, opacity: 0.75, depthWrite: false })); m.position.set(0, 10.6, 0); m.scale.x = -1; m.renderOrder = -9; s.add(m); }
       for (const [side, map] of [[1, mine], [-1, theirs]]) if (map) for (const [row, col] of [[0.4, 1.3], [rows - 1, 2.4]]) { const g = new PlaneGeometry(0.86, 1.12, 8, 1); g.translate(0.4, 1.25, 0); const m = new Mesh(g, new MeshLambertMaterial({ map, transparent: true, alphaTest: 0.35, side: DoubleSide, color: '#9a948a' })); m.castShadow = true; s.add(m); this.trash.push(map, g); this.flags.push({ m, side, row, col, base: g.attributes.position.array.slice() }); }
-    }).catch((e) => console.warn('battle', e.message)).then(() => { this.ready = true; this.scene.userData.built = false; });
+    }).catch((e) => console.warn('battle', e.message)).then(async () => { this.scene.userData.built = false; if (!this.dead) await this.eye.prepare(this.scene, this.cam).catch(() => {}); this.ready = true; });
     owner = this; this.go = (now) => this.frame(now); requestAnimationFrame(this.go);
   }
   /** The ranks, and the ones who fight in front of them. */
@@ -124,7 +125,7 @@ export class StoneField {
 
   size() {
     const w = this.box.clientWidth, t = this.box.clientHeight; if (!w || !t) return false;
-    if (w !== this.w || t !== this.th || this.lv !== this.eye.level || this.mine !== owner) { this.w = w; this.th = t; this.lv = this.eye.level; this.mine = owner; const p = Math.min(this.eye.level > 1 ? 1 : 1.6, window.devicePixelRatio || 1); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const k of [1, -1]) { this.f[k].res.value.set(w * p, t * p); this.f[k].px.value = clamp((t / 520) * p, this.tall ? 1.1 : 0.8, 3.4); } this.cam.aspect = w / t; this.cam.updateProjectionMatrix(); }
+    if (w !== this.w || t !== this.th || this.lv !== this.eye.level || this.mine !== owner) { this.w = w; this.th = t; this.eye.level = Math.max(1, sharp.level); this.lv = this.eye.level; this.mine = owner; const p = sharp.ratio(1.6); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const k of [1, -1]) { this.f[k].res.value.set(w * p, t * p); this.f[k].px.value = clamp((t / 520) * p, this.tall ? 1.1 : 0.8, 3.4); } this.cam.aspect = w / t; this.cam.updateProjectionMatrix(); }
     return true;
   }
   later(s, f) { this.timers.push([this.t + s, f]); }
@@ -155,7 +156,7 @@ export class StoneField {
   }
   /** It's over: the line breaks from the front to the back, and who's left runs. */
   rout(loser) {
-    if (!this.ready) { this.later(0.2, () => this.rout(loser)); return; } this.loser = loser; this.order = 'broken'; this.line = -loser * 0.9; this.loud(8); for (const q of this.units) if (q.side !== loser) q.lunge = 1.2; sfx('drum', 1);
+    if (!this.ready) { this.later(0.2, () => this.rout(loser)); return; } this.loser = loser; this.order = 'broken'; if (loser < 0) vow('k', '').then((q) => { if (q && !this.dead) this.later(1.4, () => { if (!this.dead) q.say(); }); }); /* the king, when it's won */ this.line = -loser * 0.9; this.loud(8); for (const q of this.units) if (q.side !== loser) q.lunge = 1.2; sfx('drum', 1);
     this.duels.forEach((d, i) => { if (d.men[loser].dead) return; if (d.men[-loser].dead) { d.break(loser, V(-loser, 0, 0)); return; } d.won = 0; this.later(0.1 + i * 0.5, () => this.strike(d, -loser, true)); });
     const all = this.units.filter((q) => q.side === loser && q.on).sort((a, b) => a.col - b.col), n = Math.ceil(all.length * 0.62); all.forEach((q, i) => { if (i < n && !q.lead) this.later(0.9 + i * 0.1, () => this.smash(q, 1.25)); else this.later(1.1, () => { q.flee = 1; }); }); if (loser < 0) this.towers.forEach((w, i) => this.later(1.8 + i * 0.5, () => this.topple(w)));
     this.later(1.2, () => sfx('drum', 1)); this.later(1.5, () => sfx('drum', 1)); this.wonAt = this.t + 1.6;
@@ -165,8 +166,8 @@ export class StoneField {
 
   frame(now) {
     if (this.dead) return; requestAnimationFrame(this.go); if (owner !== this) { if (owner && !owner.dead) return; owner = this; this.box.prepend(this.cv); this.w = 0; }
-    if (!this.box.isConnected) { if (this.was) this.stop(); return; } this.was = true; if (document.hidden) { this.last = 0; return; } if (this.last && now - this.last < 24) return;
-    const ms = now - this.last, dt = this.last ? Math.min(0.06, ms / 1000) : 0.016; if (this.last && this.ready && this.t > 0.6) { this.slowFrames = ms > 50 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5); if (this.slowFrames > 8) { this.slowFrames = 0; if (this.eye.level < 2) this.eye.level = 2; else if (this.duels.length > 1 && this.order !== 'broken') this.duels.pop().dispose(); } } this.last = now;
+    if (!this.box.isConnected) { if (this.was) this.stop(); return; } this.was = true; if (document.hidden) { this.last = 0; return; } if (this.last && now - this.last < 10) return;
+    const ms = now - this.last, dt = this.last ? Math.min(0.06, ms / 1000) : 0.016; if (this.last && this.ready && this.t > 0.6) { if (sharp.note(ms)) this.w = 0; this.slowFrames = ms > 50 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5); if (this.slowFrames > 24) { this.slowFrames = 0; if (this.duels.length > 1 && this.order !== 'broken') this.duels.pop().dispose(); } } this.last = now;
     if (!this.ready || !this.size()) return; for (let left = dt; left > 0.001; left -= 0.021) this.step(Math.min(left, 0.021)); this.draw(); // slower and it still lands its blows
   }
   step(real) {

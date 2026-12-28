@@ -1,14 +1,15 @@
 // The arena: watch every finisher and any fight you like, wind it back, slow it down, walk round it.
 import { Scene, PerspectiveCamera, InstancedMesh, Vector3, Quaternion, Matrix4, Euler, Fog, NoToneMapping, SRGBColorSpace, PCFShadowMap } from '../vendor/three.js';
 import { flesh, statue, quarry, BUILD } from './warriors.js';
-import { board, lamps, mist, sweep, beat, stride, Kick, Eye, seed } from './arena.js';
+import { board, lamps, mist, sweep, beat, stride, Kick, Eye, seed, sharp } from './arena.js';
 import { shardsOf } from './breakage.js';
 import { Duel, Mess } from './duel.js';
-import { Film, WAYS, loadWay } from './finisher.js';
+import { Film, WAYS, loadWay, fitOf } from './finisher.js';
 import { stage } from './mate3d.js';
 import { h } from './util.js';
 import { icon } from './icons.js';
 import { sfx, readyFight } from './sfx.js';
+import { vow, quiet } from './victory.js';
 import { play } from './sound.js';
 import { byId, MOVES, SETS, listOf, draw } from './moves.js';
 
@@ -33,7 +34,7 @@ export class Skirmish {
     this.ranks = []; const pose = (B) => { B.shR.quaternion.setFromEuler(new Euler(-0.2, 0, 0.25)); B.elR.quaternion.setFromEuler(new Euler(0, 0, 1.2)); B.shL.quaternion.setFromEuler(new Euler(0.15, 0, 0.3)); B.elL.quaternion.setFromEuler(new Euler(0, 0, 1)); B.haL.quaternion.setFromEuler(new Euler(0, 0, -1.3)); }, up = (B) => { B.shR.quaternion.setFromEuler(new Euler(0, 0, 2.75)); B.elR.quaternion.setFromEuler(new Euler(0, 0, 0.12)); B.haR.quaternion.setFromEuler(new Euler(0, 0, -1.2)); B.chest.quaternion.setFromEuler(new Euler(0, 0, 0.08)); };
     const list = [['p', -3, -3], ['p', -4.2, -2.6], ['r', -4, -4.3], ['n', -2.4, -4.6], ['p', -3.9, 2.7], ['p', 3, -3], ['p', 4.2, -2.6], ['b', 4, -4.3], ['q', 2.4, -4.7], ['p', 3.9, 2.7]]; for (const c of [1, -1]) for (const t of 'prnbq') { const men = list.filter(([k, x]) => k === t && Math.sign(x) === -c); if (!men.length) continue; const pair = [['', pose], ['up', up]].map(([tag, q]) => { const m = new InstancedMesh(statue(t, { tag, pose: q }), this.f[c].skin, men.length), k = new InstancedMesh(m.geometry, this.f[c].ink, men.length); k.instanceMatrix = m.instanceMatrix; m.castShadow = m.receiveShadow = true; m.frustumCulled = k.frustumCulled = false; k.renderOrder = -1; this.scene.add(m, k); return m; }); this.ranks.push({ c, pair, men: men.map(([, x, z]) => ({ x, z, yaw: Math.atan2(z, -x) })) }); }
   }
-  size(w, t) { this.w = w; this.t = t; this.cam.aspect = w / t; this.cam.updateProjectionMatrix(); const p = Math.min(this.eye.level > 1 ? 1 : 1.75, window.devicePixelRatio || 1); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const f of [this.f[1], this.f[-1]]) { f.res.value.set(w * p, t * p); f.px.value = clamp((t / 520) * p, 1.1, 3.6); } }
+  size(w, t) { this.w = w; this.t = t; this.cam.aspect = w / t; this.cam.updateProjectionMatrix(); this.eye.level = sharp.level; const p = sharp.ratio(); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const f of [this.f[1], this.f[-1]]) { f.res.value.set(w * p, t * p); f.px.value = clamp((t / 520) * p, 1.1, 3.6); } }
   step(real) { let k = 1; if (this.ramp) { const u = this.film ? this.real - this.ramp : 0; k = u < 0.55 ? 0.25 : u < 0.8 ? mix(0.25, 1, (u - 0.55) / 0.25) : 1; } this.real += real; this.tick(real * k, real); }
   tick(dt, real) {
     this.film += dt; const D = this.duel, T = this.film; D.step(dt); if (!this.p.script && T > 6.2 && !D.won && !this.endAt && D.next < Infinity) { this.endAt = T; D.calm = true; D.at(0.35, () => { D.calm = false; D.finish(this.p.win, this.ending()); }); }
@@ -54,8 +55,8 @@ export class Skirmish {
   draw() { this.eye.draw(this.scene, this.cam); }
   watch(ms) { Film.prototype.watch.call(this, ms); }
   seek(t) { const q = this.quiet; this.quiet = true; if (t < this.real) { this.clean(); this.eye.stark = this.eye.fringe = 0; this.brokeAt = this.finalCut = undefined; this.start(); this.size(this.w, this.t); } while (this.real < t - 1e-6) this.step(H); this.quiet = q; }
-  clean() { this.duel.dispose(); this.mess.dispose(); for (const R of this.ranks) for (const m of R.pair) m.dispose(); for (const k of [1, -1]) this.f[k].dispose(); this.lamps.key.shadow.map?.dispose(); this.floor.geometry.dispose(); this.floor.material.dispose(); sweep(this.scene); }
-  end() { this.clean(); seed(0); }
+  clean(next = null) { this.duel.dispose(); this.mess.dispose(); for (const R of this.ranks) for (const m of R.pair) m.dispose(); for (const k of [1, -1]) this.f[k].dispose(); this.lamps.key.shadow.map?.dispose(); this.floor.geometry.dispose(); this.floor.material.dispose(); sweep(this.scene, next); }
+  end(next = null) { this.clean(next); seed(0); }
 }
 
 const NAMES = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' }, SPEEDS = [0.25, 0.5, 1];
@@ -67,7 +68,8 @@ const LOOKERS = [['p', 'x', 0, 1], ['p', 'x', 1, 0], ['p', 'x', 6, 1], ['r', 'x'
 export function openArena({ onClose = () => {} } = {}) {
   document.querySelector('.pit')?.remove(); const r = stage(), cv = r.domElement, css = getComputedStyle(document.documentElement), light = css.getPropertyValue('--light-sq').trim() || '#e9e3cf', dark = css.getPropertyValue('--dark-sq').trim() || '#6e8b6b';
   const S = { tab: 'war', set: 'all', id: 0, round: null, type: 'q', way: 'q1', color: 'w', a: 'q', b: 'r', n: 1, win: 1, speed: 1, on: true, shake: true, orbit: 0 }; let F = null, alive = true, raf = 0, last = 0, rest = 0, total = 6, load = 0, held = false;
-  const pic = h('div', { class: 'pit-pic' }, cv), note = h('p', { class: 'pit-note', attrs: { 'aria-live': 'polite' } }), bar = h('input', { class: 'pit-bar', attrs: { type: 'range', min: '0', max: '1000', value: '0', step: '1', 'aria-label': 'Where in the film' } }), clock = h('span', { class: 'pit-clock', text: '0.0 s' });
+  let line = null; const quote = h('p', { class: 'mate-say pit-quote', attrs: { 'aria-live': 'polite' } });
+  const pic = h('div', { class: 'pit-pic' }, cv, quote), note = h('p', { class: 'pit-note', attrs: { 'aria-live': 'polite' } }), bar = h('input', { class: 'pit-bar', attrs: { type: 'range', min: '0', max: '1000', value: '0', step: '1', 'aria-label': 'Where in the film' } }), clock = h('span', { class: 'pit-clock', text: '0.0 s' });
   const tap = (text, fn, cls = '') => h('button', { class: `pit-btn ${cls}`, attrs: { type: 'button' }, text, on: { click: fn } });
   const go = h('button', { class: 'pit-round', attrs: { type: 'button' }, on: { click: () => { if (F && F.real >= total - 0.02) again(); else set({ on: !S.on }); } } }), slow = h('div', { class: 'pit-row', attrs: { role: 'group', 'aria-label': 'Speed' } }), menu = h('div', { class: 'pit-menu' }), tabs = h('div', { class: 'pit-tabs', attrs: { role: 'group', 'aria-label': 'What to watch' } });
   const sign = h('p', { class: 'pit-sign' });
@@ -104,17 +106,18 @@ export function openArena({ onClose = () => {} } = {}) {
       else if (S.tab === 'fin') { const [, cut] = await loadWay(S.way); make = () => { const t = S.type === 'x' ? 'q' : S.type, foe = S.color === 'w' ? 'b' : 'w', up = (q) => (S.color === 'w' ? q : { ...q, y: 7 - q.y }), pieces = LOOKERS.map(([type, s, x, y]) => ({ type, color: s === 'x' ? foe : S.color, x, y })).filter((q) => q.x !== FROM[t].x || q.y !== FROM[t].y).map(up); const w = Math.min(pic.clientWidth, 520) - 24; return new Film(r, { type: t, king: { ...up(KING), color: foe, type: 'k' }, from: { ...up(FROM[t]), color: S.color, type: t }, pieces, light, dark, rect: { left: (pic.clientWidth - w) / 2, top: Math.max(8, (pic.clientHeight - w) / 2), width: w, height: w }, shake: S.shake, buzz: true }, S.way, cut); }; }
       else { const [, a, b] = await Promise.all([quarry(), shardsOf(S.a), shardsOf(S.b)]); make = () => new Skirmish(r, { a: S.a, b: S.b, n: S.n, win: S.win, light, dark, shards: { [S.a]: a, [S.b]: b }, shake: S.shake }); }
     } catch { clearTimeout(slowly); if (id === load && alive) note.textContent = 'Could not load this one. Check your connection and try again.'; return; }
-    clearTimeout(slowly); if (id !== load || !alive) return; note.textContent = ''; if (F) F.end(); F = make(); F.onMove = call; F.orbit = S.orbit; F.size(pic.clientWidth, pic.clientHeight); total = S.tab === 'fin' ? 6 : S.tab === 'moves' ? 5 : 12; sign.classList.remove('on'); S.on = true; last = 0; rest = 0; F.draw(); panel(); show();
+    const next = make(); next.quiet = true; await next.eye.prepare(next.scene, next.cam).catch(() => {}); next.quiet = false; clearTimeout(slowly); if (id !== load || !alive) { next.end(); return; } note.textContent = ''; if (F) F.end(next.scene); F = next; quote.classList.remove('on'); quiet(); line = null; if (S.tab !== 'moves') { const mine = next, who = S.tab === 'fin' ? (S.type === 'x' ? 'q' : S.type) : next.p.win > 0 ? next.p.a : next.p.b; vow(who, S.tab === 'fin' ? fitOf(S.way) : { r: 'crush', b: 'fire', n: '' }[who] ?? 'cut').then((q) => { if (F === mine) line = q; }); } F.onMove = call; F.orbit = S.orbit; F.size(pic.clientWidth, pic.clientHeight); total = S.tab === 'fin' ? 6 : S.tab === 'moves' ? 5 : 12; sign.classList.remove('on'); S.on = true; last = 0; rest = 0; F.draw(); panel(); show();
   }
-  function again() { if (!F) return; F.seek(0); F.seek(0.001); S.on = true; last = 0; F.draw(); panel(); show(); }
+  function again() { if (!F) return; quote.classList.remove('on'); quiet(); F.seek(0); F.seek(0.001); S.on = true; last = 0; F.draw(); panel(); show(); }
   function show() { if (!F) return; if (F.waitT && F.film < F.waitT) total = Math.max(F.real + 0.1, F.real + (F.waitT - F.film) + 0.6); bar.value = String(Math.round((F.real / total) * 1000)); clock.textContent = `${F.real.toFixed(1)} s`; }
-  const tick = (t) => { if (!alive) return; raf = requestAnimationFrame(tick); if (!F || document.hidden) { last = 0; return; } if (!S.on || held) { last = 0; if (!still(F)) F.draw(); return; } const dt = last ? Math.min(0.1, (t - last) / 1000) : H; if (last) { F.watch(t - last); beat(t - last); } last = t; rest += dt * S.speed; let n = 0; const one = stride() * Math.max(0.25, Math.min(1, S.speed)); while (rest >= one * 0.75 && n++ < 6) { F.step(one); rest -= one; } if (n) { F.draw(); show(); } if (F.waitT && F.real >= total) { if (S.tab === 'war') { set({ round: null }); start(); } else if (S.tab === 'moves' && S.auto) { const l = listOf(S.set); set({ id: l[(l.indexOf(S.id) + 1) % l.length] }); start(); } else set({ on: false }); } };
+  let crawls = false;
+  const tick = (t) => { if (!alive) return; raf = requestAnimationFrame(tick); if (!F || document.hidden) { last = 0; return; } if (!S.on || held) { last = 0; if (!still(F)) F.draw(); return; } const dt = last ? Math.min(crawls ? 0.12 : 0.05, (t - last) / 1000) : H; crawls = last && t - last > 70; /* one hiccup shouldn't make it jump; a slow phone shouldn't make it crawl */ if (last) { F.watch(t - last); beat(t - last); } last = t; rest += dt * S.speed; let n = 0; const one = stride() * Math.max(0.25, Math.min(1, S.speed)); while (rest >= one * 0.75 && n++ < 6) { F.step(one); rest -= one; } if (rest > one) rest = one; if (n) { F.draw(); const at = F.brokeAt ?? F.breakAt; if (line && at !== undefined && at !== null && F.film > at + 0.8) { const q = line, sec = q.say(); line = null; quote.replaceChildren(h('q', { text: q.text }), h('small', { text: q.who })); quote.classList.add('on'); if (sec) F.waitT = Math.max(F.waitT || 0, F.film + sec * S.speed + 0.3); } show(); } if (F.waitT && F.real >= total) { if (S.tab === 'war') { set({ round: null }); start(); } else if (S.tab === 'moves' && S.auto) { const l = listOf(S.set); set({ id: l[(l.indexOf(S.id) + 1) % l.length] }); start(); } else set({ on: false }); } };
   // nothing changed since the last picture? then don't draw it again
   let seen = ''; const still = (f) => { const k = `${f.real}|${S.orbit}|${S.shake}`; if (k === seen) return true; seen = k; f.quiet = true; f.view(0, 0); f.quiet = false; return false; };
   let want = null; const wind = () => { if (want === null || !F) return; const t = want; want = null; F.seek(t); F.draw(); clock.textContent = `${F.real.toFixed(1)} s`; }; bar.addEventListener('input', () => { held = true; const first = want === null; want = (Number(bar.value) / 1000) * total; if (first) requestAnimationFrame(wind); }); bar.addEventListener('change', () => { held = false; S.on = false; panel(); });
   let from = null; pic.addEventListener('pointerdown', (e) => { from = [e.clientX, S.orbit]; pic.setPointerCapture(e.pointerId); }); pic.addEventListener('pointermove', (e) => { if (!from) return; S.orbit = from[1] - (e.clientX - from[0]) * 0.009; if (F) F.orbit = S.orbit; }); const up = () => { if (from) { from = null; panel(); } }; pic.addEventListener('pointerup', up); pic.addEventListener('pointercancel', up);
   const size = () => { if (F) { F.size(pic.clientWidth, pic.clientHeight); F.draw(); } }, keys = (e) => { if (e.key === 'Escape') close(); }, gone = () => close(); window.addEventListener('resize', size); document.addEventListener('keydown', keys); window.addEventListener('hashchange', gone); window.addEventListener('popstate', gone);
-  function close() { if (!alive) return; alive = false; load++; cancelAnimationFrame(raf); if (F) F.end(); window.removeEventListener('resize', size); document.removeEventListener('keydown', keys); window.removeEventListener('hashchange', gone); window.removeEventListener('popstate', gone); document.body.classList.remove('has-mate'); el.remove(); onClose(); }
+  function close() { if (!alive) return; alive = false; quiet(); load++; cancelAnimationFrame(raf); if (F) F.end(); window.removeEventListener('resize', size); document.removeEventListener('keydown', keys); window.removeEventListener('hashchange', gone); window.removeEventListener('popstate', gone); document.body.classList.remove('has-mate'); el.remove(); onClose(); }
   panel(); start(); raf = requestAnimationFrame(tick); el.querySelector('.pit-close').focus({ preventScroll: true }); return { el, close, get F() { return F; }, S };
 }
 

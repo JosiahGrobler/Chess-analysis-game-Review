@@ -5,12 +5,13 @@ import { flesh, warrior, statue, quarry, fill, BUILD } from './warriors.js';
 import { Fighter } from './melee.js';
 import { Fx } from './strike.js';
 import { blow as read } from './moves.js';
-import { board, lamps, mist, sweep, Dust, Grit, Sparks, Rings, Flare, Kick, Beam, Eye, beat, stride, seed } from './arena.js';
+import { board, lamps, mist, sweep, Dust, Grit, Sparks, Rings, Flare, Kick, Beam, Eye, beat, stride, seed, sharp } from './arena.js';
 import { Shards, shardsOf } from './breakage.js';
 import { Wounds, Cleft } from './cleave.js';
 import { lands, swish, FIRE } from './duel.js';
 import { h } from './util.js';
 import { sfx, readyFight } from './sfx.js';
+import { vow, speaking, quiet } from './victory.js';
 
 const SQ = 1.2, H = 1 / 60, V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ease = (u) => u * u * (3 - 2 * u), UP = V(0, 1, 0);
 const LIGHT = { w: '#ffdca6', b: '#ff6a2e' };
@@ -65,7 +66,7 @@ class Film {
   at(t, f) { this.cues.push([t, f]); }
   say(name, k) { if (!this.quiet) sfx(name, k); }
   // ---------- the camera ----------
-  size(w, t) { w = Math.max(1, w || 0); t = Math.max(1, t || 0); this.w = w; this.t = t; const c = this.cam; c.aspect = w / t; c.updateProjectionMatrix(); const p = Math.min(this.eye.level > 1 ? 1 : 1.75, window.devicePixelRatio || 1); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const f of [this.f.w, this.f.b, this.fk]) { f.res.value.set(w * p, t * p); f.px.value = clamp((t / 520) * p, 1.1, 3.6); } }
+  size(w, t) { w = Math.max(1, w || 0); t = Math.max(1, t || 0); this.w = w; this.t = t; const c = this.cam; c.aspect = w / t; c.updateProjectionMatrix(); this.eye.level = sharp.level; const p = sharp.ratio(); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const f of [this.f.w, this.f.b, this.fk]) { f.res.value.set(w * p, t * p); f.px.value = clamp((t / 520) * p, 1.1, 3.6); } }
   /** How far back to see this much, at this angle. */
   back(wide, tall, fov) { const t = Math.tan((fov * Math.PI) / 360); return Math.max(wide / 2 / (t * this.cam.aspect), tall / 2 / t); }
   shot(t, o) { this.shots.push({ t, roll: 0, fov: 34, ...o }); this.shots.sort((a, b) => a.t - b.t); }
@@ -160,31 +161,37 @@ class Film {
     this.sil -= real; if (this.sil < 0) this.eye.stark = 0; this.eye.fringe = Math.max(0, this.eye.fringe - real * 3.4); this.boom = (this.boom || 0) - real; this.eye.white = this.boom > 0 ? 0.3 : this.sil < 0 && this.sil > -0.035 && this.ramp ? 0.22 : 0; this.view(real); this.clear(dt); this.beam.step(dt, this.cam); this.pillar.step(dt, this.cam); this.dust.step(dt, this.cam); this.sparks.step(dt, this.cam); this.arcs.step(dt, this.cam); this.flare.step(dt, this.cam); this.grit.step(dt); this.rings.step(dt);
   }
   draw() { this.eye.draw(this.scene, this.cam); }
-  /** Too slow? Then without the soft focus, and if that's not enough without the lens. */
-  watch(ms) { if (this.real < 0.3) return; this.late = ms > 40 ? (this.late || 0) + 1 : Math.max(0, (this.late || 0) - 0.4); if (this.late > 9 && this.eye.level < 2) { this.late = 0; this.eye.level++; this.size(this.w, this.t); } }
+  /** Too slow? Then a little less sharp, later without the soft focus (sharp, in arena.js). */
+  watch(ms) { if (this.real > 0.25 && sharp.note(ms)) this.size(this.w, this.t); }
   /** To any moment, backwards too: the same film, frame for frame. */
   seek(t) { const q = this.quiet; this.quiet = true; if (t < this.real) { this.clean(); this.eye.stark = this.eye.fringe = this.eye.white = 0; this.crack = this.ring = this.ramp = this.whirl = this.path = this.laneOff = this.tipWas = this.ran = this.spun = undefined; this.drip = this.boom = 0; this.kick = new Kick(); this.start(); this.size(this.w, this.t); } while (this.real < t - 1e-6) this.step(H); this.quiet = q; }
-  clean() { this.fx.dispose(); this.scene.traverse((x) => { if (x.isInstancedMesh) x.dispose(); if (x.isSkinnedMesh && x.skeleton) x.skeleton.dispose(); }); if (this.cleft) this.cleft.dispose(); for (const f of [this.f.w, this.f.b, this.fk]) f.dispose(); this.lamps.key.shadow.map?.dispose(); this.floor.geometry.dispose(); this.floor.material.dispose(); for (const q of [this.dust, this.grit, this.sparks, this.arcs, this.beam, this.pillar]) { q.obj.geometry.dispose(); q.obj.material.dispose(); } sweep(this.scene); }
-  end() { this.clean(); seed(0); }
+  clean(next = null) { this.fx.dispose(); this.scene.traverse((x) => { if (x.isInstancedMesh) x.dispose(); if (x.isSkinnedMesh && x.skeleton) x.skeleton.dispose(); }); if (this.cleft) this.cleft.dispose(); for (const f of [this.f.w, this.f.b, this.fk]) f.dispose(); this.lamps.key.shadow.map?.dispose(); this.floor.geometry.dispose(); this.floor.material.dispose(); for (const q of [this.dust, this.grit, this.sparks, this.arcs, this.beam, this.pillar]) { q.obj.geometry.dispose(); q.obj.material.dispose(); } sweep(this.scene, next); }
+  end(next = null) { this.clean(next); seed(0); }
 }
 export { Film, H };
 
 /** Checkmate over the whole screen. o = { type, king, from, pieces, light, dark, rect, info, onOver, rare, way, hand, tools }. Resolves done with 'next' or 'board'. */
 export function finisher(r, o, id, cut) {
-  const F = new Film(r, o, id, cut), cv = r.domElement; let finish, alive = true, last = 0, raf = 0, rest = 0; cv.className = 'mate-pic'; cv.setAttribute('aria-hidden', 'true');
+  const F = new Film(r, o, id, cut); if (o.dry) return F; /* only to get things ready */ const cv = r.domElement; let finish, alive = true, last = 0, raf = 0, rest = 0; cv.className = 'mate-pic'; cv.setAttribute('aria-hidden', 'true');
   const go = h('button', { class: 'btn primary mate-next', attrs: { type: 'button' }, text: 'Next', on: { click: (e) => { e.stopPropagation(); leave('next'); } } });
   const words = h('div', { class: 'mate-words', attrs: { 'aria-live': 'polite' } }), end = h('div', { class: 'mate-end' }, words, go, h('button', { class: 'mate-back', attrs: { type: 'button' }, text: 'Look at the board', on: { click: (e) => { e.stopPropagation(); leave('board'); } } })); end.inert = true;
-  const el = h('div', { class: 'mate-film stone', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Checkmate' }, on: { click: () => show() } }, cv, h('div', { class: 'mate-shade' }), end);
+  let line = null, said = false; const quote = h('p', { class: 'mate-say', attrs: { 'aria-live': 'polite' } }); if (!o.hand) vow(o.from.type, fitOf(id)).then((q) => { line = q; });
+  /** He says what he has to say, once the stones have come down; the end waits for him. */
+  function speak() { if (said || !line) return; said = true; const sec = line.say(); quote.replaceChildren(h('q', { text: line.text }), h('small', { text: line.who })); quote.classList.add('on'); if (sec) F.waitT = Math.max(F.waitT || 0, F.film + 0.25); }
+  const el = h('div', { class: 'mate-film stone', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Checkmate' }, on: { click: () => show() } }, cv, h('div', { class: 'mate-shade' }), quote, end);
   document.body.append(el); document.body.classList.add('has-mate'); const size = () => F.size(el.clientWidth, el.clientHeight); size(); window.addEventListener('resize', size); const back = () => { if (alive) { stop(); finish('board'); } }; window.addEventListener('hashchange', back); window.addEventListener('popstate', back);
-  function show() { if (F.over || F.real < 0.4) return; if (F.breakAt === null) F.seek(skipTo(F)); F.over = F.real; end.inert = false; const say = o.info ? o.info() : {}; go.textContent = say.next || 'Next'; words.replaceChildren(h('strong', { text: 'Checkmate' }), h('span', { text: say.sub || 'Well done.' }), ...(F.way.rare ? [h('small', { class: 'mate-rare', text: 'A rare finish: The long night' })] : []), ...(say.lines || []).filter(Boolean).map((t) => h('small', { text: t }))); el.classList.add('over'); if (o.onOver) o.onOver(); setTimeout(() => go.focus({ preventScroll: true }), 50); }
+  function show() { if (F.over || F.real < 0.4) return; if (F.breakAt === null) F.seek(skipTo(F)); F.over = F.real; end.inert = false; const say = o.info ? o.info() : {}; go.textContent = say.next || 'Next'; words.replaceChildren(h('strong', { text: 'Checkmate' }), h('span', { text: say.sub || 'Well done.' }), ...(F.way.rare ? [h('small', { class: 'mate-rare', text: 'A rare finish: The long night' })] : []), ...(say.lines || []).filter(Boolean).map((t) => h('small', { text: t }))); el.classList.add('over'); speak(); if (o.onOver) setTimeout(() => { if (alive) o.onOver(); }, speaking() * 1000 + (speaking() ? 250 : 0)); setTimeout(() => go.focus({ preventScroll: true }), 50); }
+  let crawls = false;
   const tick = (t) => {
     if (!alive) return; raf = requestAnimationFrame(tick); if (document.hidden) { last = 0; return; } const calm = F.over && F.real - F.over > 6; if (calm && t - last < 32) return; // it only drifts now: save the battery
-    const dt = last ? Math.min(0.1, (t - last) / 1000) : H; if (last) { F.watch(t - last); beat(t - last); } last = t; rest += dt; let n = 0; const one = stride(); while (rest >= one * 0.75 && n++ < 6) { F.step(one); rest -= one; } if (n) F.draw(); if (F.waitT && F.film >= F.waitT) show();
+    const dt = last ? Math.min(crawls ? 0.12 : 0.05, (t - last) / 1000) : H; crawls = last && t - last > 70; /* one hiccup shouldn't make it jump; a slow phone shouldn't make it crawl */ if (last) { F.watch(t - last); beat(t - last); } last = t; rest += dt; let n = 0; const one = stride(); while (rest >= one * 0.75 && n++ < 6) { F.step(one); rest -= one; } if (rest > one) rest = one; if (n) F.draw(); if (F.breakAt !== null && F.film > F.breakAt + 0.8) speak(); if (F.waitT && F.film >= F.waitT && !speaking()) show();
   };
-  function stop() { if (!alive) return; alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', size); window.removeEventListener('hashchange', back); window.removeEventListener('popstate', back); document.body.classList.remove('has-mate'); el.remove(); F.end(); }
+  function stop() { if (!alive) return; alive = false; quiet(); cancelAnimationFrame(raf); window.removeEventListener('resize', size); window.removeEventListener('hashchange', back); window.removeEventListener('popstate', back); document.body.classList.remove('has-mate'); el.remove(); F.end(); }
   function leave(how) { if (!alive) return; el.classList.add('out'); setTimeout(() => { stop(); finish(how); }, 260); }
   const done = new Promise((res) => { finish = res; }); if (!o.hand) raf = requestAnimationFrame(tick);
   return { done, el, F, show, stop() { stop(); finish('board'); } };
 }
+/** What a line about this ending may speak of. */
+export const fitOf = (id) => (WAYS[id].part ? 'cut' : id[0] === 'r' ? 'crush' : WAYS[id].fire ? 'fire' : '');
 /** A tap skips to where he lies. */
 function skipTo(F) { const q = F.quiet; F.quiet = true; let n = 0; while ((F.breakAt === null || F.film < F.breakAt + 1.6) && n++ < 900) F.step(H); F.quiet = q; return F.real; }

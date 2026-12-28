@@ -1,5 +1,5 @@
 // Where they fight: a worn, dull stone board in the dark, with dust, grit, shock rings and the smear a blade leaves behind.
-import { WebGLRenderTarget, HalfFloatType, UnsignedByteType, UnsignedIntType, DepthTexture, LinearFilter, NearestFilter, OrthographicCamera, Scene, Vector2, Vector4, Mesh, Group, PlaneGeometry, BufferGeometry, BufferAttribute, InstancedMesh, BoxGeometry, ShaderMaterial, MeshLambertMaterial, MeshBasicMaterial, DirectionalLight, HemisphereLight, Color, Vector3, Matrix4, Quaternion, Euler, DoubleSide, AdditiveBlending, DynamicDrawUsage } from '../vendor/three.js';
+import { NoToneMapping, WebGLRenderTarget, HalfFloatType, UnsignedByteType, UnsignedIntType, DepthTexture, LinearFilter, NearestFilter, OrthographicCamera, Scene, Vector2, Vector4, Mesh, Group, PlaneGeometry, BufferGeometry, BufferAttribute, InstancedMesh, BoxGeometry, ShaderMaterial, MeshLambertMaterial, MeshBasicMaterial, DirectionalLight, HemisphereLight, Color, Vector3, Matrix4, Quaternion, Euler, DoubleSide, AdditiveBlending, DynamicDrawUsage } from '../vendor/three.js';
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), rnd = (a, b) => a + dice() * (b - a);
 let seedling = 0; export const dice = () => { if (!seedling) return Math.random(); seedling = (seedling * 1664525 + 1013904223) >>> 0 || 1; return seedling / 4294967296; };
 /** The same dust and grit every time: for films that can be wound back. 0 = by chance again. */
@@ -103,8 +103,30 @@ export class Beam {
   go(a, b, wide = 0.4, d = 0.5) { this.a = a.clone(); this.b = b.clone(); this.wide = wide; this.d = d; this.life = d; }
   step(dt, cam) { this.life -= dt; const on = this.life > 0; this.obj.visible = on; if (!on) return; this.u.t.value += dt; const u = 1 - this.life / this.d; this.u.k.value = Math.min(1, u * 14) * (1 - u) ** 0.8; const x = this.b.clone().sub(this.a), z = cam.position.clone().sub(this.a), y = z.cross(x).normalize().multiplyScalar(this.wide * (1 + 0.5 * u)), n = x.clone().cross(y).normalize(); this.obj.matrixAutoUpdate = false; this.obj.matrix.makeBasis(x, y, n).setPosition(this.a); }
 }
-/** The film is over: its shapes leave the graphics chip. A shape that comes back is simply sent there again. */
-export const sweep = (scene) => scene.traverse((x) => x.geometry?.dispose());
+/** The film is over: its shapes leave the graphics chip, except what the next one uses too. */
+export const sweep = (scene, next = null) => { const stay = new Set(); if (next) next.traverse((x) => { if (x.geometry) stay.add(x.geometry); }); scene.traverse((x) => { if (x.geometry && !stay.has(x.geometry)) x.geometry.dispose(); }); };
+/** How sharp the picture is, by what this phone can keep up with. Measured once ahead of time, corrected while fights run, and remembered. */
+const SHARP = [1.75, 1.5, 1.25, 1.05, 0.85, 1], KEY = 'jcr.sharp'; let known = null;
+try { const q = JSON.parse(localStorage.getItem(KEY) || 'null'), today = Math.floor(Date.now() / 864e5); if (q && q.i >= 0 && q.i < SHARP.length) known = q.day < today - 2 ? Math.max(0, q.i - 1) : q.i; } catch { /* no memory: measure again */ } // now and then it gets another chance at a better picture
+export const sharp = {
+  i: known ?? 1, known: known !== null, seen: [], was: 0, step: 0, fixed: false,
+  /** Soft focus goes at 3, the lens only as the very last thing. */
+  get level() { return this.i > 4 ? 2 : this.i > 2 ? 1 : 0; },
+  ratio(top = 1.75) { return Math.min(top, SHARP[this.i], window.devicePixelRatio || 1); },
+  set(i) { this.i = Math.max(0, Math.min(SHARP.length - 1, i)); this.known = true; try { localStorage.setItem(KEY, JSON.stringify({ i: this.i, day: Math.floor(Date.now() / 864e5) })); } catch { /* fine */ } },
+  /** One picture took this long. True: it has just changed, set the sizes again. */
+  note(ms) {
+    if (this.fixed || ms > 400) return false; this.seen.push(ms); if (this.seen.length < 18) return false; const m = this.seen.sort((a, b) => a - b)[9]; this.seen = [];
+    if (this.step) { const back = this.step; this.step = 0; if (m > this.was * 0.94) { this.fixed = true; this.set(this.i - back); return true; } } // it didn't help: this phone simply shows fewer pictures
+    if (m < 22 || this.i >= SHARP.length - 1) return false; const from = this.i; this.was = m; this.set(from + (m > 36 ? 2 : 1)); this.step = this.i - from; return true;
+  },
+};
+/** Built effects stay built: without this the graphics chip forgets them after every fight, and has to stop and build them again for the next. */
+const keep = (r) => { for (const q of r.info.programs) if (!q.kept) { q.kept = true; q.usedTimes++; } };
+/** The same for effects written by hand: the library counts who uses their text, and forgets them when nobody does. So one copy of each stays. */
+const texts = new WeakMap();
+function hold(r, x, m, cam, scene) { if (!m.isShaderMaterial) return; let had = texts.get(r); if (!had) texts.set(r, (had = new Map())); const id = m.vertexShader + m.fragmentShader; if (had.has(id)) return; const c = m.clone(), was = x.material; had.set(id, c); x.material = c; r.compile(x, cam, scene); x.material = was; }
+const nap = (ms = 0) => new Promise((ok) => setTimeout(ok, ms));
 /** The eye that watches: sharp on the fight, soft behind it, a colour fringe and one stark frame when it hits. level 0 all, 1 no soft focus, 2 straight to the screen. */
 export class Eye {
   constructor(r) {
@@ -120,12 +142,19 @@ export class Eye {
   size(w, h) { const p = this.r.getPixelRatio(), W = Math.max(8, Math.round(w * p)), H = Math.max(8, Math.round(h * p)), k = 3; this.W = W; this.H = H; this.full.samples = this.level > 1 ? 0 : 4; this.full.setSize(W, H); this.a.setSize(Math.ceil(W / k), Math.ceil(H / k)); this.b.setSize(Math.ceil(W / k), Math.ceil(H / k)); for (const g of [this.g1, this.g2]) g.setSize(Math.ceil(W / 6), Math.ceil(H / 6)); }
   /** Every material built before the first picture, the ones still hidden too: built halfway through a fight, they make it stutter. */
   ready(scene, cam) {
-    const r = this.r, build = (sc, c, to) => { r.setRenderTarget(to); r.compile(sc, c); }; build(scene, cam, this.level > 1 ? null : this.full); if (this.level > 1) return;
+    const r = this.r, build = (sc, c, to) => { r.setRenderTarget(to); r.compile(sc, c); }; r.setRenderTarget(this.level > 1 ? null : this.full); scene.traverse((x) => { if (x.material && !Array.isArray(x.material)) hold(r, x, x.material, cam, scene); }); build(scene, cam, this.level > 1 ? null : this.full); if (this.level > 1) return;
     for (const [m, to] of [[this.mDown, this.a], [this.mBlur, this.b], [this.mGlow, this.g1], [this.mLast, null]]) { this.quad.material = m; build(this.sc, this.cam, to); }
+  }
+  /** The same a little at a time, ahead of the first picture, so that nothing on the screen stands still for it. */
+  async prepare(scene, cam) {
+    if (scene.userData.built) return; const r = this.r, jobs = [], had = new Set(), target = this.level > 1 ? null : this.full; scene.traverse((x) => { if (!x.material) return; for (const m of [x.material].flat()) if (!had.has(m.uuid)) { had.add(m.uuid); jobs.push([x, cam, scene, target]); break; } });
+    if (this.level < 2) for (const [m, to] of [[this.mDown, this.a], [this.mBlur, this.b], [this.mGlow, this.g1], [this.mLast, null]]) jobs.push([m, this.cam, this.sc, to]);
+    let t = performance.now(); for (const [x, c, sc, to] of jobs) { const tone = r.toneMapping, on = r.getRenderTarget(); r.toneMapping = NoToneMapping; r.setRenderTarget(to); if (x.isMaterial) { this.quad.material = x; r.compile(sc, c); } else { if (!Array.isArray(x.material)) hold(r, x, x.material, c, sc); r.compile(x, c, sc); } r.setRenderTarget(on); r.toneMapping = tone; if (performance.now() - t > 9) { await nap(); t = performance.now(); } }
+    for (let i = 0; i < 400 && r.info.programs.some((q) => !q.isReady()); i++) await nap(12); keep(r); scene.userData.built = true;
   }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   draw(scene, cam) {
-    if (!scene.userData.built) { scene.userData.built = true; this.ready(scene, cam); }
+    if (!scene.userData.built) { scene.userData.built = true; this.ready(scene, cam); } if (this.r.info.programs.length !== this.kept) { keep(this.r); this.kept = this.r.info.programs.length; }
     const r = this.r; if (this.level > 1) { r.setRenderTarget(null); r.render(scene, cam); return; } const deep = this.level < 1 && this.open > 0.01; r.setRenderTarget(this.full); r.clear(); r.render(scene, cam); this.u.near.value = cam.near; this.u.far.value = cam.far; this.u.focus.value = this.focus; this.u.open.value = this.open;
     if (deep) { this.pass(this.mDown, this.a); const m = this.mBlur.uniforms; m.t.value = this.a.texture; m.px.value.set(1.15 / this.a.width, 0); this.pass(this.mBlur, this.b); m.t.value = this.b.texture; m.px.value.set(0, 1.15 / this.a.height); this.pass(this.mBlur, this.a); }
     if (this.hot) { this.pass(this.mGlow, this.g1); const m = this.mBlur.uniforms; for (const s of [1, 2.2]) { m.t.value = this.g1.texture; m.px.value.set(s / this.g1.width, 0); this.pass(this.mBlur, this.g2); m.t.value = this.g2.texture; m.px.value.set(0, s / this.g1.height); this.pass(this.mBlur, this.g1); } }

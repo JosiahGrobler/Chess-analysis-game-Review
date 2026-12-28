@@ -15,6 +15,17 @@ Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
 - Bram's voice (data/voice0..3.json): made by a computer for this app with Qwen3-TTS 1.7B by the Qwen team
   (https://github.com/QwenLM/Qwen3-TTS), Licence: Apache-2.0. The voice was invented from a written description and is
   not a copy of any real person's voice. The lines are our own (tools/voice/lines.py).
+- The voices of the pieces after a checkmate (data/say.bin, data/say.json): real people, cut from LibriVox recordings of
+  old plays (https://librivox.org). LibriVox volunteers give their recordings to the public domain. Our thanks to them:
+    King: David Goldfarb, in Christopher Marlowe's Tamburlaine the Great, parts 1 and 2
+    Queen: Elizabeth Klett, in Shakespeare's Macbeth, Titus Andronicus and Henry VI, part 3
+    Rook: Algy Pug, in Shakespeare's Henry VI, parts 1 and 3
+    Bishop: Martin Geeson, in Marlowe's Edward II and Shakespeare's Timon of Athens
+    Knight: the reader of Cyrano (credited by LibriVox as Adam) in Edmond Rostand's Cyrano de Bergerac, translated by
+      Gladys Thomas and Mary F. Guillemard
+    Pawn: John Fricker, in Shakespeare's Troilus and Cressida, King John and Titus Andronicus
+  Cut, cleaned and given the echo of a hall for this app (tools/cast). They did not record these lines for this app and
+  have nothing to do with it.
 - Opening names: lichess-org/chess-openings (https://github.com/lichess-org/chess-openings). Public domain (CC0).
 - Natural voice (optional): Kokoro-82M by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), ONNX build from
   onnx-community/Kokoro-82M-v1.0-ONNX, downloaded from Hugging Face only when you turn it on. Licence: Apache-2.0.
