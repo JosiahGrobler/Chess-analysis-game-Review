@@ -12,7 +12,7 @@ import { fall } from './kingfall.js';
 import { finisher, wayFor, loadWay } from './finisher.js';
 import { quarry } from './warriors.js';
 import { shardsOf } from './breakage.js';
-import { sharp } from './arena.js';
+import { sharp, gauge } from './arena.js';
 import { readyVows } from './victory.js';
 
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -20,7 +20,7 @@ const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v
 let gl = null; // one renderer for all scenes: phones only allow a few
 function renderer() {
   if (gl) return gl;
-  const r = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const r = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); gauge(r);
   r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap;
   r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; });
   // what the polish reflects: a dark hall with a tall warm window, a cool one and a strip of lamps
@@ -76,13 +76,13 @@ let armed = null;
 export function fights() {
   return (armed ||= (async () => {
     const r = renderer(), busy = () => document.body.classList.contains('has-mate') || !!table?.raf; await quarry(); readyFight(); readyVows(); const cuts = {}; for (const t of 'qrbnpk') { cuts[t] = await shardsOf(t); await free(); }
-    const { Skirmish } = await import('./pit.js'), way = wayFor('q', false), [, cut] = await loadWay(way), tone = r.toneMapping, back = () => { r.toneMapping = tone; r.setRenderTarget(null); };
+    if (sharp.soft) return; const { Skirmish } = await import('./pit.js'), way = wayFor('q', false), [, cut] = await loadWay(way), tone = r.toneMapping, back = () => { r.toneMapping = tone; r.setRenderTarget(null); };
     const each = [() => new Skirmish(r, { a: 'q', b: 'b', script: [[1, 12, 'kill']], shards: { q: cuts.q, b: cuts.b } }), () => finisher(r, { type: 'q', king: { x: 4, y: 0, color: 'b', type: 'k' }, from: { type: 'q', x: 4, y: 3, color: 'w' }, pieces: [{ type: 'p', x: 6, y: 6, color: 'w' }, { type: 'n', x: 6, y: 0, color: 'b' }], hand: true, dry: true }, way, cut)];
     for (const make of each) {
       await free(); while (busy()) await new Promise((ok) => setTimeout(ok, 1500)); const F = make(); F.quiet = true; back(); await F.eye.prepare(F.scene, F.cam); await free(); if (busy()) { F.end(); back(); continue; }
-      const W = Math.min(480, window.innerWidth || 390), T = Math.min(900, window.innerHeight || 780), dot = new Uint8Array(4), gl2 = r.getContext(), look = () => { const t = performance.now(); F.draw(); gl2.readPixels(0, 0, 1, 1, gl2.RGBA, gl2.UNSIGNED_BYTE, dot); return performance.now() - t; };
+      const W = Math.min(1200, window.innerWidth || 390), T = Math.min(900, window.innerHeight || 780), dot = new Uint8Array(4), gl2 = r.getContext(), look = () => { const t = performance.now(); F.draw(); gl2.readPixels(0, 0, 1, 1, gl2.RGBA, gl2.UNSIGNED_BYTE, dot); return performance.now() - t; };
       r.toneMapping = 0; F.size(W, T); look(); // the shapes and pictures are on the chip from here on
-      if (!sharp.known) { for (let i = sharp.i; i < 5; i++) { await free(); if (busy()) break; sharp.i = i; r.toneMapping = 0; F.size(W, T); look(); const ms = Math.min(look(), look()); if (ms < 13) break; } sharp.set(sharp.i); }
+      if (!sharp.known) { for (let i = sharp.i; i < 5; i++) { await free(); if (busy()) break; sharp.i = i; r.toneMapping = 0; F.size(W, T); look(); const ms = Math.min(look(), look()); if (ms < 7) break; } sharp.set(sharp.i); }
       for (let i = 0; i < 40 && !busy(); i++) { for (let k = 0; k < 5; k++) F.step(1 / 60); await free(); } // one fight nobody sees: the second time everything goes quicker
       F.end(); back();
     }

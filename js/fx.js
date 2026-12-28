@@ -1,6 +1,7 @@
 // Effects: weather over the map, smoke, birds, and what happens on the board when pieces meet.
 // Flat ink-and-paper shapes, short and heavy. Everything stops when the phone asks for less motion,
 // when the switch in Settings is off, or when the picture isn't on the screen.
+import { dozing } from './rest.js';
 import { h, svg } from './util.js';
 import { finish } from './finishers.js';
 
@@ -137,7 +138,7 @@ export function weather(box, season, { smokeFrom = null, scale = 1, sky = 0.33 }
   let W = 0, H = 0, u = 1, air = AIR[season] || AIR.spring, bits = [], puffs = [], flock = null, star = null;
   let last = 0, raf = 0, dead = false, seen = true, vents = [], ventsAt = 0, nextFlock = rnd(1.5, 5), nextStar = rnd(3, 9), clock = 0;
   const size = () => {
-    const r = box.getBoundingClientRect(), d = Math.min(1.5, window.devicePixelRatio || 1);
+    const r = box.getBoundingClientRect(), d = Math.min(r.width > 800 ? 1 : 1.5, window.devicePixelRatio || 1);
     if (!r.width) return;
     W = cv.width = Math.round(r.width * d); H = cv.height = Math.round(r.height * d); u = (W / 400) * scale;
   };
@@ -198,7 +199,7 @@ export function weather(box, season, { smokeFrom = null, scale = 1, sky = 0.33 }
     raf = 0;
     if (dead) return;
     if (!cv.isConnected) { stop(); return; }
-    if (document.hidden || !seen) return;
+    if (document.hidden || !seen) return; if (dozing()) { last = 0; raf = requestAnimationFrame(frame); return; }
     raf = requestAnimationFrame(frame);
     if (last && now - last < 30) return; // about 30 pictures a second is plenty, and easier on the battery
     const dt = last ? Math.min(0.08, (now - last) / 1000) : 0.033;

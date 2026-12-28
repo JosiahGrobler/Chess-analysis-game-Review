@@ -1,9 +1,10 @@
 // The battlefield in living stone: two armies on a worn board, and in front of them the best of both, who really fight (duel.js). Same orders as
 // the painted field in battlefield.js, which stays for phones that can't do this. Every land has its own stone, its own light and its own gear.
+import { asleep } from './rest.js';
 import { WebGLRenderer, Scene, PerspectiveCamera, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, PlaneGeometry, ExtrudeGeometry, Shape, Vector2, Vector3, Matrix4, Quaternion, Euler, Color, CanvasTexture, Fog, MeshBasicMaterial, MeshLambertMaterial, NoToneMapping, SRGBColorSpace, PCFShadowMap, DoubleSide } from '../vendor/three.js';
 import { pieceGeometry } from './solid.js';
 import { flesh, statue, cast, puppet, quarry, BUILD, STONE, TRIM, WOOD, SEAM } from './warriors.js';
-import { board, lamps, mist, sweep, Kick, Eye, sharp } from './arena.js';
+import { due, gauge, board, lamps, mist, sweep, Kick, Eye, sharp } from './arena.js';
 import { Shards, shardsOf } from './breakage.js';
 import { Duel, Mess } from './duel.js';
 import { bannerSvg, guestsAt } from './battlefield.js';
@@ -90,7 +91,7 @@ let gl = null, owner = null;
 function hall() {
   if (gl) return gl;
   const r = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' }); r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap;
-  const eye = new Eye(r); eye.level = 1; r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; }); return (gl = { r, eye });
+  gauge(r); const eye = new Eye(r); eye.level = 1; r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; }); return (gl = { r, eye });
 }
 export const picture = (markup, w, t, soft = 0) => new Promise((ok) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = t; const g = c.getContext('2d'); if (soft) { const q = document.createElement('canvas'); q.width = w / soft; q.height = t / soft; q.getContext('2d').drawImage(im, 0, 0, q.width, q.height); g.imageSmoothingQuality = 'high'; g.drawImage(q, 0, 0, w, t); const d = g.createLinearGradient(0, 0, 0, t); d.addColorStop(0, '#000'); d.addColorStop(0.3, 'rgba(0,0,0,.25)'); d.addColorStop(0.7, 'rgba(0,0,0,0)'); d.addColorStop(1, 'rgba(0,0,0,.7)'); g.fillStyle = d; g.fillRect(0, 0, w, t); } else g.drawImage(im, 0, 0, w, t); const x = new CanvasTexture(c); x.colorSpace = SRGBColorSpace; ok(x); }; im.onerror = () => ok(null); im.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`; });
 export const svg = (body, box, w, t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${w}" height="${t}" preserveAspectRatio="none">${body}</svg>`;
@@ -125,7 +126,7 @@ export class StoneField {
 
   size() {
     const w = this.box.clientWidth, t = this.box.clientHeight; if (!w || !t) return false;
-    if (w !== this.w || t !== this.th || this.lv !== this.eye.level || this.mine !== owner) { this.w = w; this.th = t; this.eye.level = Math.max(1, sharp.level); this.lv = this.eye.level; this.mine = owner; const p = sharp.ratio(1.6); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const k of [1, -1]) { this.f[k].res.value.set(w * p, t * p); this.f[k].px.value = clamp((t / 520) * p, this.tall ? 1.1 : 0.8, 3.4); } this.cam.aspect = w / t; this.cam.updateProjectionMatrix(); }
+    if (w !== this.w || t !== this.th || this.lv !== this.eye.level || this.mine !== owner) { this.w = w; this.th = t; this.eye.level = Math.max(1, sharp.level); this.lv = this.eye.level; this.mine = owner; const p = sharp.ratio(1.6, w, t); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const k of [1, -1]) { this.f[k].res.value.set(w * p, t * p); this.f[k].px.value = clamp((t / 520) * p, this.tall ? 1.1 : 0.8, 3.4); } this.cam.aspect = w / t; this.cam.updateProjectionMatrix(); }
     return true;
   }
   later(s, f) { this.timers.push([this.t + s, f]); }
@@ -166,7 +167,7 @@ export class StoneField {
 
   frame(now) {
     if (this.dead) return; requestAnimationFrame(this.go); if (owner !== this) { if (owner && !owner.dead) return; owner = this; this.box.prepend(this.cv); this.w = 0; }
-    if (!this.box.isConnected) { if (this.was) this.stop(); return; } this.was = true; if (document.hidden) { this.last = 0; return; } if (this.last && now - this.last < 10) return;
+    if (!this.box.isConnected) { if (this.was) this.stop(); return; } this.was = true; if (asleep()) { this.last = 0; return; } if (!due(now, this.last)) return;
     const ms = now - this.last, dt = this.last ? Math.min(0.06, ms / 1000) : 0.016; if (this.last && this.ready && this.t > 0.6) { if (sharp.note(ms)) this.w = 0; this.slowFrames = ms > 50 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5); if (this.slowFrames > 24) { this.slowFrames = 0; if (this.duels.length > 1 && this.order !== 'broken') this.duels.pop().dispose(); } } this.last = now;
     if (!this.ready || !this.size()) return; for (let left = dt; left > 0.001; left -= 0.021) this.step(Math.min(left, 0.021)); this.draw(); // slower and it still lands its blows
   }

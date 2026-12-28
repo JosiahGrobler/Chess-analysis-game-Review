@@ -1,11 +1,12 @@
 // Checkmate, on the board it was given on. The flat board tips up into stone, the piece that gives mate goes for the king, and he breaks:
 // every piece in its own ways, and one very rare way. Everything runs on one clock with its own dice, so a film can be wound back and is always the same.
+import { asleep } from './rest.js';
 import { Scene, PerspectiveCamera, InstancedMesh, Vector3, Vector4, Quaternion, Matrix4, Euler, Fog, Color, MeshLambertMaterial, NoToneMapping, SRGBColorSpace, PCFShadowMap } from '../vendor/three.js';
 import { flesh, warrior, statue, quarry, fill, BUILD } from './warriors.js';
 import { Fighter } from './melee.js';
 import { Fx } from './strike.js';
 import { blow as read } from './moves.js';
-import { board, lamps, mist, sweep, Dust, Grit, Sparks, Rings, Flare, Kick, Beam, eyeFor, beat, stride, seed, sharp } from './arena.js';
+import { due, board, lamps, mist, sweep, Dust, Grit, Sparks, Rings, Flare, Kick, Beam, eyeFor, beat, stride, seed, sharp } from './arena.js';
 import { Shards, shardsOf } from './breakage.js';
 import { Wounds, Cleft } from './cleave.js';
 import { lands, swish, FIRE } from './duel.js';
@@ -47,7 +48,7 @@ class Film {
   /** Everything in place, at second zero. */
   start() {
     this.w = this.w || 390; this.t = this.t || 780; seed(9871); const o = this.o, s = this.scene = new Scene(), kc = o.king.color, ac = o.from.color, at = (q) => V((q.x - 3.5) * SQ, 0, (q.y - 3.5) * SQ); this.T = this.real = 0; this.film = 0; this.over = 0; this.cues = []; this.done = []; this.slow = 1; this.hidden = new Map(); this.shots = []; this.sil = 0;
-    s.fog = new Fog('#33373d', 9, 24); this.sky = mist(); this.lamps = lamps({ reach: 5.2, map: 1536 }); this.floor = board({ light: o.light, dark: o.dark, sq: SQ }); s.add(this.sky, this.lamps, this.floor); this.cam = new PerspectiveCamera(30, 1, 0.1, 90);
+    s.fog = new Fog('#33373d', 9, 24); this.sky = mist(); this.lamps = lamps({ reach: 5.2, map: sharp.level ? 1024 : 1536 }); this.floor = board({ light: o.light, dark: o.dark, sq: SQ }); s.add(this.sky, this.lamps, this.floor); this.cam = new PerspectiveCamera(30, 1, 0.1, 90);
     this.K = at(o.king); this.A0 = at(o.from); const d = this.d = this.K.clone().sub(this.A0).setY(0), far = d.length(); d.normalize(); const near = this.way.near; this.A = this.K.clone().addScaledVector(d, -near); this.s = V(-d.z, 0, d.x); this.yaw = Math.atan2(-d.z, d.x);
     this.f = { w: flesh('w'), b: flesh('b') }; this.fk = flesh(kc); const kw = this.kw = warrior('k', this.fk), aw = warrior(o.from.type, this.f[ac]); s.add(kw.root, aw.root); this.king = new Fighter(kw, { x: this.K.x, z: this.K.z, yaw: this.yaw + Math.PI, seed: 1 }); this.att = new Fighter(aw, { x: this.A0.x, z: this.A0.z, yaw: this.yaw, seed: 3 }); this.king.foe = this.att; this.att.foe = this.king; this.near = Math.max(near, BUILD[o.from.type].R + BUILD.k.R + 0.2);
     this.sh = this.cleft = null; if (this.way.part) { this.cleft = new Cleft(kw, this.fk, { n: 5 }); this.wounds = new Wounds(kw, this.fk.u); s.add(this.cleft.root); } else { this.sh = new Shards(this.cut, this.fk, { least: 0.075 }); this.sh.root.visible = false; s.add(this.sh.root); } this.breakAt = null; this.fk.u.veinTop.value = BUILD.k.top; this.blaze = null; this.parting = null;
@@ -66,7 +67,7 @@ class Film {
   at(t, f) { this.cues.push([t, f]); }
   say(name, k) { if (!this.quiet) sfx(name, k); }
   // ---------- the camera ----------
-  size(w, t) { w = Math.max(1, w || 0); t = Math.max(1, t || 0); this.w = w; this.t = t; const c = this.cam; c.aspect = w / t; c.updateProjectionMatrix(); this.eye.level = sharp.level; const p = sharp.ratio(); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const f of [this.f.w, this.f.b, this.fk]) { f.res.value.set(w * p, t * p); f.px.value = clamp((t / 520) * p, 1.1, 3.6); } }
+  size(w, t) { w = Math.max(1, w || 0); t = Math.max(1, t || 0); this.w = w; this.t = t; const c = this.cam; c.aspect = w / t; c.updateProjectionMatrix(); this.eye.level = sharp.level; const p = sharp.ratio(1.75, w, t); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const f of [this.f.w, this.f.b, this.fk]) { f.res.value.set(w * p, t * p); f.px.value = clamp((t / 520) * p, 1.1, 3.6); } }
   /** How far back to see this much, at this angle. */
   back(wide, tall, fov) { const t = Math.tan((fov * Math.PI) / 360); return Math.max(wide / 2 / (t * this.cam.aspect), tall / 2 / t); }
   shot(t, o) { this.shots.push({ t, roll: 0, fov: 34, ...o }); this.shots.sort((a, b) => a.t - b.t); }
@@ -183,10 +184,10 @@ export function finisher(r, o, id, cut) {
   function show() { if (F.over || F.real < 0.4) return; if (F.breakAt === null) F.seek(skipTo(F)); F.over = F.real; end.inert = false; const say = o.info ? o.info() : {}; go.textContent = say.next || 'Next'; words.replaceChildren(h('strong', { text: 'Checkmate' }), h('span', { text: say.sub || 'Well done.' }), ...(F.way.rare ? [h('small', { class: 'mate-rare', text: 'A rare finish: The long night' })] : []), ...(say.lines || []).filter(Boolean).map((t) => h('small', { text: t }))); el.classList.add('over'); speak(); if (o.onOver) setTimeout(() => { if (alive) o.onOver(); }, speaking() * 1000 + (speaking() ? 250 : 0)); setTimeout(() => go.focus({ preventScroll: true }), 50); }
   let crawls = false;
   const tick = (t) => {
-    if (!alive) return; raf = requestAnimationFrame(tick); if (document.hidden) { last = 0; return; } const calm = F.over && F.real - F.over > 6; if (calm && t - last < 32) return; // it only drifts now: save the battery
+    if (!alive) return; raf = requestAnimationFrame(tick); if (asleep()) { last = 0; return; } if (!due(t, last)) return; const calm = F.over && F.real - F.over > 6; if (calm && t - last < 32) return; // it only drifts now: save the battery
     const dt = last ? Math.min(crawls ? 0.12 : 0.05, (t - last) / 1000) : H; crawls = last && t - last > 70; /* one hiccup shouldn't make it jump; a slow phone shouldn't make it crawl */ if (last) { F.watch(t - last); beat(t - last); } last = t; rest += dt; let n = 0; const one = stride(); while (rest >= one * 0.75 && n++ < 6) { F.step(one); rest -= one; } if (rest > one) rest = one; if (n) F.draw(); if (F.breakAt !== null && F.film > F.breakAt + 0.8) speak(); if (F.waitT && F.film >= F.waitT && !speaking()) show();
   };
-  function stop() { if (!alive) return; alive = false; quiet(); cancelAnimationFrame(raf); window.removeEventListener('resize', size); window.removeEventListener('hashchange', back); window.removeEventListener('popstate', back); document.body.classList.remove('has-mate'); el.remove(); F.end(); }
+  function stop() { if (!alive) return; alive = false; quiet(); cancelAnimationFrame(raf); window.removeEventListener('resize', size); window.removeEventListener('hashchange', back); window.removeEventListener('popstate', back); document.body.classList.remove('has-mate'); el.remove(); F.end(); F.eye.sleep(); }
   function leave(how) { if (!alive) return; el.classList.add('out'); setTimeout(() => { stop(); finish(how); }, 260); }
   const done = new Promise((res) => { finish = res; }); if (!o.hand) raf = requestAnimationFrame(tick);
   return { done, el, F, show, stop() { stop(); finish('board'); } };

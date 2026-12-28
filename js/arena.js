@@ -19,7 +19,7 @@ export function ground({ lo = '#1b1a1a', hi = '#3b3732', size = 1.15, fade = '#3
 }
 /** Three-point light: warm key with hard shadows, cold rim behind, a little from everywhere. */
 export function lamps({ key = '#ffe2bd', rim = '#8fa9d6', sky = '#7f8896', soil = '#3d3027', reach = 3.4, map = 1536 } = {}) {
-  const g = new Group(), k = new DirectionalLight(key, 2.7), r = new DirectionalLight(rim, 3.0); k.position.set(3.2, 6, 4.4); k.castShadow = true; k.shadow.mapSize.set(map, map); Object.assign(k.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 18 }); k.shadow.normalBias = 0.018; r.position.set(-3.5, 4.2, -5); g.add(k, r, new HemisphereLight(sky, soil, 0.8)); g.key = k; g.rim = r; return g;
+  const g = new Group(), k = new DirectionalLight(key, 2.7), r = new DirectionalLight(rim, 3.0); k.position.set(3.2, 6, 4.4); k.castShadow = !sharp.soft; k.shadow.mapSize.set(map, map); Object.assign(k.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 18 }); k.shadow.normalBias = 0.018; r.position.set(-3.5, 4.2, -5); g.add(k, r, new HemisphereLight(sky, soil, 0.8)); g.key = k; g.rim = r; return g;
 }
 /** Dust: soft, dull puffs that catch the key light on one side. */
 export class Dust {
@@ -107,22 +107,35 @@ export class Beam {
 }
 /** The film is over: its shapes leave the graphics chip, except what the next one uses too. */
 export const sweep = (scene, next = null) => { const stay = new Set(); if (next) next.traverse((x) => { if (x.geometry) stay.add(x.geometry); }); scene.traverse((x) => { if (x.geometry && !stay.has(x.geometry)) x.geometry.dispose(); }); };
-/** How sharp the picture is, by what this phone can keep up with. Measured once ahead of time, corrected while fights run, and remembered. */
-const SHARP = [1.75, 1.5, 1.25, 1.05, 0.85, 1], KEY = 'jcr.sharp'; let known = null;
-try { const q = JSON.parse(localStorage.getItem(KEY) || 'null'), today = Math.floor(Date.now() / 864e5); if (q && q.i >= 0 && q.i < SHARP.length) known = q.day < today - 2 ? Math.max(0, q.i - 1) : q.i; } catch { /* no memory: measure again */ } // now and then it gets another chance at a better picture
+/** What this computer or phone can give. The graphics chip may be busy for less than half of the time: the rest belongs to everything else that's open.
+    i = how rich the picture is (0 best, 5 plainest), half = 30 pictures a second instead of 60. Measured while fights run, and remembered. */
+const SHARP = [1.75, 1.5, 1.25, 1.05, 0.85, 1], MOST = [1.5, 1.15, 0.9, 0.66, 0.46, 0.3], KEY = 'jcr.sharp2', SHARE = 0.42; let known = null; // MOST: million points in one picture, however big the screen is
+try { const q = JSON.parse(localStorage.getItem(KEY) || 'null'); if (q && q.i >= 0 && q.i < SHARP.length) known = q; } catch { /* no memory: measure again */ }
+const middle = (l) => l.slice().sort((a, b) => a - b)[l.length >> 1];
 export const sharp = {
-  i: known ?? 1, known: known !== null, seen: [], was: 0, step: 0, fixed: false,
+  i: known ? known.i : typeof window !== 'undefined' && window.innerWidth > 900 ? 2 : 1, half: !!(known && known.half), known: !!known, soft: false, fixed: false, seen: [], gpu: [], easy: 0, worst: -1, from: null,
   /** Soft focus goes at 3, the lens only as the very last thing. */
   get level() { return this.i > 4 ? 2 : this.i > 2 ? 1 : 0; },
-  ratio(top = 1.75) { return Math.min(top, SHARP[this.i], window.devicePixelRatio || 1); },
-  set(i) { this.i = Math.max(0, Math.min(SHARP.length - 1, i)); this.known = true; try { localStorage.setItem(KEY, JSON.stringify({ i: this.i, day: Math.floor(Date.now() / 864e5) })); } catch { /* fine */ } },
-  /** One picture took this long. True: it has just changed, set the sizes again. */
+  /** Edges smoothed this many times. */
+  get edges() { return this.i > 4 ? 0 : this.i > 1 ? 2 : 4; },
+  ratio(top = 1.75, w = 400, h = 400) { return Math.min(top, SHARP[this.i], window.devicePixelRatio || 1, Math.sqrt(((this.soft ? 0.16 : MOST[this.i]) * 1e6) / Math.max(1, w * h))); },
+  set(i, half = this.half) { this.i = Math.max(0, Math.min(SHARP.length - 1, i)); this.half = half; this.known = true; this.seen = []; this.gpu = []; this.easy = 0; try { localStorage.setItem(KEY, JSON.stringify({ i: this.i, half })); } catch { /* fine */ } },
+  /** One step lighter: first a plainer picture, then fewer of them, and then plainer still. */
+  less() { this.worst = Math.max(this.worst, this.i); if (this.i < 3) this.set(this.i + 1); else if (!this.half) this.set(this.i, true); else if (this.i < SHARP.length - 1) this.set(this.i + 1); else return false; return true; },
+  /** One picture came this long after the last. True: something has just changed, set the sizes again. */
   note(ms) {
-    if (this.fixed || ms > 400) return false; this.seen.push(ms); if (this.seen.length < 18) return false; const m = this.seen.sort((a, b) => a - b)[9]; this.seen = [];
-    if (this.step) { const back = this.step; this.step = 0; if (m > this.was * 0.94) { this.fixed = true; this.set(this.i - back); return true; } } // it didn't help: this phone simply shows fewer pictures
-    if (m < 22 || this.i >= SHARP.length - 1) return false; const from = this.i; this.was = m; this.set(from + (m > 36 ? 2 : 1)); this.step = this.i - from; return true;
+    if (this.fixed || this.soft || ms > 400) return false; this.seen.push(ms); if (this.seen.length < 20) return false; const m = middle(this.seen), due = this.half ? 33.4 : 16.7, g = this.gpu.length > 7 ? middle(this.gpu) : null; this.seen = []; this.gpu = [];
+    if (this.from) { const [i, was] = this.from; this.from = null; if (m > was * 0.94 && was < 37 && (g === null || g < SHARE * 33)) { this.set(i, true); return true; } } // a plainer picture didn't come any faster: this screen simply shows thirty a second
+    if (m > due * 1.32 || (g !== null && g > SHARE * due)) { const i = this.i, half = this.half, ok = this.less(); if (ok && !half && !this.half && m > due * 1.32) this.from = [i, m]; return ok; }
+    if (g !== null && g < 0.13 * due) { if (++this.easy > 5) { if (this.half && g < 0.2 * 16.7) { this.set(this.i, false); return true; } if (!this.half && this.i > 0 && this.i - 1 > this.worst) { this.set(this.i - 1); return true; } this.easy = 0; } } else this.easy = 0; return false;
   },
 };
+/** Some browsers draw everything without the graphics card. Then it stays small and simple, or the whole computer stands still. */
+export function gauge(r) { try { const x = r.getContext(), k = x.getExtension('WEBGL_debug_renderer_info'), name = String(x.getParameter(k ? k.UNMASKED_RENDERER_WEBGL : x.RENDERER)); if (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) && !sharp.fixed) { sharp.soft = true; sharp.i = SHARP.length - 1; sharp.half = true; } } catch { /* it won't say */ } }
+/** May a new picture be drawn now? Never more than about seventy a second, however fast the screen is. t: the clock of this frame, was: of the last one drawn. */
+let drawn = 0, took = 0; export function due(t, was) { if (!was) return true; if (was !== drawn) { drawn = was; took = t - was; } return t - was > Math.max(sharp.half ? 26 : 10.5, took > 45 ? Math.min(500, 1.8 * took) : 0); } // a picture that took long is followed by a rest just as long
+/** How long the graphics chip was really busy with a picture. Not every browser tells. */
+class Watch { constructor(r) { const x = this.x = r.getContext(); this.e = x.getExtension('EXT_disjoint_timer_query_webgl2'); this.q = []; if (!this.e && !sharp.known && !sharp.fixed && window.innerWidth > 900) sharp.half = true; /* a computer that won't say how hard it works: better careful */ } start() { this.on = false; if (!this.e || this.q.length > 3) return; const q = this.x.createQuery(); this.x.beginQuery(this.e.TIME_ELAPSED_EXT, q); this.q.push(q); this.on = true; } stop() { const { x, e } = this; if (this.on) x.endQuery(e.TIME_ELAPSED_EXT); while (this.q.length > (this.on ? 1 : 0) && x.getQueryParameter(this.q[0], x.QUERY_RESULT_AVAILABLE)) { const q = this.q.shift(), ns = x.getQueryParameter(q, x.QUERY_RESULT); if (!x.getParameter(e.GPU_DISJOINT_EXT) && ns > 0) sharp.gpu.push(ns / 1e6); x.deleteQuery(q); } } }
 /** Built effects stay built: without this the graphics chip forgets them after every fight, and has to stop and build them again for the next. */
 const keep = (r) => { for (const q of r.info.programs) if (!q.kept) { q.kept = true; q.usedTimes++; } };
 /** The same for effects written by hand: the library counts who uses their text, and forgets them when nobody does. So one copy of each stays. */
@@ -132,7 +145,7 @@ const nap = (ms = 0) => new Promise((ok) => setTimeout(ok, ms));
 /** The eye that watches: sharp on the fight, soft behind it, a colour fringe and one stark frame when it hits. level 0 all, 1 no soft focus, 2 straight to the screen. */
 export class Eye {
   constructor(r) {
-    this.r = r; this.level = 0; this.focus = 5; this.open = 0.8; this.fringe = 0; this.stark = 0; this.white = 0; this.dim = 0; this.hot = true; const x = r.getContext(), kind = x.getExtension('EXT_color_buffer_float') || x.getExtension('EXT_color_buffer_half_float') ? HalfFloatType : UnsignedByteType, rt = (o) => new WebGLRenderTarget(4, 4, { type: kind, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, ...o });
+    this.r = r; this.watch = new Watch(r); this.level = 0; this.focus = 5; this.open = 0.8; this.fringe = 0; this.stark = 0; this.white = 0; this.dim = 0; this.hot = true; const x = r.getContext(), kind = x.getExtension('EXT_color_buffer_float') || x.getExtension('EXT_color_buffer_half_float') ? HalfFloatType : UnsignedByteType, rt = (o) => new WebGLRenderTarget(4, 4, { type: kind, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, ...o });
     this.full = rt({ depthBuffer: true, samples: 4 }); const d = this.full.depthTexture = new DepthTexture(4, 4, UnsignedIntType); d.minFilter = d.magFilter = NearestFilter; this.a = rt(); this.b = rt(); this.g1 = rt(); this.g2 = rt(); this.cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new Mesh(new PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.sc = new Scene(); this.sc.add(this.quad);
     const Z = 'uniform sampler2D dep; uniform float near, far, focus, open; float zz(vec2 v){ float d = texture2D(dep, v).r; return near * far / (far - d * (far - near)); } float coc(float z){ return clamp(max((z - focus - 1.1) / (focus * .9), (focus * .55 - z) / (focus * .5)), 0., 1.) * open; }', u = this.u = { dep: { value: d }, near: { value: 0.1 }, far: { value: 60 }, focus: { value: 5 }, open: { value: 1 } }, mat = (f, o) => new ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 v; ${Z} ${f}`, uniforms: { ...u, ...o }, depthTest: false, depthWrite: false });
     this.mDown = mat('uniform sampler2D t; void main(){ float k = coc(zz(v)); gl_FragColor = vec4(min(texture2D(t, v).rgb, vec3(4.)) * (k + .01), k + .01); }', { t: { value: this.full.texture } }); this.mBlur = mat('uniform sampler2D t; uniform vec2 px; void main(){ vec4 s = vec4(0.); float w = 0.; for (int i = -5; i <= 5; i++) { float g = exp(-float(i * i) / 11.); s += texture2D(t, v + px * float(i)) * g; w += g; } gl_FragColor = s / w; }', { t: { value: null }, px: { value: new Vector2() } });
@@ -141,7 +154,7 @@ export class Eye {
       void main(){ vec2 e = v - .5; vec3 c = see(v); if (fringe > .001) { vec2 o = e * dot(e, e) * fringe * .14 + e * fringe * .006; c = vec3(see(v + o).r, c.g, see(v - o).b); } if (glowK > 0.) c += texture2D(glowT, v).rgb * glowK; c *= 1. - dim; float l = dot(c, vec3(.3, .59, .11)); c = mix(c, c * vec3(.95, .985, 1.06), clamp(.7 - l * 2., 0., 1.)); c = mix(c, c * vec3(1.03, 1.005, .96), smoothstep(.2, .7, l));
         if (stark > .5) { float near_ = smoothstep(focus + 1.9, focus + 1.2, zz(v)); c = mix(vec3(.80, .77, .70), vec3(.006), near_); } c += white * vec3(1., .95, .86); vec2 q = e * vec2(min(1., asp * 1.3), 1.); c *= 1. - .72 * smoothstep(.26, .86, length(q)); c = max(c, 0.); c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (fract(sin(dot(gl_FragCoord.xy + time * 61., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .022; gl_FragColor = vec4(c, 1.); }`, { glowT: { value: this.g1.texture }, glowK: { value: 0 }, t: { value: this.full.texture }, soft: { value: this.a.texture }, deep: { value: 1 }, fringe: { value: 0 }, stark: { value: 0 }, white: { value: 0 }, dim: { value: 0 }, time: { value: 0 }, asp: { value: 1 } });
   }
-  size(w, h) { const p = this.r.getPixelRatio(), W = Math.max(8, Math.round(w * p)), H = Math.max(8, Math.round(h * p)), k = 3; this.W = W; this.H = H; this.full.samples = this.level > 1 ? 0 : 4; this.full.setSize(W, H); this.a.setSize(Math.ceil(W / k), Math.ceil(H / k)); this.b.setSize(Math.ceil(W / k), Math.ceil(H / k)); for (const g of [this.g1, this.g2]) g.setSize(Math.ceil(W / 6), Math.ceil(H / 6)); }
+  size(w, h) { const p = this.r.getPixelRatio(), W = Math.max(8, Math.round(w * p)), H = Math.max(8, Math.round(h * p)), k = 3; this.W = W; this.H = H; this.full.samples = this.level > 1 ? 0 : sharp.edges; this.full.setSize(W, H); this.a.setSize(Math.ceil(W / k), Math.ceil(H / k)); this.b.setSize(Math.ceil(W / k), Math.ceil(H / k)); for (const g of [this.g1, this.g2]) g.setSize(Math.ceil(W / 6), Math.ceil(H / 6)); }
   /** Every material built before the first picture, the ones still hidden too: built halfway through a fight, they make it stutter. */
   ready(scene, cam) {
     const r = this.r, build = (sc, c, to) => { r.setRenderTarget(to); r.compile(sc, c); }; r.setRenderTarget(this.level > 1 ? null : this.full); scene.traverse((x) => { if (x.material && !Array.isArray(x.material)) hold(r, x, x.material, cam, scene); }); build(scene, cam, this.level > 1 ? null : this.full); if (this.level > 1) return;
@@ -155,7 +168,10 @@ export class Eye {
     for (let i = 0; i < 400 && r.info.programs.some((q) => !q.isReady()); i++) await nap(12); keep(r); scene.userData.built = true;
   }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
-  draw(scene, cam) {
+  /** Nothing to show for now: the big pictures leave the graphics chip. */
+  sleep() { this.r.setPixelRatio(1); this.r.setSize(8, 8, false); this.size(8, 8); }
+  draw(scene, cam) { this.watch.start(); this.paint(scene, cam); this.watch.stop(); }
+  paint(scene, cam) {
     if (!scene.userData.built) { scene.userData.built = true; this.ready(scene, cam); } if (this.r.info.programs.length !== this.kept) { keep(this.r); this.kept = this.r.info.programs.length; }
     const r = this.r; if (this.level > 1) { r.setRenderTarget(null); r.render(scene, cam); return; } const deep = this.level < 1 && this.open > 0.01; r.setRenderTarget(this.full); r.clear(); r.render(scene, cam); this.u.near.value = cam.near; this.u.far.value = cam.far; this.u.focus.value = this.focus; this.u.open.value = this.open;
     if (deep) { this.pass(this.mDown, this.a); const m = this.mBlur.uniforms; m.t.value = this.a.texture; m.px.value.set(1.15 / this.a.width, 0); this.pass(this.mBlur, this.b); m.t.value = this.b.texture; m.px.value.set(0, 1.15 / this.a.height); this.pass(this.mBlur, this.a); }
@@ -168,6 +184,6 @@ export class Eye {
 const eyesOf = new WeakMap(); export const eyeFor = (r) => { if (!eyesOf.has(r)) eyesOf.set(r, new Eye(r)); return eyesOf.get(r); };
 
 /** How often this screen shows a new picture: 60, 90, 120 times a second. A fight takes steps of exactly that length, so nothing judders. */
-let beats = [], pace = 1 / 60;
-export function beat(ms) { if (ms > 4 && ms < 40) { beats.push(ms); if (beats.length > 40) { const m = beats.slice().sort((a, b) => a - b)[14]; beats = []; pace = m < 7.6 ? 1 / 144 : m < 9.7 ? 1 / 120 : m < 13.4 ? 1 / 90 : 1 / 60; } } }
+let beats = [], pace = 1 / 60; const PACES = [60, 72, 75, 82, 90, 120, 144];
+export function beat(ms) { if (ms > 4 && ms < 40) { beats.push(ms); if (beats.length > 40) { const m = beats.sort((a, b) => a - b)[14]; beats = []; pace = m > 19 ? 1 / 60 : 1 / PACES.reduce((a, b) => (Math.abs(1000 / b - m) < Math.abs(1000 / a - m) ? b : a)); } } }
 export const stride = () => pace;

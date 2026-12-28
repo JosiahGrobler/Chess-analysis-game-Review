@@ -1,5 +1,6 @@
 // The battlefield: two armies that march, charge, fall back and break, drawn on one canvas. Every figure is a painted
 // body on legs that really step. Rules are in war.js. No blood: whoever falls goes down in the dust.
+import { asleep } from './rest.js';
 import { h } from './util.js';
 import { still } from './fx.js';
 import { sfx } from './sfx.js';
@@ -144,7 +145,7 @@ export class Field {
 
   frame(now) {
     if (this.dead) return; if (!this.cv.isConnected && this.was) { this.stop(); return; } this.was = this.cv.isConnected; requestAnimationFrame(this.go);
-    if (document.hidden) { this.last = 0; return; } if (this.last && now - this.last < 24) return;
+    if (asleep()) { this.last = 0; return; } if (this.last && now - this.last < 24) return;
     const dt = this.last ? Math.min(0.06, (now - this.last) / 1000) : 0.016; this.last = now;
     if (!this.ready || !this.size()) return; if (still() && this.drawn && this.line === this.at && this.order !== 'broken') return; this.step(dt); this.draw(); this.drawn = true;
   }

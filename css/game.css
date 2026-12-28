@@ -512,3 +512,8 @@ body[data-battle="1"] .pz-strip { height: 128px; background: #1a1e25; } @media (
 .mate-say.on { opacity: 1; transform: translate(-50%, 0); } .mate-say q { font-size: clamp(1.15rem, 5vw, 1.5rem); line-height: 1.32; font-weight: 560; color: #f3ead6; text-wrap: balance; } .mate-say small { font-size: .92rem; color: #c3b9a4; }
 .mate-film.over .mate-say { bottom: auto; top: max(28px, env(safe-area-inset-top)); } .pit-quote { bottom: 68px; }
 @media (prefers-reduced-motion: reduce) { .mate-say { transform: translate(-50%, 0); transition: opacity .2s; } }
+
+/* another window is in front: everything that moves by itself waits (rest.js) */
+.resting *, .resting *::before, .resting *::after, .dozing .road-map *, .dozing .qb-scene *, .dozing #pz-strip * { animation-play-state: paused !important; }
+.pit.asleep .pit-paused { opacity: 1; transform: none; }
+.pit-help { position: absolute; left: 12px; right: 12px; top: 72px; max-width: 460px; max-height: calc(100% - 84px); overflow: auto; display: none; gap: 10px; justify-items: start; padding: 14px 16px; border: 1px solid #55594f; border-radius: 12px; background: rgba(15, 17, 19, .94); z-index: 3; } .pit-help.on { display: grid; } .pit-help p { margin: 0; font-size: 16px; line-height: 1.45; color: #efe9dc; }

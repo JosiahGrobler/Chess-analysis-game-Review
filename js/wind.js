@@ -1,5 +1,6 @@
 // A soft wind off the sea: thin strokes of air that cross the picture from west to east, sometimes curling over.
 // Drawn on its own see-through canvas, so whatever lies under it doesn't have to be painted again.
+import { dozing } from './rest.js';
 import { h } from './util.js';
 import { still } from './fx.js';
 import { gust as sigh } from './sound.js';
@@ -28,7 +29,7 @@ export function softWind(box, { every = 7, scale = 1, cls = '', loud = 1 } = {})
   box.append(cv);
   let W = 0, H = 0, u = 1, dead = false, last = 0, wait = 1.2, lines = [], was = false, seen = true, wet = false;
   const io = new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; }); io.observe(box);
-  const size = () => { const w = box.clientWidth, t = box.clientHeight, d = Math.min(1.5, window.devicePixelRatio || 1); if (Math.round(w * d) !== cv.width || Math.round(t * d) !== cv.height) { cv.width = Math.round(w * d); cv.height = Math.round(t * d); } W = cv.width; H = cv.height; u = Math.max(0.8, Math.min(1.7, w / 400)) * d * scale; };
+  const size = () => { const w = box.clientWidth, t = box.clientHeight, d = Math.min(w > 800 ? 1 : 1.5, window.devicePixelRatio || 1); if (Math.round(w * d) !== cv.width || Math.round(t * d) !== cv.height) { cv.width = Math.round(w * d); cv.height = Math.round(t * d); } W = cv.width; H = cv.height; u = Math.max(0.8, Math.min(1.7, w / 400)) * d * scale; };
   const blow = () => {
     const y0 = rnd(0.16, 0.8) * H, x0 = rnd(-0.12, 0.45) * W, n = 3 + Math.floor(Math.random() * 3), one = Math.floor(rnd(0, n));
     for (let i = 0; i < n; i++) lines.push({ p: stroke(x0 + rnd(-70, 70) * u, y0 + (i - n / 2) * rnd(20, 32) * u, u, i === one), t: -i * rnd(0.12, 0.3), d: rnd(2.3, 3.2), w: rnd(1.4, 2.6) * u, a: rnd(0.45, 0.75) });
@@ -38,7 +39,7 @@ export function softWind(box, { every = 7, scale = 1, cls = '', loud = 1 } = {})
     if (dead) return;
     if (!cv.isConnected && was) { stop(); return; } was = cv.isConnected;
     requestAnimationFrame(frame);
-    if (document.hidden || !seen || now - last < 30) return;
+    if (dozing() || !seen || now - last < 30) return;
     const dt = last ? Math.min(0.08, (now - last) / 1000) : 0.03; last = now;
     if ((wait -= dt) <= 0) { wait = every * rnd(0.75, 1.3); size(); if (W) blow(); }
     if (!lines.length && !wet) return;

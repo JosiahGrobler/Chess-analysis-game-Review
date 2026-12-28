@@ -4,7 +4,7 @@
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(self), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-X9kOlzg5RFLCoOikNFv9l2+6pYWaLQxzXJ+w3tfEKWg=' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.chess.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-X+KhuI9lf7kM1Z/QV4/qvQQt3vt8NsMmVk+h2Txmu3g=' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.chess.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 /engine/*.wasm
   Content-Type: application/wasm

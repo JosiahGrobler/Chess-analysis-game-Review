@@ -1,6 +1,7 @@
 // The fall of the king: five short films, one for each kind of piece that gives the mate. It is always the king who breaks.
 // Queen: one stroke, and he slides apart. Rook: crushed from the crown down. Bishop: light through the heart. Pawn: felled at the foot, like a tree.
 // Knight: three cuts in the dark, and then a moment in which nothing happens. The look is in forge.js; tap to skip; it ends on what's left of him.
+import { asleep } from './rest.js';
 import { Scene, PerspectiveCamera, Mesh, Group, InstancedMesh, CylinderGeometry, ExtrudeGeometry, Shape, Vector2, Vector3, Vector4, Matrix4, Quaternion, Color, SpotLight, PointLight, DirectionalLight, HemisphereLight, FogExp2, ShaderMaterial, AdditiveBlending, DoubleSide, NoToneMapping } from '../vendor/three.js';
 import { pieceGeometry, Body } from './solid.js';
 import { TAU, rnd, clamp, mix, V, FIRE, SEEDS, studio, wounds, stone, heart, fracture, glue, rested, floor, dark, Specks, Sparks, Splinters, flame, soul, sword, Trail, Lens } from './forge.js';
@@ -252,7 +253,7 @@ export function fall(r, o) {
   document.body.append(el); document.body.classList.add('has-mate'); const size = () => F.size(el.clientWidth, el.clientHeight); size(); window.addEventListener('resize', size); const back = () => { if (alive) { stop(); finish('board'); } }; window.addEventListener('hashchange', back); window.addEventListener('popstate', back);
   function show() { if (F.over || F.real < 0.4) return; F.over = F.real; end.inert = false; const say = o.info ? o.info() : {}; go.textContent = say.next || 'Next'; words.replaceChildren(h('strong', { text: 'Checkmate' }), h('span', { text: say.sub || 'Well done.' }), ...(say.lines || []).filter(Boolean).map((t) => h('small', { text: t }))); el.classList.add('over'); if (o.onOver) o.onOver(); setTimeout(() => go.focus({ preventScroll: true }), 50); }
   const tick = (t) => {
-    if (!alive) return; raf = requestAnimationFrame(tick); if (document.hidden) { last = 0; return; }
+    if (!alive) return; raf = requestAnimationFrame(tick); if (asleep()) { last = 0; return; }
     if (F.over && F.real - F.over > 4 && t - last < 32) return; // it only drifts now: save the battery
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; if (last) F.watch(t - last); last = t; F.step(dt); F.draw(); if (F.T >= wait) show();
   };
