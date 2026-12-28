@@ -1,14 +1,14 @@
 // The arena: watch every finisher and any fight you like, wind it back, slow it down, walk round it.
 import { Scene, PerspectiveCamera, InstancedMesh, Vector3, Quaternion, Matrix4, Euler, Fog, NoToneMapping, SRGBColorSpace, PCFShadowMap } from '../vendor/three.js';
 import { flesh, statue, quarry, BUILD } from './warriors.js';
-import { board, lamps, mist, Kick, Eye, seed } from './arena.js';
+import { board, lamps, mist, sweep, beat, stride, Kick, Eye, seed } from './arena.js';
 import { shardsOf } from './breakage.js';
 import { Duel, Mess } from './duel.js';
 import { Film, WAYS, loadWay } from './finisher.js';
 import { stage } from './mate3d.js';
 import { h } from './util.js';
 import { icon } from './icons.js';
-import { sfx } from './sfx.js';
+import { sfx, readyFight } from './sfx.js';
 import { play } from './sound.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, UP = V(0, 1, 0), H = 1 / 60, SQ = 1.2;
@@ -17,11 +17,11 @@ let eyes = null, eyeOf = null;
 /** One fight to the end between two pieces, filmed: a few passages, and then one of them breaks. The same number gives the same fight. */
 export class Skirmish {
   constructor(r, { a, b, n = 1, win = 1, light, dark, shards, shake = true }) {
-    this.r = r; this.p = { a, b, n, win, light, dark, shards }; this.shakeOn = shake; this.quiet = false; r.toneMapping = NoToneMapping; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; if (eyeOf !== r) { eyes = new Eye(r); eyeOf = r; } this.eye = eyes; this.start();
+    this.r = r; this.p = { a, b, n, win, light, dark, shards }; this.shakeOn = shake; this.quiet = false; r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; if (eyeOf !== r) { eyes = new Eye(r); eyeOf = r; } this.eye = eyes; this.start();
   }
   start() {
     const { a, b, n, light, dark, shards } = this.p; seed(4421 + n * 7919); const s = this.scene = new Scene(); s.fog = new Fog('#33373d', 8, 22); this.sky = mist(); this.lamps = lamps({ reach: 4.4, map: 1536 }); this.floor = board({ light, dark, sq: SQ }); this.cam = new PerspectiveCamera(34, 1, 0.1, 90); s.add(this.sky, this.lamps, this.floor);
-    this.real = this.film = 0; this.over = 0; this.ramp = null; this.sil = 0; this.waitT = 0; this.endAt = 0; this.orbit = this.orbit || 0; this.kick = new Kick(); this.f = { 1: flesh('w'), '-1': flesh('b') }; this.mess = new Mess(s, { say: (q, k) => { if (!this.quiet) sfx(q, k); }, kick: this.kick }); this.duel = new Duel(s, { a, b, mats: this.f, mess: this.mess, at: V(0, 0, 0), gap: 1.5, wait: 0.9, shards, loud: 1 });
+    this.real = this.film = 0; this.over = 0; this.ramp = null; this.sil = 0; this.waitT = 0; this.endAt = 0; this.orbit = this.orbit || 0; this.kick = new Kick(); this.f = { 1: flesh('w'), '-1': flesh('b') }; this.mess = new Mess(s, { say: (q, k) => { if (!this.quiet) sfx(q, k); }, kick: this.kick }); this.duel = new Duel(s, { a, b, mats: this.f, mess: this.mess, at: V(0, 0, 0), gap: 1.5, wait: 0.9, shards, loud: 1, circle: true });
     this.crowd(); this.cuts = 0; this.shotT = 0; this.shot = 0; this.side = 1; this.lookAt = V(0, 0.95, 0); this.wide = 3.3; this.fresh = true; this.tick(0, 0);
   }
   /** Both armies look on. */
@@ -36,11 +36,11 @@ export class Skirmish {
     if (D.won && this.brokeAt === undefined && !this.finalCut) { this.finalCut = true; this.cut(3); } for (const c of [1, -1]) this.f[c].u.time.value = T; this.sky.material.uniforms.t.value += dt;
     this.sil -= real; if (this.sil < 0) this.eye.stark = 0; this.eye.fringe = Math.max(0, this.eye.fringe - real * 3.4); this.view(dt, real); this.watchers(T); this.mess.step(dt, this.cam);
   }
-  watchers(T) { const m = new Matrix4(), q = new Quaternion(), e = new Euler(), one = V(1, 1, 1), t = this.brokeAt === undefined ? -1 : T - this.brokeAt; for (const R of this.ranks) { const won = R.c === this.p.win, up = won && t > 0.6 ? 1 : 0; R.men.forEach((p, i) => { let lean = Math.sin(T * 2 + p.x * 3) * 0.01; if (!won && t > 0) lean += 0.2 * Math.min(1, t / 0.12) * Math.exp(-t); e.set(0, p.yaw, lean, 'YXZ'); const y = up ? 0.09 * Math.abs(Math.sin((t - 0.6) * 5 + i)) * Math.exp(-(t - 0.6)) : 0; for (const j of [0, 1]) { if (j === up) m.compose(V(p.x, y, p.z), q.setFromEuler(e), one); else m.makeScale(0, 0, 0); R.pair[j].setMatrixAt(i, m); } }); R.pair.forEach((x) => { x.instanceMatrix.needsUpdate = true; }); } }
+  watchers(T) { const m = new Matrix4(), q = new Quaternion(), e = new Euler(), one = V(1, 1, 1), t = this.brokeAt === undefined ? -1 : T - this.brokeAt; for (const R of this.ranks) { const won = R.c === this.p.win, up = won && t > 0.6 ? 1 : 0; const E = this.cam.position, L = this.lookAt, lx = L.x - E.x, lz = L.z - E.z, far = Math.hypot(lx, lz) || 1; R.men.forEach((p, i) => { const px = p.x - E.x, pz = p.z - E.z, on = (px * lx + pz * lz) / far, off = Math.abs(px * lz - pz * lx) / far; const hide = on > -0.8 && on < far - 0.4 && off < 1.2 + on * 0.42 ? 1 : 0; p.sunk = this.film < 0.1 || (hide && this.film - this.shotT < 0.08) ? hide : (p.sunk || 0) + clamp(hide - (p.sunk || 0), -0.03, 0.09); let lean = Math.sin(T * 2 + p.x * 3) * 0.01; if (!won && t > 0) lean += 0.2 * Math.min(1, t / 0.12) * Math.exp(-t); e.set(0, p.yaw, lean, 'YXZ'); const y = up ? 0.09 * Math.abs(Math.sin((t - 0.6) * 5 + i)) * Math.exp(-(t - 0.6)) : 0; for (const j of [0, 1]) { if (j === up) m.compose(V(p.x, y - p.sunk * 2.7, p.z), q.setFromEuler(e), one); else m.makeScale(0, 0, 0); R.pair[j].setMatrixAt(i, m); } }); R.pair.forEach((x) => { x.instanceMatrix.needsUpdate = true; }); } }
   cut(n) { this.shot = n; this.shotT = this.film; this.fresh = true; }
   back(wide, tall, fov) { const t = Math.tan((fov * Math.PI) / 360); return Math.max(wide / 2 / (t * this.cam.aspect), tall / 2 / t); }
   view(dt, real) {
-    const D = this.duel, c = this.cam, T = this.film, u = T - this.shotT; if (!D.won && u > 2.4 && D.next < Infinity && T > 0.5) this.cut((this.shot + 1) % 3); const A = D.men[1], B = D.men[-1], wp = A.w.root.position, wl = B.w.root.position, mid = wp.clone().lerp(wl, 0.5), wide = 3.3 + Math.max(0, wp.distanceTo(wl) - 1.75) * 1.05, x = D.axis(), s = V(-x.z, 0, x.x), top = Math.max(BUILD[A.type].top, BUILD[B.type].top); this.lookAt.lerp(mid.setY(top * 0.46), this.fresh ? 1 : Math.min(1, real * 5)); this.wide = this.fresh ? wide : mix(this.wide, wide, Math.min(1, real * 6)); this.fresh = false; const L = this.lookAt.clone(); let fov = 36, roll = 0, eye;
+    const D = this.duel, c = this.cam, T = this.film, u = T - this.shotT; if (!D.won && u > 2.4 && D.next < Infinity && T > 0.5) this.cut((this.shot + 1) % 3); const A = D.men[1], B = D.men[-1], wp = A.w.root.position, wl = B.w.root.position, mid = wp.clone().lerp(wl, 0.5), wide = 3.0 + Math.max(0, wp.distanceTo(wl) - 1.75) * 1.05, x = D.axis(), s = V(-x.z, 0, x.x), top = Math.max(BUILD[A.type].top, BUILD[B.type].top); this.lookAt.lerp(mid.setY(top * 0.46), this.fresh ? 1 : Math.min(1, real * 8)); this.wide = this.fresh ? wide : mix(this.wide, wide, Math.min(1, real * 6)); this.fresh = false; const L = this.lookAt.clone(); let fov = 36, roll = 0, eye;
     if (this.shot === 0) { const b = this.back(this.wide, top + 0.9, 36) * (1 - 0.03 * Math.min(u, 3)); eye = L.clone().addScaledVector(s, b).addScaledVector(x, -b * 0.18).setY(1.25); } else if (this.shot === 1) { fov = 42; const b = this.back(this.wide, top + 0.9, 42); eye = L.clone().addScaledVector(s, b * 0.72).addScaledVector(x, -b * 0.66).setY(0.4); roll = 4; L.y += 0.08; } else if (this.shot === 2) { fov = 38; const b = this.back(this.wide + 0.1, top + 0.9, 38); eye = L.clone().addScaledVector(s, b * 0.8).addScaledVector(x, b * 0.55).setY(1.9); L.y -= 0.12; }
     else { fov = 36; const b = this.back(this.wide + (this.brokeAt === undefined ? 0 : 0.9 * clamp((T - this.brokeAt) / 0.8)), top + 0.9, 36), a = -0.3 + 0.1 * u; if (this.brokeAt !== undefined) L.y += 0.12; eye = L.clone().addScaledVector(s, Math.cos(a) * b).addScaledVector(x, Math.sin(a) * b * this.p.win).setY(this.brokeAt === undefined ? 0.8 : Math.min(2, 0.8 + (T - this.brokeAt) * 0.7)); roll = 8 * clamp(1 - (T - this.shotT) / 1.6); if (this.brokeAt !== undefined) L.y -= 0.25 * clamp((T - this.brokeAt) / 0.8); }
     if (this.orbit) eye.sub(L).applyAxisAngle(UP, this.orbit).add(L); c.position.copy(eye); c.up.copy(UP); c.lookAt(L); if (roll) c.rotateZ((roll * Math.PI) / 180); const dist = eye.distanceTo(L), f = this.shakeOn ? this.kick.apply(c, real, dist, this.t || 700) : 1; c.fov = fov * f; c.position.y = Math.max(0.12, c.position.y); this.scene.fog.near = dist + 0.8; this.scene.fog.far = dist + 10; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.eye.focus = dist; this.eye.open = 0.75;
@@ -48,7 +48,7 @@ export class Skirmish {
   draw() { this.eye.draw(this.scene, this.cam); }
   watch(ms) { Film.prototype.watch.call(this, ms); }
   seek(t) { const q = this.quiet; this.quiet = true; if (t < this.real) { this.clean(); this.eye.stark = this.eye.fringe = 0; this.brokeAt = this.finalCut = undefined; this.start(); this.size(this.w, this.t); } while (this.real < t - 1e-6) this.step(H); this.quiet = q; }
-  clean() { this.duel.dispose(); this.mess.dispose(); for (const R of this.ranks) for (const m of R.pair) m.dispose(); for (const k of [1, -1]) this.f[k].dispose(); this.lamps.key.shadow.map?.dispose(); this.floor.geometry.dispose(); this.floor.material.dispose(); }
+  clean() { this.duel.dispose(); this.mess.dispose(); for (const R of this.ranks) for (const m of R.pair) m.dispose(); for (const k of [1, -1]) this.f[k].dispose(); this.lamps.key.shadow.map?.dispose(); this.floor.geometry.dispose(); this.floor.material.dispose(); sweep(this.scene); }
   end() { this.clean(); seed(0); }
 }
 
@@ -77,6 +77,7 @@ export function openArena({ onClose = () => {} } = {}) {
     else { const side = (k, label) => row(label, ...['p', 'n', 'b', 'r', 'q', 'k'].map((t) => chip(NAMES[t], S[k] === t, () => { set({ [k]: t }); start(); }))); menu.replaceChildren(side('a', 'White'), side('b', 'Black'), h('div', { class: 'pit-line' }, tap('New skirmish', () => { set({ n: S.n + 1, win: Math.random() < 0.5 ? 1 : -1 }); start(); }, 'gold')), extra); }
   }
   async function start() {
+    readyFight();
     const id = ++load; note.textContent = ''; const slowly = setTimeout(() => { if (id === load) note.textContent = 'Getting the stone ready'; }, 400); let make;
     try {
       if (S.tab === 'fin') { const [, cut] = await loadWay(S.way); make = () => { const t = S.type === 'x' ? 'q' : S.type, foe = S.color === 'w' ? 'b' : 'w', up = (q) => (S.color === 'w' ? q : { ...q, y: 7 - q.y }), pieces = LOOKERS.map(([type, s, x, y]) => ({ type, color: s === 'x' ? foe : S.color, x, y })).filter((q) => q.x !== FROM[t].x || q.y !== FROM[t].y).map(up); const w = Math.min(pic.clientWidth, 520) - 24; return new Film(r, { type: t, king: { ...up(KING), color: foe, type: 'k' }, from: { ...up(FROM[t]), color: S.color, type: t }, pieces, light, dark, rect: { left: (pic.clientWidth - w) / 2, top: Math.max(8, (pic.clientHeight - w) / 2), width: w, height: w }, shake: S.shake, buzz: true }, S.way, cut); }; }
@@ -86,7 +87,7 @@ export function openArena({ onClose = () => {} } = {}) {
   }
   function again() { if (!F) return; F.seek(0); F.seek(0.001); S.on = true; last = 0; F.draw(); panel(); show(); }
   function show() { if (!F) return; if (F.waitT && F.film < F.waitT) total = Math.max(F.real + 0.1, F.real + (F.waitT - F.film) + 0.6); bar.value = String(Math.round((F.real / total) * 1000)); clock.textContent = `${F.real.toFixed(1)} s`; }
-  const tick = (t) => { if (!alive) return; raf = requestAnimationFrame(tick); if (!F || document.hidden) { last = 0; return; } if (!S.on || held) { last = 0; if (!still(F)) F.draw(); return; } const dt = last ? Math.min(0.1, (t - last) / 1000) : H; if (last) F.watch(t - last); last = t; rest += dt * S.speed; let n = 0; const one = H * Math.max(0.25, Math.min(1, S.speed)); while (rest >= one * 0.75 && n++ < 6) { F.step(one); rest -= one; } if (n) { F.draw(); show(); } if (F.waitT && F.real >= total) set({ on: false }); };
+  const tick = (t) => { if (!alive) return; raf = requestAnimationFrame(tick); if (!F || document.hidden) { last = 0; return; } if (!S.on || held) { last = 0; if (!still(F)) F.draw(); return; } const dt = last ? Math.min(0.1, (t - last) / 1000) : H; if (last) { F.watch(t - last); beat(t - last); } last = t; rest += dt * S.speed; let n = 0; const one = stride() * Math.max(0.25, Math.min(1, S.speed)); while (rest >= one * 0.75 && n++ < 6) { F.step(one); rest -= one; } if (n) { F.draw(); show(); } if (F.waitT && F.real >= total) set({ on: false }); };
   // nothing changed since the last picture? then don't draw it again
   let seen = ''; const still = (f) => { const k = `${f.real}|${S.orbit}|${S.shake}`; if (k === seen) return true; seen = k; f.quiet = true; f.view(0, 0); f.quiet = false; return false; };
   let want = null; const wind = () => { if (want === null || !F) return; const t = want; want = null; F.seek(t); F.draw(); clock.textContent = `${F.real.toFixed(1)} s`; }; bar.addEventListener('input', () => { held = true; const first = want === null; want = (Number(bar.value) / 1000) * total; if (first) requestAnimationFrame(wind); }); bar.addEventListener('change', () => { held = false; S.on = false; panel(); });

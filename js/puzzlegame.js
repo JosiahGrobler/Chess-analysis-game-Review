@@ -80,8 +80,12 @@ export function roadMap(stats, { onPlay, onReplay, onQuest, onBag, onMap, onBook
   }
 
   function place(box, n, hop) {
-    const s = standAt(n);
+    const s = standAt(n), still = document.documentElement.dataset.fx === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches, old = hop && !still ? box.getBoundingClientRect() : null;
     Object.assign(box.style, { left: `${s.left}%`, top: `${s.top}%`, width: `${s.w}%` });
+    if (old && old.width) { // he stands there at once and is only drawn from where he was: moving a drawing is smoother than laying out the page again
+      box.getAnimations().forEach((a) => a.cancel()); const now = box.getBoundingClientRect(), x = old.left + old.width / 2 - now.left - now.width / 2, y = old.top + old.height * 0.91 - now.top - now.height * 0.91;
+      box.style.transformOrigin = '50% 91%'; box.animate([{ transform: `translate(${x}px, ${y}px) translate(-50%, -91%) scale(${old.width / now.width})` }, { transform: 'translate(-50%, -91%)' }], { duration: 340, easing: 'ease-in-out' });
+    }
     if (hop) { box.classList.remove('hop'); void box.offsetWidth; box.classList.add('hop'); }
   }
   function show(quality = null) {

@@ -1,7 +1,7 @@
 // The living stone: six warriors, one for each kind of piece, carved out of rough ivory or charcoal slate, each on the heavy foot of his own chess piece.
 // Built from nothing but turned, cut and bevelled shapes. This file makes the bodies and what they're made of; melee.js makes them fight.
 import {
-  BufferGeometry, BufferAttribute, LatheGeometry, ExtrudeGeometry, SphereGeometry, CylinderGeometry, TorusGeometry, PlaneGeometry, Shape, Vector2, Vector3, Matrix4, Quaternion, Euler, Color,
+  Vector4, BufferGeometry, BufferAttribute, LatheGeometry, ExtrudeGeometry, SphereGeometry, CylinderGeometry, TorusGeometry, PlaneGeometry, Shape, Vector2, Vector3, Matrix4, Quaternion, Euler, Color,
   SkinnedMesh, Group, Skeleton, Bone, MeshLambertMaterial, MeshBasicMaterial, BackSide, DoubleSide,
 } from '../vendor/three.js';
 import { shatter } from './solid.js';
@@ -196,27 +196,53 @@ float wn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
 const TONES = `
 vec3 toned(vec3 a, vec3 b, vec3 c, float L){ return mix(mix(c, b, smoothstep(.10, .17, L)), a, smoothstep(.40, .52, L)) * (.86 + .26 * min(L, 1.4)); }`;
 /** Skin and ink for one side. tone: a land's own stone { lo, hi, hot }. */
-export function flesh(color, tone = null) {
+/** of: somebody of his own out of a whole side. The same stone, but the wounds, the lines and the heat are his alone. */
+export function flesh(color, tone = null, of = null) {
   const P = PALETTE[color], c = (k) => P[k].map(lin), stone = c('stone'); if (tone) { const mid = tone.hi.clone().lerp(new Color(0.045, 0.047, 0.055), 0.45), l = Math.max(mid.r, mid.g, mid.b); mid.multiplyScalar(0.06 / Math.max(0.03, l)); stone[0] = mid.clone().multiplyScalar(0.95); stone[1] = mid.clone().multiplyScalar(0.38); stone[2] = mid.clone().multiplyScalar(0.11); }
-  const hot = tone ? tone.hot.clone().multiplyScalar(0.55).lerp(lin(P.hot), 0.35) : lin(P.hot), u = { S: { value: stone }, T: { value: c('trim') }, W: { value: c('wood') }, C: { value: c('cloth') }, E: { value: c('steel') }, hot: { value: hot }, chipC: { value: lin(P.chip) }, glow: { value: P.glow }, crackAt: { value: V(0, 1, 0) }, crackR: { value: 0 }, heat: { value: 0 }, time: { value: 0 }, flash: { value: 0 } };
-  const skin = new MeshLambertMaterial({ color: '#ffffff', side: DoubleSide }); skin.onBeforeCompile = (s) => {
+  const hot = tone ? tone.hot.clone().multiplyScalar(0.55).lerp(lin(P.hot), 0.35) : lin(P.hot), u = { S: { value: stone }, T: { value: c('trim') }, W: { value: c('wood') }, C: { value: c('cloth') }, E: { value: c('steel') }, hot: { value: hot }, chipC: { value: lin(P.chip) }, glow: { value: P.glow }, crackAt: { value: V(0, 1, 0) }, crackR: { value: 0 }, heat: { value: 0 }, time: { value: 0 }, flash: { value: 0 },
+    gash: { value: [new Vector4(), new Vector4(), new Vector4()] }, gashAt: { value: [new Vector4(), new Vector4(), new Vector4()] }, gashHot: { value: 0 }, vein: { value: -1 }, veinTop: { value: 2 }, veinK: { value: 0 }, volt: { value: 0 } };
+  if (of) for (const k of ['S', 'T', 'W', 'C', 'E', 'hot', 'chipC', 'glow', 'time']) u[k] = of.u[k];
+  const make = (slab) => { const skin = new MeshLambertMaterial({ color: '#ffffff', side: DoubleSide }); skin.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; attribute float occ, mat, worn; varying vec3 vR; varying float vO, vM, vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvR = rest;\n#ifdef USE_INSTANCING\nvR += vec3(float(gl_InstanceID) * .73, 0., float(gl_InstanceID) * .41);\n#endif\nvO = occ; vM = mat; vW = worn;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vR; varying float vO, vM, vW; uniform vec3 S[3], T[3], W[3], C[3], E[3], hot, chipC, crackAt; uniform float glow, crackR, heat, time, flash; float gEdge, gCrack, gChip, gGrain, gFault;\n${NOISE}\n${TONES}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vR; varying float vO, vM, vW; uniform vec3 S[3], T[3], W[3], C[3], E[3], hot, chipC, crackAt; uniform float glow, crackR, heat, time, flash, gashHot, vein, veinTop, veinK, volt; uniform vec4 gash[3], gashAt[3]; float gEdge, gCrack, gChip, gGrain, gFault, gGash, gLip, gVein, gFront;\n${NOISE}\n${TONES}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 q = vR; float a = wn(q * 11.), b = wn(q * 34. + 4.), c = wn(q * 95.); gGrain = a * .45 + b * .33 + c * .22; int mi = int(vM + .5); bool hard = mi < 2 || mi == 6;
           vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), nx = dFdx(normal), ny = dFdy(normal); float cv = (dot(nx, px) + dot(ny, py)) / (dot(px, px) + dot(py, py) + 1e-7); // round outwards: an edge that wears. Round inwards: a groove that fills with dirt
           gEdge = clamp(cv * .004 + sign(vW) * max(0., abs(vW) - .22) * 1.5, -1., 1.); float cell = abs(wn(q * 7.3 + 9.) - .5 + (b - .5) * .14); gCrack = (mi == 0) ? smoothstep(.016, .004, cell) * smoothstep(.52, .66, wn(q * 3.1 + 2.)) : 0.; gChip = hard ? smoothstep(.70, .78, wn(q * 46. + 3.) * .55 + a * .45 + max(0., gEdge) * .10) : 0.;
           gFault = 0.; if (crackR > 0.) { float d = distance(q, crackAt), on = smoothstep(0., .12, crackR - d); float e1 = abs(wn(q * 6.1 + 21.) - .5 + (b - .5) * .1), e2 = abs(wn(q * 5.3 + 40.) - .5 + (a - .5) * .12); gFault = max(smoothstep(.03, .006, e1), smoothstep(.022, .004, e2)) * on; }
+          gGash = gLip = 0.; for (int i = 0; i < 3; i++) if (gashAt[i].w > 0.) { float d = abs(dot(q, gash[i].xyz) - gash[i].w + (b - .5) * .012), on = smoothstep(0., .1, gashAt[i].w - distance(q, gashAt[i].xyz)); gGash = max(gGash, smoothstep(.0085, .0045, d) * on); gLip = max(gLip, smoothstep(.026, .010, d) * on * step(.35, a * .5 + b * .5)); } // where the blade went: a clean line, its lips chipped
+          gVein = gFront = 0.; if (vein > -.5) { float y = q.y / veinTop, edge = vein + (a - .5) * .16 - y, on = smoothstep(0., .05, edge); // lines that climb from the foot to the crown
+            if (volt > .5) { float t = floor(time * 15.); vec3 w = q + vec3(wn(vec3(q.y * 7., t * 3.1, 1.)) - .5, 0., wn(vec3(q.y * 7., t * 2.3, 9.)) - .5) * .30; float f1 = abs(wn(w * vec3(6.5, 1.5, 6.5) + 3. + t * .37) - .5), f2 = abs(wn(w * vec3(12., 3.4, 12.) + 30. + t * 1.7) - .5); gVein = max(smoothstep(.030, .002, f1), .7 * smoothstep(.022, .002, f2) * step(.45, wn(q * 3. + t))) * on * (.65 + .35 * wh(vec3(t, 2., 5.))); }
+            else { float f1 = abs(wn(q * vec3(6.4, 3.1, 6.4) + 21.) - .5 + (b - .5) * .10), f2 = abs(wn(q * vec3(11., 6., 11.) + 40.) - .5 + (a - .5) * .12); gVein = max(smoothstep(.055, .008, f1), .75 * smoothstep(.035, .005, f2)) * on; }
+            gFront = on * smoothstep(.17, 0., edge) + .0; gVein *= veinK; gFront *= veinK; }
           vec3 bump = vec3(wn(q * 34. + 14.) - b, wn(q * 34. + 24.) - b, wn(q * 34. + 34.) - b); if (mi != 4) normal = normalize(normal + bump * (hard ? .20 : .10) + vec3(gChip) * vec3(.12, -.16, 0.)); }`)
       .replace('#include <opaque_fragment>', `
         { int mi = int(vM + .5); vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse; float L = dot(lit, vec3(.34, .5, .16)); vec3 hue = mix(vec3(1.), lit / max(L, .02), .5);
-          L *= 1. - .62 * vO; L += (gGrain - .5) * .16 - max(0., -gEdge) * .25; vec3 k = mi == 0 ? toned(S[0], S[1], S[2], L) : mi == 1 ? toned(T[0], T[1], T[2], L) : mi == 2 ? toned(W[0], W[1], W[2], L) : mi == 3 ? toned(C[0], C[1], C[2], L) : mi == 4 ? vec3(.0035, .0035, .004) : mi == 6 ? toned(E[0], E[1], E[2], L) : mi == 7 ? toned(mix(S[0], chipC, .6), mix(S[1], chipC, .22), S[2], L * (.95 + .5 * gGrain)) + hot * heat * smoothstep(.35, .8, wn(vR * 6.) * .7 + gGrain * .4) : toned(hot * .8, hot * .5, hot * .3, L) + hot * (.25 + .9 * glow) * (.8 + .2 * sin(time * 2.3 + vR.y * 9.));
+          L *= 1. - .62 * vO; L += (gGrain - .5) * .16 - max(0., -gEdge) * .25; vec3 k = mi == 0 ? toned(S[0], S[1], S[2], L) : mi == 1 ? toned(T[0], T[1], T[2], L) : mi == 2 ? toned(W[0], W[1], W[2], L) : mi == 3 ? toned(C[0], C[1], C[2], L) : mi == 4 ? vec3(.0035, .0035, .004) + hot * (.035 + .75 * glow * smoothstep(.30, .75, gGrain)) * (.8 + .2 * sin(time * 1.9 + vR.x * 5.)) : mi == 6 ? toned(E[0], E[1], E[2], L) : mi == 7 ? toned(mix(S[0], chipC, .6), mix(S[1], chipC, .42), S[2], L * (.95 + .5 * gGrain)) + mix(hot, vec3(1.1, .42, .08), .5) * heat * smoothstep(.055, .008, abs(wn(vR * 9. + 5.) - .5 + (gGrain - .5) * .16)) : toned(hot * .8, hot * .5, hot * .3, L) + hot * (.25 + .9 * glow) * (.8 + .2 * sin(time * 2.3 + vR.y * 9.));
           k *= .80 + .40 * gGrain; if (mi < 2) { k = mix(k, chipC * (.35 + .65 * min(1., L * 1.7)), max(0., gEdge) * .5 * smoothstep(.35, .7, wn(vR * 17.))); k = mix(k, mi == 0 ? S[2] : T[2], gChip * .42); }
+          if (mi != 4 && mi != 5 && mi != 7) { vec3 eyeV = normalize(vViewPosition); float graze = 1. - max(dot(normal, eyeV), 0.), lightK = smoothstep(.16, .5, L);
+            #if NUM_DIR_LIGHTS > 1
+            vec3 kd = directionalLights[0].direction, rd = directionalLights[1].direction; float sp = max(dot(normal, normalize(kd + eyeV)), 0.);
+            if (mi == 1 || mi == 6) { vec3 metal = mi == 1 ? T[0] : E[0], rf = reflect(-eyeV, normal); float sky = smoothstep(.05, .30, rf.y) - .55 * smoothstep(.55, .72, rf.y), ground = smoothstep(-.15, -.45, rf.y); // it mirrors a bright sky over a dark floor
+              k *= (mi == 6 ? .85 : .62) + .75 * sky + .12 * ground; k += (metal * 1.5 + .10) * (smoothstep(.30, .42, pow(sp, 26.)) * .55 + smoothstep(.45, .6, pow(sp, 90.)) * 1.1) * lightK * (.55 + .7 * gGrain); }
+            else if (mi == 3) { float an = atan(vR.z, vR.x) * 7.; vec2 g = vec2(an + vR.y * 13., an - vR.y * 13.) * .5; float lat = min(abs(fract(g.x) - .5), abs(fract(g.y) - .5)), knot = length(fract(g + .5) - .5); k *= 1. + .42 * smoothstep(.055, .02, lat) * lightK - .0; k += C[0] * smoothstep(.13, .09, knot) * .55 * lightK; k += C[0] * pow(graze, 2.2) * .9; } // brocade: a woven lattice, and the nap that catches the light at the edges
+            else if (mi == 0) { k += S[0] * smoothstep(.36, .5, pow(sp, 14.)) * lightK * mix(.10, .75, glow) * (.5 + gGrain); k += S[0] * vec3(.10, .055, .025) * smoothstep(.04, .13, L) * smoothstep(.24, .14, L) * (1. - glow); } // worn smooth where the light falls; ivory lets a little warmth through at the edge of the shadow
+            float rim = smoothstep(.50, .66, graze) * smoothstep(-.15, .35, dot(normal, rd)); k += vec3(.115, .155, .235) * rim * mix(.55, 1., glow) * (1. - .6 * vO);
+            #endif
+          }
           k *= 1. - gCrack * .82; k += hot * gCrack * glow * (.22 + .5 * smoothstep(.55, .75, wn(vR * 2.2 + 7.))) * (.75 + .25 * sin(time * 1.7 + vR.x * 8.)); k = mix(k, vec3(.004), gFault * .9 * float(mi != 4)); k += hot * gFault * heat;
+          k = mix(k, chipC * (.30 + .75 * min(1., L * 1.6)), gLip * .75 * float(mi != 4)); k = mix(k, vec3(.003), gGash); k += (hot * 1.6 + .10) * gGash * gashHot;
+          if (veinK > 0.) { vec3 fire = volt > .5 ? mix(vec3(.20, .36, 1.05), vec3(1.7, 1.9, 2.3), gVein) : mix(vec3(1.05, .13, .012), vec3(2.6, 1.15, .22), gVein * (.45 + .55 * gFront)); k *= 1. - .45 * gVein * float(volt < .5); k += fire * gVein * (.95 + .8 * gFront) + (volt > .5 ? vec3(.10, .17, .42) : vec3(.42, .07, .01)) * (gFront * .45 + .10 * min(1., veinK) * smoothstep(0., .4, vein - vR.y / veinTop)); }
           outgoingLight = k * hue + flash * vec3(.35, .32, .27) * k; }
         #include <opaque_fragment>`);
-  }; skin.customProgramCacheKey = () => 'living-stone';
-  const px = { value: 2.2 }, res = { value: new Vector2(800, 800) }, ink = new MeshBasicMaterial({ color: '#0b0a09', side: BackSide }); ink.onBeforeCompile = (s) => {
+    if (slab) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `
+        vec3 cutQ = vec3(0.); float isCut = 0.;
+        #if NUM_CLIPPING_PLANES > 0
+        if (!gl_FrontFacing && abs(vM - 3.) > .5) { vec3 ray = -vClipPosition; float far = 0.; vec3 cn = vec3(0.); for (int i = 0; i < NUM_CLIPPING_PLANES; i++) { vec4 c = clippingPlanes[i]; float k = dot(ray, c.xyz); if (c.w < 0. && k > 1e-5) { float t = -c.w / k; if (t > far && t < 1.) { far = t; cn = -c.xyz; } } } if (far > 0.) { isCut = 1.; normal = normalize(cn); cutQ = ray * far; } } // we look into him: what we see is the face of the cut
+        #endif
+        #include <normal_fragment_maps>`).replace('gGrain = a * .45', 'if (isCut > .5) { q = (inverse(viewMatrix) * vec4(cutQ, 1.)).xyz - cutO; a = wn(q * 9.); b = wn(q * 30.); c = wn(q * 90.); } gGrain = a * .45').replace('int mi = int(vM + .5); vec3 lit', 'int mi = isCut > .5 ? 7 : int(vM + .5); if (isCut > .5) { gEdge = gCrack = gChip = gFault = gGash = gLip = gVein = gFront = 0.; } vec3 lit').replace('uniform vec4 gash[3]', 'uniform vec3 cutO; uniform vec4 gash[3]');
+  }; skin.customProgramCacheKey = () => (slab ? 'living-stone-cut' : 'living-stone'); return skin; }; const skin = make(false);
+  const px = of ? of.px : { value: 2.2 }, res = of ? of.res : { value: new Vector2(800, 800) }, line = () => { const ink = new MeshBasicMaterial({ color: '#0b0a09', side: BackSide }); ink.onBeforeCompile = (s) => {
     s.uniforms.px = px; s.uniforms.res = res; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 soft, rest; uniform float px; uniform vec2 res;\n${NOISE}`).replace('#include <project_vertex>', `#include <project_vertex>
       { vec3 on = soft;
       #ifdef USE_SKINNING
@@ -226,8 +252,11 @@ export function flesh(color, tone = null) {
       on = mat3(instanceMatrix) * on;
       #endif
       vec4 far = projectionMatrix * vec4(mvPosition.xyz + normalize(normalMatrix * on) * .01, 1.); vec2 d = (far.xy / far.w - gl_Position.xy / gl_Position.w) * res; float l = length(d); float wide = px * (.55 + .9 * wn(rest * 9.)); gl_Position.xy += (l > 1e-4 ? d / l : vec2(0.)) * min(1., l * 3.) * wide * 2. / res * gl_Position.w; gl_Position.z += .0004 * gl_Position.w; }`);
-  }; ink.customProgramCacheKey = () => 'ink';
-  return { skin, ink, u, px, res, dispose() { skin.dispose(); ink.dispose(); } };
+  }; ink.customProgramCacheKey = () => 'ink'; return ink; }; const ink = line(), more = [];
+  return { skin, ink, u, px, res, color, tone,
+    /** For one slab of him: only what lies on the right side of these planes is drawn. at: where the grain of the cut is counted from. */
+    slab(planes, at) { const k = make(true), i = line(), was = k.onBeforeCompile; k.onBeforeCompile = (s) => { was(s); s.uniforms.cutO = at; }; for (const m of [k, i]) { m.clippingPlanes = planes; m.clipShadows = true; more.push(m); } return { skin: k, ink: i }; },
+    face(planes) { const k = make(false); k.clippingPlanes = planes; more.push(k); return k; }, own() { return flesh(color, tone, this); }, dispose() { for (const m of [skin, ink, ...more]) m.dispose(); } };
 }
 /** The rough blocks, before Blender carves them (tools/sculpt): every part in place, with its bone and what it's made of. */
 export function blocks(type) { return parts(type).map((a) => { const g = a.g.clone(); g.applyMatrix4(a.m); return { p: Array.from(g.attributes.position.array, (x) => Math.round(x * 1e5) / 1e5), bone: a.bone, mat: a.mat, cape: a.cape || null, flip: a.m.determinant() < 0 }; }); }

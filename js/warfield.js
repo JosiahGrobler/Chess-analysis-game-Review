@@ -3,12 +3,12 @@
 import { WebGLRenderer, Scene, PerspectiveCamera, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, PlaneGeometry, ExtrudeGeometry, Shape, Vector2, Vector3, Matrix4, Quaternion, Euler, Color, CanvasTexture, Fog, MeshBasicMaterial, MeshLambertMaterial, NoToneMapping, SRGBColorSpace, PCFShadowMap, DoubleSide } from '../vendor/three.js';
 import { pieceGeometry } from './solid.js';
 import { flesh, statue, cast, puppet, quarry, BUILD, STONE, TRIM, WOOD, SEAM } from './warriors.js';
-import { board, lamps, mist, Kick, Eye } from './arena.js';
+import { board, lamps, mist, sweep, Kick, Eye } from './arena.js';
 import { Shards, shardsOf } from './breakage.js';
 import { Duel, Mess } from './duel.js';
 import { bannerSvg, guestsAt } from './battlefield.js';
 import { vistaSvg, AWAY } from './road.js';
-import { sfx } from './sfx.js';
+import { sfx, readyFight } from './sfx.js';
 
 const T = 1.32, TAU = Math.PI * 2, C = (r, g, b) => new Color(r, g, b), V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, pick = (l) => l[Math.floor(Math.random() * l.length)];
 
@@ -88,7 +88,7 @@ const quarried = () => (rubble ? Promise.resolve(rubble) : Promise.all([...'prnb
 let gl = null, owner = null;
 function hall() {
   if (gl) return gl;
-  const r = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' }); r.toneMapping = NoToneMapping; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap;
+  const r = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' }); r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap;
   const eye = new Eye(r); eye.level = 1; r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; }); return (gl = { r, eye });
 }
 const picture = (markup, w, t, soft = 0) => new Promise((ok) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = t; const g = c.getContext('2d'); if (soft) { const q = document.createElement('canvas'); q.width = w / soft; q.height = t / soft; q.getContext('2d').drawImage(im, 0, 0, q.width, q.height); g.imageSmoothingQuality = 'high'; g.drawImage(q, 0, 0, w, t); const d = g.createLinearGradient(0, 0, 0, t); d.addColorStop(0, '#000'); d.addColorStop(0.3, 'rgba(0,0,0,.25)'); d.addColorStop(0.7, 'rgba(0,0,0,0)'); d.addColorStop(1, 'rgba(0,0,0,.7)'); g.fillStyle = d; g.fillRect(0, 0, w, t); } else g.drawImage(im, 0, 0, w, t); const x = new CanvasTexture(c); x.colorSpace = SRGBColorSpace; ok(x); }; im.onerror = () => ok(null); im.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`; });
@@ -98,7 +98,7 @@ const svg = (body, box, w, t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBo
 export class StoneField {
   constructor(box, { road, foe, tall = false, rows = 3, cols = 4, apart = false, siege = false }) {
     Object.assign(this, { box, foe, tall, rows, cols, line: 0, at: 0, t: 0, units: [], broken: [], order: 'hold', beat: 0, dead: false, last: 0, slowFrames: 0, apart: apart ? 1 : 0, trash: [], loudTill: 0, real: 0, sil: 0, timers: [], fallen: { 1: 0, '-1': 0 } });
-    const { r, eye } = this.kit = hall(); this.r = r; this.eye = this.lens = eye; this.cv = r.domElement; this.cv.className = 'war-field'; this.cv.setAttribute('aria-hidden', 'true'); box.append(this.cv);
+    readyFight(); const { r, eye } = this.kit = hall(); this.r = r; this.eye = this.lens = eye; this.cv = r.domElement; this.cv.className = 'war-field'; this.cv.setAttribute('aria-hidden', 'true'); box.append(this.cv);
     const L = this.L = LANDS[foe], s = this.scene = new Scene(), haze = this.haze = L.haze.clone().multiplyScalar(1.1).lerp(C(0.034, 0.038, 0.047), 0.6); s.fog = new Fog(haze, 7, 17); this.cam = new PerspectiveCamera(34, 1, 0.1, 60); this.sky = mist({ low: `#${haze.clone().multiplyScalar(2.3).getHexString()}`, warm: `#${L.hot.clone().multiplyScalar(0.16).getHexString()}` });
     this.lamps = lamps({ reach: tall ? 5.4 : 4.6, map: tall ? 1536 : 1024 }); this.lamps.key.intensity = 3.3; const dull = L.hi.clone(), top = Math.max(dull.r, dull.g, dull.b); dull.multiplyScalar(0.3 / top); this.floor = board({ light: '#c9c1ae', dark: `#${dull.getHexString()}`, sq: 1.2 }); this.floor.u.fade.value.copy(haze); s.add(this.sky, this.lamps, this.floor);
     this.f = { 1: flesh('w'), '-1': flesh('b', L) }; this.kick = new Kick(); this.mess = new Mess(s, { kick: this.kick, small: !tall, tone: L, say: (n, k) => { if (this.t < this.loudTill && !this.dead) sfx(n, k * (tall ? 0.8 : 0.6)); } });
@@ -110,7 +110,7 @@ export class StoneField {
       if (this.dead) return; this.people();
       if (far) { const g = new CylinderGeometry(24, 24, 26, 40, 1, true, Math.PI * 0.5, Math.PI); this.trash.push(far, g); const m = this.far = new Mesh(g, new MeshBasicMaterial({ map: far, color: haze.clone().multiplyScalar(4.4), side: DoubleSide, fog: false, transparent: true, opacity: 0.75, depthWrite: false })); m.position.set(0, 10.6, 0); m.scale.x = -1; m.renderOrder = -9; s.add(m); }
       for (const [side, map] of [[1, mine], [-1, theirs]]) if (map) for (const [row, col] of [[0.4, 1.3], [rows - 1, 2.4]]) { const g = new PlaneGeometry(0.86, 1.12, 8, 1); g.translate(0.4, 1.25, 0); const m = new Mesh(g, new MeshLambertMaterial({ map, transparent: true, alphaTest: 0.35, side: DoubleSide, color: '#9a948a' })); m.castShadow = true; s.add(m); this.trash.push(map, g); this.flags.push({ m, side, row, col, base: g.attributes.position.array.slice() }); }
-    }).catch((e) => console.warn('battle', e.message)).then(() => { this.ready = true; });
+    }).catch((e) => console.warn('battle', e.message)).then(() => { this.ready = true; this.scene.userData.built = false; });
     owner = this; this.go = (now) => this.frame(now); requestAnimationFrame(this.go);
   }
   /** The ranks, and the ones who fight in front of them. */
@@ -134,13 +134,13 @@ export class StoneField {
 
   /** One of the ranks breaks. */
   smash(q, push = 1) {
-    if (!q.on || this.dead || q.x == null) return; q.on = false; const z = this.spot(q).z + q.dz, c = q.side > 0 ? 'w' : 'b', at = V(q.x, 0, z), d = V(-q.side, 0, rnd(-0.3, 0.5)); this.mess.dust.burst(at.clone().setY(0.35), d, 4, 0.24, 1.2); this.mess.grit[c].burst(at.clone().setY(0.7), d, 9, 2.6, 0.04); this.mess.say(Math.random() < 0.5 ? 'crack' : 'shatter', 0.3);
-    if (rubble && this.broken.length < (this.eye.level > 1 ? 3 : 7)) { const p = puppet('p'); p.root.position.copy(at); p.root.rotation.y = q.side > 0 ? 0 : Math.PI; p.root.updateMatrixWorld(true); const s = new Shards(rubble.p, this.f[q.side]); s.burst(p, d, push); this.scene.add(s.root); this.broken.push({ s, t: 0, life: 4.5 }); }
+    if (!q.on || this.dead || q.x == null) return; q.on = false; const z = this.spot(q).z + q.dz, c = q.side > 0 ? 'w' : 'b', at = V(q.x, 0, z), d = V(-q.side, 0, rnd(-0.3, 0.5)); this.mess.dust.burst(at.clone().setY(0.35), d, 2, 0.2, 1.1); this.mess.grit[c].burst(at.clone().setY(0.7), d, 5, 2.6, 0.045); this.mess.say(['cut', 'crush', 'stab'][Math.floor(rnd(0, 3))], 0.24); this.later(0.07, () => this.mess.say('split', 0.24)); this.later(0.5, () => this.mess.say(Math.random() < 0.5 ? 'land' : 'bits', 0.22));
+    if (rubble && this.broken.length < (this.eye.level > 1 ? 3 : 7)) { const p = puppet('p'); p.root.position.copy(at); p.root.rotation.y = q.side > 0 ? 0 : Math.PI; p.root.updateMatrixWorld(true); const s = new Shards(rubble.p, this.f[q.side], { least: 0.17 }); s.burst(p, d, push); this.scene.add(s.root); this.broken.push({ s, t: 0, life: 4.5 }); }
   }
   /** A tower comes down in big blocks. */
   topple(w) {
     if (!w.on || this.dead) return; w.on = false; w.m.visible = false; const at = w.m.position; if (rubble) for (const [dx, k] of [[0, w.k], [0.5, w.k * 0.72]]) { const p = puppet('r'); p.root.position.copy(at).multiplyScalar(1 / k).setX((at.x + dx) / k); p.root.updateMatrixWorld(true); const s = new Shards(rubble.r, this.f[-1]); s.root.scale.setScalar(k); s.burst(p, V(-0.4, 0, 0.7), 0.7); this.scene.add(s.root); this.broken.push({ s, t: 0, life: 7, slow: 1 / Math.sqrt(k) }); }
-    this.mess.dust.burst(at.clone().setZ(at.z + 0.8).setY(0.4), V(0, 0.4, 0.6), 16, 1, 2.4); this.mess.grit.b.burst(at.clone().setY(w.k), V(-0.3, 0.3, 0.8), 24, 3, 0.09); this.kick.hit(V(0, -1, 0), 1.6); sfx('slam', 0.9); sfx('crack', 0.8);
+    this.mess.dust.burst(at.clone().setZ(at.z + 0.8).setY(0.4), V(0, 0.4, 0.6), 9, 0.9, 2.2); this.mess.grit.b.burst(at.clone().setY(w.k), V(-0.3, 0.3, 0.8), 24, 3, 0.09); this.kick.hit(V(0, -1, 0), 1.6); sfx('split', 0.9); sfx('burst', 0.7); this.later(0.45, () => sfx('land', 0.9)); this.later(0.75, () => sfx('land', 0.6)); this.later(1.0, () => sfx('bits', 0.5));
   }
   fall(side, n) { const live = this.units.filter((q) => q.side === side && q.on && !q.lead).sort((a, b) => a.col - b.col + rnd(-0.6, 0.6)); live.slice(0, Math.min(n, live.length - 2)).forEach((q, i) => this.later(0.05 + i * 0.13 + rnd(0, 0.06), () => this.smash(q))); }
 
@@ -150,7 +150,7 @@ export class StoneField {
   }
   next(d, side) { if (this.dead || this.order === 'broken' || !d.men[side].dead) return; const l = side > 0 ? MINE : this.best; d.k[side] += this.duels.length; d.enter(side, l[d.k[side] % l.length], 1.9); d.next = d.T + 1; }
   clash(side, line, n = 2) {
-    this.line = line; if (!this.duels.length) return; this.loud(3.2); for (const q of this.units) if (q.side === side && q.on) q.lunge = 1 + rnd(0, 0.2) + q.col * 0.05; sfx('drum', 0.9); this.later(0.24, () => { this.mess.dust.burst(V(this.at * 0.9, 0.05, -1.6), V(-side * 0, 0.4, 0), 8, 0.4, 1.4); this.fall(-side, n); sfx('crack', 0.5); });
+    this.line = line; if (!this.duels.length) return; this.loud(3.2); for (const q of this.units) if (q.side === side && q.on) q.lunge = 1 + rnd(0, 0.2) + q.col * 0.05; sfx('drum', 0.9); this.later(0.24, () => { this.mess.dust.burst(V(this.at * 0.9, 0.05, -1.6), V(0, 0.4, 0), 4, 0.35, 1.3); this.fall(-side, n); sfx('clang', 0.5); this.later(0.09, () => sfx('clunk', 0.5)); });
     const free = this.duels.filter((d) => !d.won); if (free.length) { this.strike(free[0], side); if (n > 2 && free[1]) this.later(0.35, () => this.strike(free[1], side)); }
   }
   /** It's over: the line breaks from the front to the back, and who's left runs. */
@@ -193,6 +193,6 @@ export class StoneField {
     const dist = E.distanceTo(L); c.position.copy(E); c.up.set(0, 1, 0); c.lookAt(L); if (roll) c.rotateZ((roll * Math.PI) / 180); c.fov = fov * this.kick.apply(c, real, dist, this.th || 500); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.scene.fog.near = dist + 0.6; this.scene.fog.far = dist + (this.tall ? 10 : 11); this.eye.focus = dist; this.eye.open = this.tall ? 0.8 : 0; if (this.far) this.far.position.x = x;
   }
   draw() { if (owner !== this) return; this.eye.draw(this.scene, this.cam); this.drawn = true; }
-  stop() { if (this.dead) return; this.dead = true; if (owner === this) { owner = null; this.cv.remove(); } this.lamps.key.shadow.map?.dispose(); this.trash.forEach((x) => x.dispose()); for (const d of this.duels) d.dispose(); for (const q of this.broken) q.s.dispose(); this.mess.dispose(); for (const k of [1, -1]) { if (this.im) this.im[k].dispose(); this.f[k].dispose(); } if (this.up) { this.up.dispose(); this.boss.dispose(); } this.floor.geometry.dispose(); this.floor.material.dispose(); }
+  stop() { if (this.dead) return; this.dead = true; if (owner === this) { owner = null; this.cv.remove(); } this.lamps.key.shadow.map?.dispose(); this.trash.forEach((x) => x.dispose()); for (const d of this.duels) d.dispose(); for (const q of this.broken) q.s.dispose(); this.mess.dispose(); for (const k of [1, -1]) { if (this.im) this.im[k].dispose(); this.f[k].dispose(); } if (this.up) { this.up.dispose(); this.boss.dispose(); } this.floor.geometry.dispose(); this.floor.material.dispose(); sweep(this.scene); }
 }
 export const lands = Object.keys(LANDS);

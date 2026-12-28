@@ -52,7 +52,7 @@ body[data-screen="train"][data-sub=""] #train { padding-top: 0; }
 @keyframes slot { from { fill-opacity: .12; } to { fill-opacity: .48; } }
 .land { transform-box: fill-box; transform-origin: 50% 50%; animation: land .34s cubic-bezier(.3, 0, .2, 1); }
 @keyframes land { from { transform: translateY(-12px) scale(1.16); opacity: 0; } }
-.map-marker { position: absolute; z-index: 2; transform: translate(-50%, -91%); transition: left .34s ease-in-out, top .34s ease-in-out, width .34s; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .45)); }
+.map-marker { position: absolute; z-index: 2; transform: translate(-50%, -91%); will-change: transform; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .45)); }
 .map-marker svg { display: block; width: 100%; }
 .map-marker svg { transform-origin: 50% 94%; }
 .map-marker.hop svg { animation: stride .4s ease-in-out; }

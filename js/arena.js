@@ -36,11 +36,22 @@ export class Grit {
   step(dt) { this.p.forEach((q, i) => { q.t += dt; if (q.t > q.life) q.s *= 0.8; q.v.y -= 9.8 * dt; q.at.addScaledVector(q.v, dt); if (q.at.y < q.s * 0.4 && q.v.y < 0) { q.at.y = q.s * 0.4; q.v.y *= -0.32; q.v.x *= 0.6; q.v.z *= 0.6; q.w.multiplyScalar(0.5); } q.e.x += q.w.x * dt; q.e.y += q.w.y * dt; q.e.z += q.w.z * dt; this.o.setMatrixAt(i, this.m.compose(q.at, this.q.setFromEuler(q.e), this.sc.setScalar(q.s))); }); this.o.instanceMatrix.needsUpdate = true; }
 }
 export class Sparks {
-  constructor(n = 70, tint = '#ffb35c') { this.n = n; this.i = 0; this.p = Array.from({ length: n }, () => ({ t: 9, life: 1, at: V(), v: V() })); const g = this.g = new BufferGeometry(), idx = []; for (let i = 0; i < n; i++) idx.push(i * 3, i * 3 + 1, i * 3 + 2); g.setIndex(idx); g.setAttribute('position', new BufferAttribute(new Float32Array(n * 9), 3)); g.setAttribute('a', new BufferAttribute(new Float32Array(n * 3), 1)); this.obj = new Mesh(g, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { tint: { value: new Color(tint) } }, vertexShader: 'attribute float a; varying float w; void main(){ w = a; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: `uniform vec3 tint; varying float w; void main(){ gl_FragColor = vec4(mix(tint, vec3(1.), w * .6) * w * 1.6, w);
+  constructor(n = 70, tint = '#ffb35c') { this.n = n; this.i = 0; this.p = Array.from({ length: n }, () => ({ t: 9, life: 1, at: V(), v: V() })); const g = this.g = new BufferGeometry(), idx = []; for (let i = 0; i < n; i++) idx.push(i * 3, i * 3 + 1, i * 3 + 2); g.setIndex(idx); g.setAttribute('position', new BufferAttribute(new Float32Array(n * 9), 3)); g.setAttribute('a', new BufferAttribute(new Float32Array(n * 3), 1)); this.tint = new Color(tint); this.obj = new Mesh(g, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { tint: { value: new Color(tint) } }, vertexShader: 'attribute float a; varying float w; void main(){ w = a; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: `uniform vec3 tint; varying float w; void main(){ gl_FragColor = vec4(mix(tint, vec3(1.), w * .6) * w * 1.6, w);
 #include <colorspace_fragment>
  }` })); this.obj.frustumCulled = false; }
   burst(at, dir, n = 18, pow = 5) { for (let i = 0; i < n; i++) { const q = this.p[this.i = (this.i + 1) % this.n]; q.at.copy(at); q.v.copy(dir).multiplyScalar(pow * rnd(0.3, 1.2)).add(V(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1)).multiplyScalar(pow * 0.45)); q.t = 0; q.life = rnd(0.12, 0.4); } }
+  /** Drawn in: from all around, into this. */
+  draw(at, n = 2, far = 0.9) { for (let i = 0; i < n; i++) { const q = this.p[this.i = (this.i + 1) % this.n], a = rnd(0, 6.28), v = V(Math.cos(a), rnd(-0.6, 0.9), Math.sin(a)); q.at.copy(at).addScaledVector(v, far); q.life = rnd(0.2, 0.32); q.v.copy(v).multiplyScalar(-far * 1.5 / q.life); q.v.y += 0.8; q.t = 0; } }
   step(dt, cam) { const P = this.g.attributes.position.array, A = this.g.attributes.a.array, side = V(), look = V(); this.p.forEach((q, i) => { q.t += dt; const on = q.t < q.life, k = on ? 1 - q.t / q.life : 0; q.v.y -= 7 * dt; q.v.multiplyScalar(Math.exp(-2.4 * dt)); q.at.addScaledVector(q.v, dt); side.copy(q.v).cross(look.copy(cam.position).sub(q.at)).normalize().multiplyScalar(0.0065 * k); const b = q.at.clone().addScaledVector(q.v, -0.035 * k); P.set([q.at.x + side.x, q.at.y + side.y, q.at.z + side.z, q.at.x - side.x, q.at.y - side.y, q.at.z - side.z, b.x, b.y, b.z], i * 9); A.set([k, k, 0], i * 3); }); this.g.attributes.position.needsUpdate = this.g.attributes.a.needsUpdate = true; }
+}
+/** Something bursts: for two or three pictures it's white, then it has a colour, and then it's torn to shreds. */
+export class Flare {
+  constructor(n = 3) { this.obj = new Group(); this.i = 0; this.l = Array.from({ length: n }, () => { const m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { t: { value: 0 }, tint: { value: new Color() }, k: { value: 0 }, spiky: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 v; uniform float t, k, spiky; uniform vec3 tint; ${NOISE} void main(){ float d = length(v), a = atan(v.y, v.x), n = n2(vec2(a * 3.2 + k * 9., d * 3. - t * 3.)) * .6 + n2(vec2(a * 9., d * 7. - t * 5.)) * .4, rays = pow(n2(vec2(a * 7. + k * 31., 2.)), 2.) * spiky;
+        float r = .28 + .6 * (1. - pow(1. - t, 4.)) + rays * .5, body = smoothstep(r, r * .35, d + (n - .5) * .5), eat = smoothstep(t * 1.15 - .1, t * 1.15 + .22, n); float core = smoothstep(.34, .02, d) * smoothstep(.20, .0, t); vec3 c = mix(tint * .55, tint * 1.6, smoothstep(.5, .1, d)) * body * eat * (1. - t) + vec3(1.6, 1.55, 1.45) * core; gl_FragColor = vec4(c * smoothstep(1., .8, d), 1.);
+#include <colorspace_fragment>
+ }` })); m.visible = false; m.frustumCulled = false; this.obj.add(m); return { m, t: 9, d: 1 }; }); }
+  go(at, tint = '#ff8a3c', size = 1, d = 0.34, spiky = 0) { const q = this.l[this.i = (this.i + 1) % this.l.length], u = q.m.material.uniforms; q.m.position.copy(at); q.m.scale.setScalar(size); q.t = 0; q.d = d; q.m.visible = true; u.tint.value.set(tint); u.k.value = dice(); u.spiky.value = spiky; u.t.value = 0; }
+  step(dt, cam) { for (const q of this.l) { if (!q.m.visible) continue; q.t += dt; const u = q.t / q.d; q.m.visible = u < 1; q.m.quaternion.copy(cam.quaternion); q.m.material.uniforms.t.value = Math.min(1, u); } }
 }
 /** The smear of a fast weapon: a flat, dry brush stroke, not a glow. */
 export class Smear {
@@ -60,9 +71,9 @@ export class Rings {
 }
 /** The camera takes the blow: pushed along it by a few pixels, gone in six frames, with one frame of closer lens. */
 export class Kick {
-  constructor() { this.v = V(); this.t = 9; this.k = 0; this.punch = 0; }
+  constructor() { this.v = V(); this.t = 9; this.k = 0; this.punch = 0; this.tremor = 0; this.T = 0; }
   hit(dir, k = 1) { this.v.copy(dir).normalize(); this.k = k; this.t = 0; this.punch = 2; }
-  apply(cam, dt, dist, h) { this.t += dt; const u = this.t / 0.2; if (u < 1) { const px = 7 * this.k * (1 - u) * Math.cos(u * 9), world = (px / h) * 2 * Math.tan((cam.fov * Math.PI) / 360) * dist; cam.position.addScaledVector(this.v, world); } const f = this.punch > 0 ? 0.965 : 1; if (this.punch > 0) this.punch--; return f; }
+  apply(cam, dt, dist, h) { this.t += dt; const u = this.t / 0.2; if (u < 1) { const px = 7 * this.k * (1 - u) * Math.cos(u * 9), world = (px / h) * 2 * Math.tan((cam.fov * Math.PI) / 360) * dist; cam.position.addScaledVector(this.v, world); } if (this.tremor > 0.01) { this.T += dt; const s = ((5.5 * this.tremor) / h) * 2 * Math.tan((cam.fov * Math.PI) / 360) * dist, T = this.T * 60; cam.position.x += s * Math.sin(T * 1.31) * Math.cos(T * 0.47); cam.position.y += s * 0.8 * Math.sin(T * 1.73 + 1); } const f = this.punch > 0 ? 0.965 : 1; if (this.punch > 0) this.punch--; return f; }
 }
 /** Cold mist far behind them, so that dark stone still has an outline. */
 export function mist({ low = '#565e6a', high = '#14161a', warm = '#6a5542' } = {}) {
@@ -92,6 +103,8 @@ export class Beam {
   go(a, b, wide = 0.4, d = 0.5) { this.a = a.clone(); this.b = b.clone(); this.wide = wide; this.d = d; this.life = d; }
   step(dt, cam) { this.life -= dt; const on = this.life > 0; this.obj.visible = on; if (!on) return; this.u.t.value += dt; const u = 1 - this.life / this.d; this.u.k.value = Math.min(1, u * 14) * (1 - u) ** 0.8; const x = this.b.clone().sub(this.a), z = cam.position.clone().sub(this.a), y = z.cross(x).normalize().multiplyScalar(this.wide * (1 + 0.5 * u)), n = x.clone().cross(y).normalize(); this.obj.matrixAutoUpdate = false; this.obj.matrix.makeBasis(x, y, n).setPosition(this.a); }
 }
+/** The film is over: its shapes leave the graphics chip. A shape that comes back is simply sent there again. */
+export const sweep = (scene) => scene.traverse((x) => x.geometry?.dispose());
 /** The eye that watches: sharp on the fight, soft behind it, a colour fringe and one stark frame when it hits. level 0 all, 1 no soft focus, 2 straight to the screen. */
 export class Eye {
   constructor(r) {
@@ -104,10 +117,21 @@ export class Eye {
         if (stark > .5) { float near_ = smoothstep(focus + 1.9, focus + 1.2, zz(v)); c = mix(vec3(.80, .77, .70), vec3(.006), near_); } c += white * vec3(1., .95, .86); vec2 q = e * vec2(min(1., asp * 1.3), 1.); c *= 1. - .72 * smoothstep(.26, .86, length(q)); c = max(c, 0.); c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (fract(sin(dot(gl_FragCoord.xy + time * 61., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .022; gl_FragColor = vec4(c, 1.); }`, { t: { value: this.full.texture }, soft: { value: this.a.texture }, deep: { value: 1 }, fringe: { value: 0 }, stark: { value: 0 }, white: { value: 0 }, dim: { value: 0 }, time: { value: 0 }, asp: { value: 1 } });
   }
   size(w, h) { const p = this.r.getPixelRatio(), W = Math.max(8, Math.round(w * p)), H = Math.max(8, Math.round(h * p)), k = 3; this.W = W; this.H = H; this.full.samples = this.level > 1 ? 0 : 4; this.full.setSize(W, H); this.a.setSize(Math.ceil(W / k), Math.ceil(H / k)); this.b.setSize(Math.ceil(W / k), Math.ceil(H / k)); }
+  /** Every material built before the first picture, the ones still hidden too: built halfway through a fight, they make it stutter. */
+  ready(scene, cam) {
+    const r = this.r, build = (sc, c, to) => { r.setRenderTarget(to); r.compile(sc, c); }; build(scene, cam, this.level > 1 ? null : this.full); if (this.level > 1) return;
+    for (const [m, to] of [[this.mDown, this.a], [this.mBlur, this.b], [this.mLast, null]]) { this.quad.material = m; build(this.sc, this.cam, to); }
+  }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   draw(scene, cam) {
+    if (!scene.userData.built) { scene.userData.built = true; this.ready(scene, cam); }
     const r = this.r; if (this.level > 1) { r.setRenderTarget(null); r.render(scene, cam); return; } const deep = this.level < 1 && this.open > 0.01; r.setRenderTarget(this.full); r.clear(); r.render(scene, cam); this.u.near.value = cam.near; this.u.far.value = cam.far; this.u.focus.value = this.focus; this.u.open.value = this.open;
     if (deep) { this.pass(this.mDown, this.a); const m = this.mBlur.uniforms; m.t.value = this.a.texture; m.px.value.set(1.15 / this.a.width, 0); this.pass(this.mBlur, this.b); m.t.value = this.b.texture; m.px.value.set(0, 1.15 / this.a.height); this.pass(this.mBlur, this.a); }
     const u = this.mLast.uniforms; u.deep.value = deep ? 1 : 0; for (const k of ['fringe', 'stark', 'white', 'dim']) u[k].value = this[k]; u.asp.value = this.W / this.H; u.time.value = (u.time.value + 0.013) % 1; this.pass(this.mLast, null);
   }
 }
+
+/** How often this screen shows a new picture: 60, 90, 120 times a second. A fight takes steps of exactly that length, so nothing judders. */
+let beats = [], pace = 1 / 60;
+export function beat(ms) { if (ms > 4 && ms < 40) { beats.push(ms); if (beats.length > 40) { const m = beats.slice().sort((a, b) => a - b)[14]; beats = []; pace = m < 7.6 ? 1 / 144 : m < 9.7 ? 1 / 120 : m < 13.4 ? 1 / 90 : 1 / 60; } } }
+export const stride = () => pace;

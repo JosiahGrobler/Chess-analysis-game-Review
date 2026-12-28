@@ -1,0 +1,106 @@
+// A blade that goes through. Where it went, he comes apart: one slab slides off the other along the very cut, tips over the edge and falls.
+// Nothing is worked out beforehand. Every slab is the whole man, drawn only on his own side of the cuts, so the faces fit to the last grain.
+import { Vector3, Quaternion, Matrix4, Plane, Group, Mesh, SkinnedMesh, BufferGeometry, BufferAttribute } from '../vendor/three.js';
+import { BONES } from './warriors.js';
+import { Body } from './solid.js';
+import { dice } from './arena.js';
+
+const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), m = new Matrix4(), a = V(), b = V(), q = new Quaternion();
+export const MOST = 3; // cuts in one man
+const TORSO = new Set(['base', 'hip', 'spine', 'chest', 'head'].map((k) => BONES.indexOf(k))), RIM = 44;
+/** Every point of him where it is at this moment, in the world. */
+function stand(w) {
+  const g = w.body.geometry, p = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, sk = w.body.skeleton, M = sk.bones.map((o, i) => new Matrix4().multiplyMatrices(o.matrixWorld, sk.boneInverses[i])), out = new Float32Array(p.count * 3), v = V(), u = V();
+  for (let i = 0; i < p.count; i++) { const k = W.getX(i), A = M[I.getX(i)]; v.fromBufferAttribute(p, i); if (k > 0.999) v.applyMatrix4(A); else { u.copy(v).applyMatrix4(M[I.getY(i)]).multiplyScalar(1 - k); v.applyMatrix4(A).multiplyScalar(k).add(u); } out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; } return out;
+}
+/** The face of a cut: the outline of his body where the plane goes through, filled with raw stone. */
+function face(w, P, c) {
+  const g = w.body.geometry, X = g.index ? g.index.array : null, n = X ? X.length : P.length / 3, I = g.attributes.skinIndex, h = (i) => P[i * 3] * c.n.x + P[i * 3 + 1] * c.n.y + P[i * 3 + 2] * c.n.z - c.d, ax = V(Math.abs(c.n.x) < 0.8 ? 1 : 0, Math.abs(c.n.x) < 0.8 ? 0 : 1, 0).cross(c.n).normalize(), ay = V().crossVectors(c.n, ax), pts = [];
+  for (let t = 0; t < n; t += 3) { const i = X ? [X[t], X[t + 1], X[t + 2]] : [t, t + 1, t + 2]; if (!TORSO.has(I.getX(i[0]))) continue; const d = i.map(h); for (let k = 0; k < 3; k++) { const x = d[k], y = d[(k + 1) % 3]; if ((x >= 0) === (y >= 0)) continue; const u = x / (x - y), A = i[k] * 3, B = i[(k + 1) % 3] * 3; pts.push(V(P[A] + (P[B] - P[A]) * u, P[A + 1] + (P[B + 1] - P[A + 1]) * u, P[A + 2] + (P[B + 2] - P[A + 2]) * u)); } }
+  if (pts.length < 8) return null;
+  if (Math.abs(c.n.y) < 0.45) { // from top to bottom: row by row, so that neck and waist stay narrow
+    const up = V(0, 1, 0).addScaledVector(c.n, -c.n.y).normalize(), sd = V().crossVectors(up, c.n), Q = pts.map((p) => [p.dot(up), p.dot(sd)]), y0 = Math.min(...Q.map((q) => q[0])), y1 = Math.max(...Q.map((q) => q[0])), H = 46, lo = Array(H).fill(9), hi = Array(H).fill(-9), pos = [], nor = [], idx = []; for (const [y, x] of Q) { const k = Math.min(H - 1, Math.floor(((y - y0) / (y1 - y0)) * H)); lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x); } for (let k = 1; k < H; k++) if (hi[k] < lo[k]) { lo[k] = lo[k - 1]; hi[k] = hi[k - 1]; }
+    for (let k = 0; k < H; k++) { const y = y0 + ((k + 0.5) / H) * (y1 - y0); for (const x of [lo[k], hi[k]]) { pos.push(up.x * y + sd.x * x + c.n.x * c.d, up.y * y + sd.y * x + c.n.y * c.d, up.z * y + sd.z * x + c.n.z * c.d); nor.push(c.n.x, c.n.y, c.n.z); } if (k) { const i = k * 2; idx.push(i - 2, i - 1, i, i - 1, i + 1, i); } } return plate(pos, nor, idx);
+  }
+  let lx = 1e9, hx = -1e9, ly = 1e9, hy = -1e9; const flat = pts.map((p) => { const q = [p.dot(ax), p.dot(ay)]; lx = Math.min(lx, q[0]); hx = Math.max(hx, q[0]); ly = Math.min(ly, q[1]); hy = Math.max(hy, q[1]); return q; }), ox = (lx + hx) / 2, oy = (ly + hy) / 2, R = new Float32Array(RIM); for (const [x, y] of flat) { const r = Math.hypot(x - ox, y - oy), k = Math.floor(((Math.atan2(y - oy, x - ox) / 6.2832 + 1) % 1) * RIM) % RIM; R[k] = Math.max(R[k], r); }
+  for (let k = 0; k < RIM; k++) if (!R[k]) { let i = 1, j = 1; while (i < RIM && !R[(k + i) % RIM]) i++; while (j < RIM && !R[(k - j + RIM) % RIM]) j++; R[k] = Math.min(R[(k + i) % RIM], R[(k - j + RIM) % RIM]); }
+  const pos = [], nor = [], idx = [], at = (r, k) => { const t = ((k + 0.5) / RIM) * 6.2832, x = ox + Math.cos(t) * r, y = oy + Math.sin(t) * r; pos.push(ax.x * x + ay.x * y + c.n.x * c.d, ax.y * x + ay.y * y + c.n.y * c.d, ax.z * x + ay.z * y + c.n.z * c.d); nor.push(c.n.x, c.n.y, c.n.z); }; at(0, 0); for (let k = 0; k < RIM; k++) at(R[k] * 0.985, k); for (let k = 0; k < RIM; k++) idx.push(0, 1 + k, 1 + ((k + 1) % RIM));
+  return plate(pos, nor, idx);
+}
+function plate(pos, nor, idx) { const g = new BufferGeometry(), n = pos.length / 3, f = (a) => new BufferAttribute(new Float32Array(a), 3), one = (v) => new BufferAttribute(new Float32Array(n).fill(v), 1); g.setAttribute('position', f(pos)); g.setAttribute('normal', f(nor)); g.setAttribute('rest', f(pos)); g.setAttribute('mat', one(7)); g.setAttribute('occ', one(0)); g.setAttribute('worn', one(0)); g.setIndex(idx); return g; }
+
+/** The wounds a blade left in one man, kept in the breast that carries them: they turn and lean with him. */
+export class Wounds {
+  constructor(w, u) { this.w = w; this.u = u; this.list = []; this.home = null; }
+  frame() { const c = this.w.bones.chest; c.updateWorldMatrix(true, false); if (!this.home) this.home = this.w.body.skeleton.boneInverses[BONES.indexOf('chest')].clone().invert(); return m.copy(c.matrixWorld).multiply(a4.copy(this.home).invert()); } // from where the stone was carved to where it is now
+  /** at: where it bit; along: the way the blade lies; dir: the way it moves (all in the world). tilt: at least this steep, or nothing would ever slide off. high: how high up on him, 0..1. */
+  add(at, along, dir, { tilt = 0.5, high = null, steep = false, turn = null, reach = 0.34, fall = null } = {}) {
+    if (this.list.length >= MOST) return null; const top = this.w.build.top, n = turn ? turn.clone() : V().crossVectors(along, dir); if (n.lengthSq() < 1e-4) n.set(0, 1, 0); n.normalize(); if (n.y < 0) n.negate();
+    if (!steep && !turn) { const flat = V(n.x, 0, n.z).multiplyScalar(fall ? 0.45 : 1); if (fall) flat.addScaledVector(fall, 1); if (flat.lengthSq() < 1e-3) flat.copy(dir).setY(0); if (flat.lengthSq() < 1e-3) flat.set(1, 0, 0); flat.normalize(); const s = clamp(Math.sqrt(1 - n.y * n.y), Math.sin(tilt), Math.sin(0.66)); n.copy(flat).multiplyScalar(s).setY(Math.sqrt(1 - s * s)); }
+    const F = this.frame(), inv = m2.copy(F).invert(), p = at.clone().applyMatrix4(inv), N = n.clone().transformDirection(inv).normalize(); const R = Math.hypot(p.x, p.z), most = this.w.build.R * 0.62; if (R > most) { p.x *= most / R; p.z *= most / R; } // on his skin, not on the blade's
+    let mid = high !== null && turn ? high * top : p.y; if (turn) { p.x *= 0.6; p.z *= 0.6; p.y = mid - (N.x * p.x + N.z * p.z) / (Math.abs(N.y) < 0.2 ? 1e9 : N.y); } if (!steep && !turn) { mid = high !== null ? high * top : clamp(p.y + (N.x * p.x + N.z * p.z) / N.y, top * 0.4, top * 0.74); for (let go = 0; go < 4; go++) for (const o of this.list) if (!o.steep && Math.abs(mid - o.mid) < 0.17 * top) mid = o.mid + (mid >= o.mid && o.mid < 0.6 * top ? 1 : -1) * 0.18 * top; p.y = mid - (N.x * p.x + N.z * p.z) / N.y; } // how high it goes through the middle of him; two cuts never fall on the same spot
+    const i = this.list.length, c = { n: N, p, mid, d: N.dot(p), steep: Math.abs(N.y) < 0.45, way: turn ? n.clone() : null }; this.list.push(c); this.u.gash.value[i].set(N.x, N.y, N.z, c.d); this.u.gashAt.value[i].set(p.x, p.y, p.z, reach * top * 0.5); return c;
+  }
+  /** He has turned and bent since: set the cuts straight again, so that what's above them can slide. */
+  settle() { const F = this.frame().clone(), inv = F.clone().invert(); this.list.forEach((c, i) => { if (c.way) { c.n.copy(c.way).transformDirection(inv).normalize(); c.d = c.n.y * c.mid; this.u.gash.value[i].set(c.n.x, c.n.y, c.n.z, c.d); return; } if (c.steep) return; const n = c.n.clone().transformDirection(F), h = V(n.x, 0, n.z), l = h.length(), s = clamp(l, Math.sin(0.5), Math.sin(0.66)); if (l < 0.05) h.set(1, 0, 0); else h.divideScalar(l); n.copy(h).multiplyScalar(s).setY(Math.sqrt(1 - s * s)); c.n.copy(n).transformDirection(inv).normalize(); const o = V(0, c.mid, 0); c.d = c.n.dot(o); this.u.gash.value[i].set(c.n.x, c.n.y, c.n.z, c.d); }); }
+  /** The cuts run right round him: that's the moment he knows. */
+  open(k) { this.list.forEach((c, i) => { this.u.gashAt.value[i].w = Math.max(this.u.gashAt.value[i].w, k * 2.6); }); }
+  /** The same planes, where they are in the world now. */
+  planes() { const F = this.frame().clone(); return this.list.map((c) => { const n = c.n.clone().transformDirection(F).normalize(), p = c.p.clone().applyMatrix4(F); return { n, d: n.dot(p), p, mid: c.mid, steep: Math.abs(n.y) < 0.45 }; }); }
+  clear() { this.list = []; for (const g of this.u.gashAt.value) g.w = 0; }
+}
+const a4 = new Matrix4(), m2 = new Matrix4();
+
+class Slab {
+  constructor(set, mats) {
+    this.at = { value: V() }; this.planes = Array.from({ length: MOST }, () => new Plane(V(0, 1, 0), 99)); const k = mats.slab(this.planes, this.at), g = set.w.body; this.set = set; this.root = new Group(); this.body = new SkinnedMesh(g.geometry, k.skin); this.ink = new SkinnedMesh(g.geometry, k.ink); for (const x of [this.body, this.ink]) { x.bindMode = 'detached'; x.bind(g.skeleton, new Matrix4()); x.frustumCulled = false; this.root.add(x); } this.body.castShadow = this.body.receiveShadow = true; this.ink.renderOrder = -1;
+    this.faces = Array.from({ length: MOST }, () => { const planes = Array.from({ length: MOST }, () => new Plane(V(0, 1, 0), 99)), f = new Mesh(plate([0, -90, 0, 0, -90, 0.1, 0.1, -90, 0], [0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 1, 2]), mats.face(planes)); f.planes = planes; f.frustumCulled = false; f.receiveShadow = true; this.root.add(f); return f; });
+    this.body.onAfterRender = () => { set.seen = true; }; this.root.visible = false; this.mesh = { position: V(), quaternion: new Quaternion() };
+  }
+}
+/** What's left of him: as many slabs as the cuts make. Made before the fight, so that nothing has to be built when it happens. */
+export class Cleft {
+  constructor(w, mats, { n = 6 } = {}) { this.w = w; this.mats = mats; this.root = new Group(); this.slabs = []; for (let i = 0; i < n; i++) { const s = new Slab(this, mats); this.slabs.push(s); this.root.add(s.root); } this.live = false; this.onLand = this.onSlide = null; this.warm(true); }
+  /** For one picture they're there, far under the floor, so that the machine has seen them. */
+  warm(on) { for (const s of this.slabs) { s.root.visible = on; s.root.position.y = on ? -60 : 0; if (on) for (const p of s.planes) { p.normal.set(0, 1, 0); p.constant = 99; } } this.warmed = on; }
+  /** Apart. push: how much of the blow is still in him; dir: the way the blow went. */
+  go(wounds, dir, { push = 1, wait = 0.14 } = {}) {
+    if (this.warmed) this.warm(false); const w = this.w, P = wounds.planes(), pts = []; w.root.updateMatrixWorld(true); w.body.skeleton.update(); const all = stand(w), N = all.length / 3, step = Math.max(1, Math.floor(N / 900)), faces = P.map((c) => face(w, all, c)); this.cutFaces = faces;
+    for (let i = 0; i < N; i += step) pts.push(V(all[i * 3], all[i * 3 + 1], all[i * 3 + 2])); // a handful of points stand for all of him
+    const sides = new Map(); for (const p of pts) { let k = 0; P.forEach((c, i) => { if (c.n.dot(p) >= c.d) k |= 1 << i; }); if (!sides.has(k)) sides.set(k, []); sides.get(k).push(p); }
+    const L = [...sides.entries()].sort((x, y) => y[1].length - x[1].length).slice(0, this.slabs.length).map(([k, list]) => { const c = V(); let lo = 9; for (const p of list) { c.add(p); lo = Math.min(lo, p.y); } return { k, list, c: c.divideScalar(list.length), lo }; }).sort((x, y) => y.c.y - x.c.y); this.used = []; this.t = 0; this.live = true; const split = P.every((c) => c.steep), R = w.build.R; this.stub = null;
+    L.forEach((r, i) => {
+      const s = this.slabs[i], share = r.list.length / pts.length; s.k = r.k; s.root.visible = true; s.at.value.copy(r.c); s.base = P.map((c, j) => { const on = r.k & (1 << j); return on ? new Plane(c.n.clone(), -c.d) : new Plane(c.n.clone().negate(), c.d); }); s.faces.forEach((f, j) => { f.visible = !!faces[j]; if (faces[j]) { f.geometry.dispose(); f.geometry = faces[j]; } }); s.c0 = r.c.clone(); s.mesh.position.copy(r.c); s.mesh.quaternion.identity();
+      const ext = []; for (let k = 0; k < 40; k++) { const y = 1 - (2 * (k + 0.5)) / 40, h = Math.sqrt(1 - y * y), t = k * 2.39996; a.set(Math.cos(t) * h, y, Math.sin(t) * h); let best = -9, at = null; for (const p of r.list) { const v = a.dot(p); if (v > best) { best = v; at = p; } } if (at && !ext.includes(at)) ext.push(at); } s.pts = ext.map((p) => p.clone().sub(r.c)); s.k2 = Math.max(0.004, s.pts.reduce((x, p) => x + p.lengthSq(), 0) / s.pts.length * 0.42); s.v = V(); s.w = V(); s.on = false; s.calm = 0; s.bounce = 0.1; s.grip = 0.6; s.age = 0; s.share = share; s.landed = 0; s.i = i; s.size = Math.sqrt(s.k2) * 1.5;
+      s.onHit = (hard) => { if (this.t - s.landed < 0.12 && s.landed) return; s.landed = this.t; if (this.onLand) this.onLand(a.copy(s.mesh.position).setY(0.03).clone(), hard * clamp(share * 2.4, 0.15, 1), s); };
+      // what it rests on: the cut under it with the least room to spare
+      let bed = null; P.forEach((c, j) => { if (r.k & (1 << j) && !c.steep && (!bed || c.mid > bed.mid)) bed = c; }); const foot = r.lo < 0.05 * w.build.top + w.root.position.y;
+      if (split || (foot && P.some((c) => c.steep))) { // down through the middle: both halves go their own way
+        const o = V(); P.forEach((c, j) => { if (c.steep) o.addScaledVector(c.n, r.k & (1 << j) ? 1 : -1); }); o.setY(0).normalize(); s.how = 'half'; s.out = o; s.wait = 0.05; }
+      else if (foot || !bed) { s.how = 'stub'; this.stub = { x: r.c.x, z: r.c.z, top: r.list.reduce((x, p) => Math.max(x, p.y), 0), R: R * 0.8, s }; }
+      else { const g = V(0, -1, 0).addScaledVector(bed.n, bed.n.y).normalize(); if (P.some((c) => c.steep)) { const o = V(); P.forEach((c, j) => { if (c.steep) o.addScaledVector(c.n, r.k & (1 << j) ? 1 : -1); }); g.addScaledVector(o.setY(0), 0.5).normalize(); } s.how = 'slide'; s.bed = bed; s.run = g; s.gone = 0; s.fast = 0.15 + 0.5 * push * Math.max(0, g.dot(dir)); s.far = 0.26 + 0.24 * R + 0.12 * r.list.reduce((x, p) => Math.max(x, a.copy(p).sub(r.c).dot(g)), 0); s.wait = wait * this.used.filter((x) => x.how === 'slide').length; }
+      this.used.push(s); this.show(s);
+    });
+    w.root.visible = true; w.body.material.visible = false; w.ink.material.visible = false; // his bones stay where they are, the slabs hang on them
+    this.crossed = P; return this.used.length;
+  }
+  show(s) { const M = m.compose(s.mesh.position, s.mesh.quaternion, one).multiply(m2.makeTranslation(-s.c0.x, -s.c0.y, -s.c0.z)); s.root.matrixAutoUpdate = false; s.root.matrix.copy(M); s.root.matrixWorldNeedsUpdate = true; for (let i = 0; i < MOST; i++) { if (s.base[i]) s.planes[i].copy(s.base[i]).applyMatrix4(M); else { s.planes[i].normal.set(0, 1, 0); s.planes[i].constant = 99; } } s.faces.forEach((f, j) => f.planes.forEach((p, i) => { if (i === j) { p.normal.set(0, 1, 0); p.constant = 99; } else p.copy(s.planes[i]); })); }
+  step(dt) {
+    if (this.warmed || !this.live) return; this.t += dt; let busy = false;
+    for (const s of this.used) {
+      if (s.how === 'stub') { if (this.leave !== undefined && this.t > this.leave && !s.on) { s.on = true; s.w.crossVectors(UP, this.tip || a.set(1, 0, 0)).multiplyScalar(0.9); s.how = 'free'; this.stub = null; } busy = busy || this.leave !== undefined; continue; } if (this.t < s.wait) { busy = true; continue; }
+      if (s.how === 'half') { s.how = 'free'; s.on = true; const w = 1.7; s.w.crossVectors(UP, s.out).multiplyScalar(w); s.v.copy(s.out).multiplyScalar(w * s.c0.y * 0.95); }
+      if (s.how === 'slide') { // heavy stone on stone: slow to start, and then nothing holds it
+        busy = true; if (!s.gone && this.onSlide) this.onSlide(s); s.fast += 9.8 * Math.max(0.1, -s.run.y - 0.24) * dt; const d = s.fast * dt; s.gone += d; s.mesh.position.addScaledVector(s.run, d); const over = clamp((s.gone - s.far * 0.5) / (s.far * 0.5)); if (over > 0) s.mesh.quaternion.premultiply(q.setFromAxisAngle(a.crossVectors(UP, s.run).normalize(), over * 1.1 * dt));
+        if (s.gone > s.far) { s.how = 'free'; s.on = true; const h = b.copy(s.run).setY(0).normalize(); s.v.copy(s.run).multiplyScalar(s.fast).addScaledVector(h, 0.55); s.w.crossVectors(UP, h).multiplyScalar(1.5 + 0.8 * dice()); s.w.y += (dice() - 0.5) * 0.8; } }
+      else if (s.on) { busy = true; const n = Math.max(1, Math.ceil(dt / 0.009)); for (let i = 0; i < n; i++) { Body.prototype.step.call(s, dt / n); s.v.multiplyScalar(1 - 0.05 * dt); this.off(s, dt / n); } }
+      this.show(s);
+    }
+    if (!busy) this.live = false;
+  }
+  /** Nobody falls through the half that's still standing. */
+  off(s, dt) { const T = this.stub; if (!T || T.s === s) return; let deep = 0; for (const p of s.pts) { a.copy(p).applyQuaternion(s.mesh.quaternion).add(s.mesh.position); if (a.y > T.top * 0.94) continue; const d = Math.hypot(a.x - T.x, a.z - T.z); deep = Math.max(deep, T.R - d); } if (deep > 0) { b.set(s.mesh.position.x - T.x, 0, s.mesh.position.z - T.z); if (b.lengthSq() < 1e-4) b.copy(s.run || UP).setY(0); b.normalize(); s.mesh.position.addScaledVector(b, Math.min(deep, 1.4 * dt)); const v = s.v.dot(b); if (v < 0.35) s.v.addScaledVector(b, (0.35 - v) * Math.min(1, dt * 14)); } }
+  sink(k) { this.root.position.y = -0.7 * k * k; for (const s of this.used || []) { this.show(s); for (const l of [s.planes, ...s.faces.map((f) => f.planes)]) for (const p of l) p.constant += 0.7 * k * k * p.normal.y; } }
+  dispose() { this.root.removeFromParent(); for (const s of this.slabs) for (const f of s.faces) f.geometry.dispose(); }
+}
+const one = V(1, 1, 1);
