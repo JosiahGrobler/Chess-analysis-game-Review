@@ -8,7 +8,9 @@ import {
 import { pieceGeometry, shatter, woods, Body, U } from './solid.js';
 import { sfx } from './sfx.js';
 import { Specks } from './forge.js';
-import { fall, warmKing } from './kingfall.js';
+import { fall } from './kingfall.js';
+import { finisher, wayFor, loadWay } from './finisher.js';
+import { quarry } from './warriors.js';
 
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -40,8 +42,14 @@ function blade(r, arc, wide, tint = '#ffd68c') {
   m.frustumCulled = false; return m;
 }
 
-/** Checkmate: see kingfall.js. */
-export function film(o) { endBreaks(); return fall(renderer(), o); }
+/** Which way he'll go, with everything for it fetched. Null when it doesn't come in time: then the older film plays (kingfall.js). */
+export function choose(type, rare = false) { if (!'qrbnp'.includes(type)) type = 'q'; const id = wayFor(type, rare); return Promise.race([loadWay(id).then(([, cut]) => ({ id, cut })), new Promise((r) => setTimeout(r, 3500, null))]).catch(() => null); }
+/** Checkmate, on the board (finisher.js). way: from choose(). */
+export function film(o, way = null) {
+  endBreaks(); const r = renderer(); if (way) { try { return finisher(r, o, way.id, way.cut); } catch (e) { console.warn('The older film instead:', e.message); document.querySelector('.mate-film')?.remove(); document.body.classList.remove('has-mate'); } }
+  r.toneMapping = ACESFilmicToneMapping; return fall(r, o);
+}
+export const stage = renderer;
 
 // ---------- a piece is taken: the same solid pieces, broken over the flat board ----------
 const FLAT = 0.01 / U; // here a square is as wide as the picture of a piece
@@ -52,7 +60,7 @@ function broken(type, slot) {
   return chunks.get(key);
 }
 export function warm() {
-  if (!canFilm()) return; const jobs = []; for (const slot of [0, 1]) for (const t of 'pnbrqk') if (t !== 'k') jobs.push(() => broken(t, slot)); jobs.push(() => { const b = breaks(); b.r.compile(b.scene, b.cam); }, ...warmKing(renderer()));
+  if (!canFilm()) return; quarry(); const jobs = []; for (const slot of [0, 1]) for (const t of 'pnbrqk') if (t !== 'k') jobs.push(() => broken(t, slot)); jobs.push(() => { const b = breaks(); b.r.compile(b.scene, b.cam); });
   const run = () => { const j = jobs.shift(); if (!j) return; try { j(); } catch { able = false; return; } (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(run, { timeout: 900 }); }; run();
 }
 function breaks() {

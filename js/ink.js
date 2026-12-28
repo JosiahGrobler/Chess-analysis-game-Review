@@ -73,3 +73,24 @@ export const rider = (c = K, king = false) => horse(c) + f('M-4 -54L-10 -84Q-6 -
 export const stonePawn = () => f('M-14 0H14L9 -7L6 -20H-6L-9 -7Z', '#8f9794') + f('M2 0H14L9 -7L6 -20H1Q4 -10 2 0Z', '#5b625f') + dot(0, -27, 9.5, '#a9b0ab') + f('M2 -36.300A9.500 9.500 0 0 1 2 -17.700Q7 -27 2 -36.300Z', '#5b625f') + f('M-8.500 -20.500H8.500V-17H-8.500Z', '#b9c0bb') + f('M2 -20.500H8.500V-17H2Z', '#6d7471');
 /** Somebody in a crowd. */
 export const nobody = (c = K) => f('M-22 0L-18 -62Q0 -78 18 -62L22 0Z', c) + dot(0, -82, 13, c);
+
+// ---------- small things that many lands share: people a thumb high, paper, letters ----------
+/** Bram a thumb high, in his crown. */
+export const king = (x, y, s, { flip, arm } = {}) => at(x, y, s, f('M-9 0L-10 -26Q-8 -38 0 -38Q9 -38 10 -26L9 0Z', '#4a5f7a') + f('M3 -37Q9 -36 10 -26L9 0H3Q7 -20 3 -37Z', '#38495f') + dot(0, -44, 6.5, '#d9a98a') + dot(-2.5, -45, 0.9, K) + dot(2.5, -45, 0.9, K) + f('M-7 -48L-8 -57L-3 -53L0 -60L3 -53L8 -57L7 -48Z', '#e2ad4b') + (arm ? l(`M7 -32L${arm[0]} ${arm[1]}`, '#4a5f7a', 5) + dot(arm[0], arm[1], 2.7, '#d9a98a') : ''), flip ? ' scale(-1 1)' : '');
+/** Anybody else that size. o: skin, c: coat [light, dark], hair, dress, arm [x, y], sit, hat: a drawing, hold: a drawing at the hand, beard, blind. */
+export const man = (x, y, s, { skin = '#d9a882', c = ['#6b5036', '#4a3728'], hair = '#3b2a22', dress, arm, arm2, sit, hat = '', hold = '', beard, shut, legs = '#2b2926', flip } = {}) => at(x, y, s, (sit ? l('M-3 -10L10 -11L11 0', legs, 5) : dress ? '' : l('M-4 0V-16M4 0V-16', legs, 5)) + (dress && !sit ? f('M-13 0Q-10 -20 -6 -28L-7 -37Q0 -42 7 -37L6 -28Q10 -20 13 0Z', c[0]) + f('M2 -40Q5 -40 7 -37L6 -28Q10 -20 13 0H5Q7 -20 2 -40Z', c[1]) : f('M-9 -11L-8 -36Q0 -42 8 -36L9 -11Z', c[0]) + f('M2 -40Q6 -39 8 -36L9 -11H4Z', c[1])) + dot(0, -46, 6.5, skin) + (shut ? l('M-4 -46h2.6M1.4 -46h2.6', K, 1) : dot(-2.5, -46, 0.9, K) + dot(2.5, -46, 0.9, K)) + (beard ? f('M-6 -45Q-6 -36 0 -35Q6 -36 6 -45Q3 -42 0 -42Q-3 -42 -6 -45Z', beard) : '') + (hair ? f('M-7 -46Q-8 -55 0 -55Q8 -55 7 -46Q4 -51 0 -51Q-4 -51 -7 -46Z', hair) : '') + hat + [arm, arm2].map((a) => a ? l(`M${a[0] < 0 ? -7 : 7} -34L${a[0]} ${a[1]}`, c[a[0] < 0 ? 0 : 1], 4.2) + dot(a[0], a[1], 2.6, skin) : '').join('') + (hold ? at(arm[0], arm[1], 1, hold) : ''), flip ? ' scale(-1 1)' : '');
+export const serif = (t, x, y, s, c = '#2c2a26', o = '') => `<text x="${r1(x)}" y="${r1(y)}" font-family="Georgia, serif" font-size="${s}" fill="${c}" text-anchor="middle"${o}>${t}</text>`;
+/** A sheet of paper with writing on it, middle at x, y. */
+export const sheet = (x, y, w, h, lines, { r = 0, size = 11, gap = 15, c = ['#f3ecd8', '#a99c7c'], ink = '#2c2a26', bold, extra = '' } = {}) => at(x, y, 1, f(`M${-w / 2 + 3} ${-h / 2 + 4}H${w / 2 + 3}V${h / 2 + 4}H${-w / 2 + 3}Z`, K, 0.22) + f(`M${-w / 2} ${-h / 2}H${w / 2 - 10}L${w / 2} ${-h / 2 + 10}V${h / 2}H${-w / 2}Z`, c[0]) + f(`M${w / 2 - 10} ${-h / 2}L${w / 2} ${-h / 2 + 10}H${w / 2 - 10}Z`, c[1]) + lines.map((t, i) => serif(t, 0, -((lines.length - 1) * gap) / 2 + size * 0.32 + i * gap, size, ink, bold || !i && lines.length > 1 ? ' font-weight="700"' : '')).join('') + extra, ` rotate(${r})`);
+/** n of something, thrown over a box. draw(R, i) gives the thing itself. */
+export const scatter = (x, y, w, h, n, seed, draw, { s = [0.7, 1.3], turn = 40 } = {}) => { const R = rng(seed * 7 + 3); return Array.from({ length: n }, (_, i) => at(x + R() * w, y + R() * h, (s[0] + R() * (s[1] - s[0])).toFixed(2), draw(R, i), ` rotate(${Math.round((R() - 0.5) * turn)})`)).join(''); };
+/** A round pool of light. */
+export const glow = (x, y, r, c = '#ffd58a', o = 0.14) => dot(x, y, r, c, o) + dot(x, y, r * 0.6, c, o * 0.8);
+/** An arm coming in from below, with something in its hand. tip: where the fingers are. */
+export const reach = (x0, y0, x, y, skin, sleeve, w = 13) => { const a = x0 + (x - x0) * 0.62, b = y0 + (y - y0) * 0.62; return l(`M${r1(x0)} ${r1(y0)}L${r1(a)} ${r1(b)}`, sleeve, w * 1.35) + l(`M${r1(a)} ${r1(b)}L${r1(x)} ${r1(y)}`, skin, w * 0.8); };
+/** Something growing or standing by the road. stone: it isn't alive, so the wind leaves it alone. */
+export const prop = (w, g, alive) => `${alive ? '' : '<!--rock-->'}<ellipse cx="${r1(w * 0.35)}" cy="0" rx="${w}" ry="${r1(w * 0.17)}" fill="#000" opacity=".22"/>${g}`;
+/** Fifty places, one to a line: Name | what it says when you get there. */
+export const places = (s) => s.trim().split('\n').map((x) => x.split(' | '));
+/** The five lights of a land: [id, night, [x, y, r, colour], sky x3, far x2, ground x4]. */
+export const lights = (kind, bed, list) => list.map(([id, night, light, sky, far, ground], i) => ({ id: `${kind}-${id}`, kind, air: kind, night, light, sky, far, ground, bed: bed[night ? 1 : 0][0], rim: bed[night ? 1 : 0][1] }));

@@ -25,7 +25,7 @@ import { openBook, openChapters, unread, pagesOn } from './pages.js';
 import { roadMap, PuzzleStage, burst, setParty, worldParty, closeParty } from './puzzlegame.js';
 import { BoardFx, loadDeep, openFrom, still } from './fx.js';
 import { readySounds } from './sfx.js';
-import { bramSays } from './bramvoice.js';
+import { bramSays, readyVoice } from './bramvoice.js';
 import { battleDue, warOf, battleIntro, battleEnd, battleLeave, strength, winBattle, loseBattle, BANNERS } from './war.js';
 import { sfx } from './sfx.js';
 import { addFeat, announce, heroRank } from './awards.js';
@@ -93,7 +93,7 @@ export async function renderTrain(sub) {
   document.body.dataset.sub = sub || '';
   if (sub) return renderSub(box, sub, user);
   const road = () => startPuzzles({ random: true, title: 'Random puzzles', why: 'Positions from titled players\' games, at your level.' });
-  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); }, onBook: (back) => { unlockAudio(); openBook(T.stats, { onRead: readPage, onClose: back }); }, news: unread(T.stats).length });
+  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); }, onBook: (back) => { unlockAudio(); openBook(T.stats, { onRead: readPage, onClose: back }); }, news: unread(T.stats).length, onArena: (back) => { unlockAudio(); import('./pit.js').then((m) => m.openArena({ onClose: back })).catch((e) => { console.warn('No arena here:', e.message); back(); document.querySelector('.arena-btn')?.remove(); }); } });
   box.append(map.el);
   const side = h('div', { class: 'train-side' });
   box.append(side);
@@ -118,7 +118,7 @@ export async function renderTrain(sub) {
   const road1 = map;
   map.start().then(() => { // a new page of the story opens by itself, once you're looking at the road and nobody else wants you
     const fresh = unread(T.stats);
-    if (map === road1 && fresh.length && pagesOn() && document.body.dataset.screen === 'train' && !T.sub && !document.querySelector('.party, .atlas, .book')) openChapters(fresh, { onRead: readPage, onClose: () => { document.querySelector('.book-btn.new')?.classList.remove('new'); } });
+    if (map === road1 && fresh.length && pagesOn() && document.body.dataset.screen === 'train' && !T.sub && !document.querySelector('.party, .atlas, .book')) openChapters(fresh, { stats: T.stats, onRead: readPage, onClose: () => { document.querySelector('.book-btn.new')?.classList.remove('new'); } });
   });
   cheer();
 }
@@ -706,7 +706,7 @@ function openPz(title, sub, game = false) {
   if (was !== 'pz') openFrom($('pz'));
   ensureBoard();
   loadDeep();
-  readySounds();
+  readySounds(); readyVoice(heroRank(T.stats));
   closeParty();
   document.body.dataset.pz = game ? 'game' : 'board'; // the full game look for puzzles, a calmer one for openings and play
   T.prev = null;
@@ -796,7 +796,7 @@ function draw({ fen, lastMove = null, arrows = [], movable = true, orientation, 
     if (piece && was.get(lastMove.to) && long >= 4) b.fx.trail(lastMove.from, lastMove.to, 'blade');
     else if (piece && T.run && piece.color === T.run.color && T.mode === 'puzzle' && !T.set.replay && streakNow() >= 5) b.fx.trail(lastMove.from, lastMove.to, 'spark');
   }
-  if (check) { if (new Chess(fen).isCheckmate()) b.fx.mate(check, matedBy(fen, check, lastMove.to)); else b.fx.check(check); }
+  if (check) { if (new Chess(fen).isCheckmate()) { const r = b === board && T.run && T.run.p && ['puzzle', 'gp', 'battle'].includes(T.mode) ? T.run : null; if (r && !r.done && hardOne(r) && Math.random() < 0.3) b.fx.rare = true; b.fx.mate(check, matedBy(fen, check, lastMove.to)); } else b.fx.check(check); }
 }
 
 /** Which piece gives the mate: the one that moved, unless it only opened the way for another. */
@@ -1139,7 +1139,7 @@ function finishParty(S, again, rating) {
 /** Someone on the road wants a word? Then that comes first; after it, next() carries on where you were. */
 function questFirst(next) {
   const b = battleDue(T.stats);
-  if (b) { document.querySelector('.party')?.remove(); return battleIntro(T.stats, b, { onFight: () => startBattle(b, next), onLater: () => { T.returnSub = null; if (document.body.dataset.screen !== 'train') api.show('train'); } }); }
+  if (b) { document.querySelector('.party')?.remove(); return battleIntro(T.stats, b, { onFight: () => { startBattle(b, next); setTimeout(() => says('b'), 900); }, onLater: () => { T.returnSub = null; if (document.body.dataset.screen !== 'train') api.show('train'); } }); }
   const q = waitingQuest(T.stats);
   if (!q) return next();
   if (questsOf(T.stats).now.took) return startQuest(q, next);

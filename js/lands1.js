@@ -64,7 +64,7 @@ const VESSAMER = (panel) => {
       { cap: 'The oldest man in the palace had looked after the orchids under three queens. He waited until she was out of the room.', draw: () => wide(bands(W, H, ['#4f8f7c', '#a4cba2', '#eae6b4']), l('M20 0Q60 80 40 200M340 0Q300 80 322 200M180 0V60M0 50Q180 80 360 50', GLASS[2], 4, 0.6), Array.from({ length: 11 }, (_, i) => { const x = 14 + i * 34, y = 172 - (i % 3) * 15; return l(`M${x} 200Q${x - 6} ${y + 16} ${x} ${y}`, LEAF[1], 3) + at(x, y, 1.05, orchid(1)); }).join(''), bram(11, 246, 206, 142), at(120, 204, 1, nobodyOld())) },
       { half: 1, say: 'The old queen\'s baby lived one night. In the morning there was a baby again.', who: 'The gardener', draw: () => half(bands(h2, H, ['#6fa58e', '#cfe0b0']), face(GARDENER, 8, 36, 156)) },
       { half: 1, cap: 'She came in a roofer\'s basket, wrapped in straw.', draw: () => half(box(0, 0, h2, H, '#22302c'), beam('M50 0H122L150 200H20Z', '#f3e3a4', 0.3), at(86, 158, 1.24, f('M-52 -30Q-46 14 0 14Q46 14 52 -30Z', '#9a7146') + l('M-50 -22H50M-46 -10H46M-38 2H38M-34 -28L-26 10M-12 -30L-8 13M12 -30L8 13M34 -28L26 10', '#5b4024', 2) + l('M-46 -30Q0 -112 46 -30', '#7a5733', 5) + Array.from({ length: 22 }, (_, i) => l(`M${-48 + i * 4.6} -28l${(i % 5) * 3 - 6} ${-10 - (i % 4) * 4}`, i % 2 ? '#e0bf74' : '#b39257', 2.6)).join('') + dot(0, -40, 13, '#a97350') + f('M-15 -36Q-16 -58 0 -58Q16 -58 15 -36Q10 -50 0 -50Q-10 -50 -15 -36Z', '#f1ead8') + l('M-6 -39q2 2 4 0M3 -39q2 2 4 0M-2 -33q2 1.500 4 0', K, 1.3))) },
-      { say: 'She knows. She\'s never told anybody. Neither have I, until you walked in smelling like that basket.', who: 'The gardener', draw: () => wide(bands(W, H, ['#3b6f62', '#7fae92', '#d3dba4']), l('M0 40Q180 74 360 40M250 0Q240 90 262 200', GLASS[2], 4, 0.5), face(GARDENER, 20, 44, 138), shape(at(286, 200, 1.18, f('M-20 0Q-28 -56 -12 -78Q0 -88 12 -78Q28 -56 20 0Z') + dot(0, -94, 12) + dot(0, -110, 8) + dot(-9, -106, 5) + dot(9, -106, 5)), '#17332c'), hatch(230, 150, 120, 46, { gap: 7 })) }] },
+      { say: 'She knows. She\'s never told anybody. Neither have I, until you walked in smelling like that basket.', who: 'The gardener', draw: () => wide(bands(W, H, ['#3b6f62', '#7fae92', '#d3dba4']), l('M0 40Q180 74 360 40M250 0Q240 90 262 200', GLASS[2], 4, 0.5), face(GARDENER, 20, 44, 138), shape(at(286, 200, 1.18, f('M-20 0Q-28 -56 -12 -78Q0 -88 12 -78Q28 -56 20 0Z') + dot(0, -94, 12, '#17332c') + dot(0, -110, 8, '#17332c') + dot(-9, -106, 5, '#17332c') + dot(9, -106, 5, '#17332c')), '#17332c'), hatch(230, 150, 120, 46, { gap: 7 })) }] },
     { id: 'v-smoke', at: 2000, title: 'Smoke', page: [
       { cap: 'He\'d carried a handful of the old roof with him for luck. He put it in a dish and lit it.', draw: () => wide(box(0, 0, W, H, '#152b27'), dot(180, 120, 100, '#e9a94d', 0.14), dot(180, 128, 60, '#f3c56f', 0.18), at(180, 168, 1, f('M-50 -14H50Q42 10 0 10Q-42 10 -50 -14Z', '#8a8f8a') + f('M10 -14H50Q42 10 0 10Q20 0 10 -14Z', '#575d5a') + Array.from({ length: 17 }, (_, i) => l(`M${-34 + i * 4.2} -14l${(i % 5) * 4 - 8} ${-10 - (i % 3) * 5}`, i % 2 ? '#e0bf74' : '#a9803f', 2.8)).join('') + `<g class="ink-flame">${f('M-12 -18Q-16 -34 -4 -46Q-4 -34 4 -40Q14 -28 8 -18Z', '#f0903a')}${f('M-5 -18Q-6 -28 1 -32Q6 -24 4 -18Z', '#ffe39a')}</g>` + l('M-4 -50Q-26 -76 0 -98T-6 -160M10 -48Q30 -80 10 -104T22 -160', '#c9d2cc', 5, 0.35)), bust(11, 'cool', -10, 84, 104), queen(248, 74, 110, { eyes: 'closed', brow: undefined })) },
       { half: 1, say: 'There it is.', who: 'Queen Oriande', draw: () => half(bands(h2, H, ['#4a3a34', '#a8704a', '#e9b872']), queen(8, 38, 156, { eyes: 'closed', brow: undefined }), l('M70 142q-3 9 0 17M102 142q3 9 0 17', '#d9eef0', 3.2), l('M0 120Q40 90 20 40M172 140Q140 90 160 30', '#f1e6d0', 5, 0.3)) },
@@ -1248,7 +1248,7 @@ The Peg Line | His washing dries. His brother's washing doesn't. There've been l
 Eleven Minutes | That's how long it takes. It's long enough to change your mind twice.
 Blow Hole | It does it every ninth wave, and the dogs still fall for it.
 The Shared Cow | She goes round by the neck of the land on Tuesdays. She's the only one who's allowed.
-Same Again | It's an inn. So is the one opposite.
+Same Again, Please | It's an inn. So is the one opposite.
 Middle Rock | It's nobody's. The seals have moved in.
 Squall Gate | Hold your hat. Now hold the gate.
 The Mirror Shops | You buy one shoe here.
@@ -1382,7 +1382,7 @@ const HORIZON = 'M-10 230V158L20 150L64 156L88 172L96 184H410V240H-10Z'; // a ca
 const beyond = (a, b) => `<path d="M88 178H410V240H88Z" fill="${a}"/><path d="M96 178H410V181H96Z" fill="#eef0ea" opacity=".5"/><path d="M150 190h26M214 187h34M286 192h22M330 186h30M186 197h30M262 200h36M352 198h26" stroke="#eef0ea" stroke-width="1.600" opacity=".4" stroke-linecap="round"/><path d="M-8 160L-2 132L4 158L10 126L17 156L24 136L30 154L37 130L44 156L51 138L57 158L63 142L70 162V176H-8Z" fill="${b}" opacity=".85"/>`;
 const P = (s) => s.trim().split('\n').map((x) => x.split(' | '));
 const PLACES = P(`
-Last Milestone | It says nought.
+The Milestone That Lies | It says nought.
 The Back Door | You can come in. Nobody's going to look.
 Dripping Pines | It stopped raining an hour ago. Tell them.
 Hush for the Horn | Now go on. What were you saying?
@@ -1591,4 +1591,479 @@ The Kilns | It's quiet. There's one going, and it smells wonderful.`);
 const LAND = { name: 'Tarn Hallow', queen: 'King Eskil Brome, the Charcoal King', worlds: WORLDS, places: PLACES, seat: kilns, seatW: 122, home: 'The Kilns', kind: 'kilns', props: PROPS, horizon: HORIZON, beyond };
 
 return { LAND, STORY: TARNHALLOW };
+})();
+
+export const LAND12 = (() => {
+// The twelfth land: Rookmere, black pines and first snow. Queen Sunniva, who reads everybody's letters and has never had one.
+
+const STONE = ['#a3a0ad', '#73707f', '#4b4958', '#2e2d3a'], LAKE = ['#a9b9cc', '#6d829c', '#43566f'], NIGHT = ['#23263a', '#3d4260', '#6a6e90'], SNOW = ['#f3f4f8', '#cdd3e0'], ROOK = ['#2f3044', '#191a26', '#6e7396'], WAX = ['#b8324a', '#7c1f34'], PLUM = ['#5a3f66', '#3b2946'], BRASS = ['#d9b45a', '#93732f'], TWIG = ['#7a614e', '#54413a', '#372b2b'], PINE = ['#46586a', '#2f3e50', '#1f2a39'], GLOW = '#ffd58a', SKIN = '#d9a882';
+const SUNNIVA = { skin: 1, hair: 'wild', tint: 'white', soft: 1, old: 1, brow: 'sly', chest: ['robe', PLUM, ['#d9b45a', '#93732f']] };
+const COL = { skin: 4, hair: 'short', tint: 'black', young: 1, soft: 1, chest: ['tunic', ['#6d829c', '#43566f'], ['#d9b45a', '#93732f']] };
+
+const key = (x, y, s, r = 0, c = BRASS) => at(x, y, s, `<circle cx="0" cy="-9" r="5" fill="none" stroke="${c[0]}" stroke-width="2.800"/>` + l('M0 -4V11M0 11H5M0 6.500H4', c[0], 2.600), ` rotate(${r})`);
+const letter = (x, y, s, r = 0) => at(x, y, s, f('M-13 -9H13V9H-13Z', SNOW[0]) + f('M-13 9L0 -1L13 9Z', SNOW[1]) + l('M-13 -9L0 2L13 -9', '#8d93a8', 1.200) + dot(0, 1, 3.400, WAX[0]), ` rotate(${r})`);
+/** A rook. fly: wings out; holds: what's in his beak. */
+const rook = (x, y, s, { fly, holds, flip } = {}) => at(x, y, s, (fly
+  ? f('M-4 -4Q-18 -30 -44 -34L-38 -27L-44 -24L-34 -19L-38 -15L-24 -10L-10 4ZM6 -4Q14 -32 40 -40L36 -32L42 -30L33 -23L37 -19L24 -12L12 3Z', ROOK[0]) + f('M-10 4L-24 -10L-38 -15L-28 -13Q-14 -12 -4 -4ZM12 3L24 -12L37 -19L28 -16Q14 -14 6 -4Z', ROOK[1]) + f('M-24 6L-12 -4Q4 -9 16 -4Q24 -10 30 -5L43 -2L30 2Q22 9 6 8Q-8 8 -24 6Z', ROOK[0]) + f('M30 -5L43 -2L30 2Z', '#8f8b98') + dot(26, -3, 1.500, SNOW[0])
+  : l('M-4 0V-9M4 0V-9', '#8f8b98', 2) + f('M-26 -6Q-20 -26 -4 -34Q-2 -46 8 -48Q17 -48 18 -39Q18 -16 4 -8Q-8 -5 -14 -9Z', ROOK[0]) + f('M-26 -6Q-18 -24 -4 -28Q8 -24 4 -8Q-8 -5 -14 -9Z', ROOK[1]) + l('M-16 -14Q-6 -16 0 -23M-12 -10Q-3 -11 3 -17', ROOK[2], 1.300) + f('M15 -46Q26 -44 34 -37Q24 -37 17 -37Z', '#8f8b98') + dot(11, -42, 2, SNOW[0]) + dot(11.500, -42, 1, K))
+  + (holds ? at(fly ? 46 : 34, fly ? 3 : -29, 1, holds) : ''), flip ? ' scale(-1 1)' : '');
+const banner = (h = 40, s = 1) => at(0, 0, s, l(`M0 0V${-h}`, STONE[3], 2) + f(`M0 ${-h}H30Q25 ${-h + 7} 30 ${-h + 13}T28 ${-h + 26}H0Z`, '#c9cbdc') + rook(12, -h + 23, 0.4) + key(24, -h + 12, 0.5, 0, WAX));
+const specks = (w, h, n, seed = 3, c = ROOK[1]) => { const R = rng(seed); return l(Array.from({ length: n }, () => { const x = R() * w, y = R() * h, s = 2 + R() * 4; return `M${(x - s).toFixed(1)} ${(y - s * 0.5).toFixed(1)}Q${(x - s * 0.4).toFixed(1)} ${(y - s * 0.8).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}Q${(x + s * 0.4).toFixed(1)} ${(y - s * 0.8).toFixed(1)} ${(x + s).toFixed(1)} ${(y - s * 0.5).toFixed(1)}`; }).join(''), c, 1.600); };
+const flakes = (w, n, seed = 7, o = 0.9) => { const R = rng(seed); return Array.from({ length: n }, () => dot(R() * w, R() * 200, 0.9 + R() * 1.700, SNOW[0], o)).join(''); };
+/** Twigs, badly tidied. */
+const nest = (x, y, w, seed = 2) => { const R = rng(seed), t = w * 0.3; return f(`M${x - w / 2} ${y - t}Q${x - w * 0.4} ${y + t * 0.5} ${x} ${y + t * 0.5}T${x + w / 2} ${y - t}Q${x} ${y - t * 0.4} ${x - w / 2} ${y - t}Z`, TWIG[2]) + l(Array.from({ length: Math.round(w * 0.7) }, () => { const a = (R() - 0.5) * w * 0.86, b = y - t * 0.7 + R() * t * (1 - Math.abs(a) / w), d = (0.5 + R()) * w * 0.12; return `M${(x + a - d).toFixed(1)} ${(b + (R() - 0.5) * 4).toFixed(1)}L${(x + a + d).toFixed(1)} ${(b + (R() - 0.6) * 5).toFixed(1)}`; }).join(''), TWIG[0], Math.max(0.8, w * 0.018)); };
+/** The Rookery: one tower on a rock in the lake, and no way in lower down than the top. k = 0 (the shaft and one nest) … 1. */
+function rookery(k = 1, lit = false) {
+  const slit = (x, y, a = 3) => f(`M${x - a} ${y}v${-a * 2.400}q${a} ${-a * 1.600} ${a * 2} 0v${a * 2.400}Z`, lit ? GLOW : STONE[3]);
+  let o = '<ellipse cx="0" cy="4" rx="86" ry="8" fill="#101422" opacity=".4"/>' + f('M-46 6L-38 -8L-26 -12L-20 -22H22L30 -12L42 -8L50 6Q0 11 -46 6Z', STONE[2]) + f('M-38 -8L-26 -12L-20 -22H22L24 -18Q0 -15 -16 -16L-22 -8Z', SNOW[1]) + l('M-60 8q8 -3 16 0M46 9q9 -3 18 0', LAKE[0], 1.600);
+  const arm = (x, y, w, t, d) => f(`M${d * 14} ${y + 24}L${x - d * w * 0.3} ${y}H${x + d * w * 0.3}L${d * 14} ${y + 10}Z`, STONE[2]) + box(x - w / 2, y - t, w, t + 2, d < 0 ? STONE[0] : STONE[1]) + box(x, y - t, w / 2, t + 2, STONE[2], 0.6) + f(`M${x - w * 0.72} ${y - t}L${x} ${y - t - w * 1.500}L${x + w * 0.72} ${y - t}Z`, PLUM[0]) + f(`M${x} ${y - t - w * 1.500}L${x + w * 0.72} ${y - t}H${x + w * 0.1}Z`, PLUM[1]) + f(`M${x - w * 0.72} ${y - t}L${x - w * 0.3} ${y - t - w * 0.870}L${x} ${y - t - w * 0.6}L${x - w * 0.1} ${y - t}Z`, SNOW[0], 0.85) + slit(x, y - t * 0.34, 2.600) + nest(x, y - t - w * 1.420, w * 0.9, 5 + Math.abs(x));
+  if (k > 0.65) o += arm(-42, -62, 17, 22, -1) + arm(43, -76, 17, 24, 1);
+  if (k > 0.3) o += arm(-30, -96, 15, 20, -1) + arm(31, -42, 14, 18, 1);
+  o += f('M-17 -18L-13 -128H13L17 -18Z', STONE[0]) + f('M3 -128H13L17 -18H6Z', STONE[1]) + l('M-15 -48H0M2 -70H14M-14 -88H-3M4 -104H13M-13 -112H-5M4 -34H15', STONE[1], 1.300);
+  o += slit(-3, -96, 3.300) + slit(4, -74, 3) + slit(-4, -54, 3) + f('M-21 -124L-13 -110H13L21 -124Z', STONE[2]) + box(-22, -138, 44, 15, STONE[0]) + box(4, -138, 18, 15, STONE[1]) + slit(-12, -127, 3.200) + slit(0, -127, 3.200) + slit(12, -127, 3.200);
+  o += nest(0, -138, 58, 4) + (k > 0.3 ? nest(-3, -150, 38, 9) : '') + (k > 0.65 ? nest(2, -160, 22, 12) : '') + rook(-20, -148, 0.4) + rook(19, k > 0.65 ? -158 : -149, 0.42, { flip: 1 }) + rook(k > 0.65 ? 2 : -2, k > 0.65 ? -166 : -157, 0.46);
+  if (k > 0.65) o += at(-13, -106, 0.66, at(0, 0, 1, banner(30), ' rotate(-24)'));
+  return at(0, 0, 0.74, o);
+}
+const lake = (w, y, h = 90) => box(0, y, w, h, LAKE[1]) + box(0, y, w, 4, LAKE[0]) + box(0, y + 26, w, h, LAKE[2], 0.55) + l(Array.from({ length: 13 }, (_, i) => `M${(i * 83) % w} ${y + 12 + ((i * 17) % 40)}h${12 + (i % 3) * 7}`).join(''), SNOW[0], 1.300, 0.4);
+const bram = (x, y, s) => at(x, y, s, f('M-9 0L-10 -26Q-8 -38 0 -38Q9 -38 10 -26L9 0Z', '#4a5f7a') + dot(0, -44, 6.500, '#d9a98a') + dot(-2.500, -45, 0.900, K) + dot(2.500, -45, 0.900, K) + f('M-7 -48L-8 -57L-3 -53L0 -60L3 -53L8 -57L7 -48Z', '#e2ad4b'));
+const boy = (x, y, s, c = ['#6d829c', '#43566f'], sk = '#84543a') => at(x, y, s, l('M-4 0V-14M4 0V-14', K, 4.500) + f('M-9 -10L-7 -32Q0 -37 7 -32L9 -10Z', c[0]) + f('M2 -35Q5 -34 7 -32L9 -10H3Z', c[1]) + dot(0, -42, 6.500, sk) + f('M-7 -42Q-8 -51 0 -51Q8 -51 7 -42Q4 -47 0 -47Q-4 -47 -7 -42Z', '#2c2829') + dot(-2.500, -42, 0.900, K) + dot(2.500, -42, 0.900, K) + `<ellipse cx="0" cy="-38.500" rx="1.800" ry="1.500" fill="${K}"/>` + l('M-7 -30L-10 -20L3 -20M7 -30L11 -21L5 -20', c[1], 3.600) + f('M-3 -27H11V-14H-3Z', SNOW[0]) + l('M-1 -24h9M-1 -21h9M-1 -18h6', '#8d93a8', 1));
+const page = (x, y, s, t, r = 0, pin = WAX[0]) => at(x, y, s, f('M-20 -12L19 -13L21 12L-19 13Z', SNOW[0]) + f('M10 13L21 2V12Z', SNOW[1]) + `<text x="0" y="5" font-family="Georgia, serif" font-size="12" font-weight="700" fill="#2d2b3a" text-anchor="middle">${t}</text>` + dot(0, -11, 2, pin), ` rotate(${r})`);
+const text = (t, x, y, s, c = '#2d2b3a', extra = '') => `<text x="${x}" y="${y}" font-family="Georgia, serif" font-size="${s}" fill="${c}" font-style="italic"${extra}>${t}</text>`;
+const quill = (x, y, s, r = 0) => at(x, y, s, l('M0 0L6 -30', '#8f8b98', 1.800) + f('M4 -20Q-4 -38 10 -56Q18 -40 9 -20Z', ROOK[0]) + l('M6 -20L10 -54', ROOK[2], 1), ` rotate(${r})`);
+
+const ROOKMERE = (panel) => {
+  const W = 360, H = 200, h2 = 172, wide = (...p) => panel(W, ...p), half = (...p) => panel(h2, ...p);
+  const cold = ['#7b86a6', '#a9b2c8', '#d9dbe4'], room = ['#2b2438', '#453852', '#6b5870'], dusk = ['#3a3f60', '#7a6f92', '#d3a3a0', '#f0cfae'];
+  return [
+    { id: 'r-open', at: 11001, title: 'Rookmere', opening: true, page: [
+      { cap: 'Rookmere. There was a tower in the lake with no stairs and no door. There were ten thousand rooks on it, and they\'d been expecting him.', draw: () => wide(bands(W, H, dusk, 5), pines(W, 128, 26, PINE[0], { min: 16, max: 36, seed: 4 }), lake(W, 126), at(214, 174, 1.140, rookery(1, true)), specks(W, 96, 62, 11), rook(74, 58, 0.66, { fly: 1, holds: letter(0, 0, 0.8, 12) }), f('M-4 204V178Q50 164 116 182L128 204Z', PINE[2]), pines(60, 200, 4, PINE[2], { min: 60, max: 110, seed: 6, x0: -20 }), bram(98, 186, 0.8)) },
+      { half: 1, cap: 'One of them took his breakfast. One of them took his map. One of them took a good look at him, and wrote something down.', draw: () => half(bands(h2, H, cold), f('M-4 204V160Q80 150 176 162V204Z', PINE[1]), rook(58, 176, 2.050, { holds: quill(0, 4, 0.66, -14) }), f('M112 178L158 172L162 180L116 187Z', SNOW[0]), l('M118 181l30 -4M119 184l20 -2.500', '#8d93a8', 1.200), rook(128, 56, 1, { fly: 1, flip: 1, holds: f('M-10 -3Q-10 -12 2 -12Q14 -12 14 -3Q14 4 2 4Q-10 4 -10 -3Z', '#c98a48') })) },
+      { half: 1, say: '"King Bram. Hums when he\'s losing."', who: 'A boy, reading it out', draw: () => half(bands(h2, H, cold), face(COL, 8, 32, 156), letter(136, 172, 1.700, -6)) },
+      { cap: 'It went on like that. The rooks stole his orders before the ink was dry, and the boys read them to everybody from the wall. They did his voice.', draw: () => wide(bands(W, H, cold, 9), specks(W, 70, 26, 21), f('M-4 204V108H46V96H70V108H116V96H140V108H190V96H214V108H262V96H286V108H336V96H364V204Z', STONE[1]), box(-4, 132, W + 8, 4, STONE[2]), l('M20 150h30M70 166h34M130 150h30M190 170h30M240 152h34M300 168h30', STONE[2], 2), boy(88, 108, 1.350), boy(164, 108, 1.350, WAX, '#e6bd9c'), boy(238, 108, 1.350, BRASS, '#c79068'), boy(312, 108, 1.350, PLUM, '#66412e'), rook(26, 60, 0.7, { fly: 1, holds: letter(0, 0, 0.8) }), flakes(W, 16, 5)) }] },
+    { id: 'r-hand', at: 11200, title: 'In other people\'s handwriting', page: [
+      { cap: 'The birds brought the queen every letter in the west. She read them, and sealed them up again, and sent them on. That was the usual way. Sometimes she sent on a better one.', draw: () => wide(bands(W, H, room, 7), box(0, 150, W, 50, TWIG[1]), box(0, 150, W, 5, TWIG[0]), Array.from({ length: 21 }, (_, i) => letter(24 + (i * 53) % 130, 146 - Math.floor(i / 5) * 9, 0.95, ((i * 37) % 40) - 20)).join(''), at(208, 176, 2.350, f('M-15 0Q-16 -22 -9 -34H9Q16 -22 15 0Z', PLUM[0]) + f('M3 -34H9Q16 -22 15 0H7Q8 -22 3 -34Z', PLUM[1]) + dot(0, -43, 7, SKIN) + f('M-8 -40L-13 -44L-9 -48L-12 -54L-5 -53L-2 -58L2 -53L8 -56L8 -50L13 -48L8 -42Q7 -49 0 -49Q-7 -49 -8 -40Z', '#dedbd2') + dot(-2.500, -43, 0.900, K) + dot(2.500, -43, 0.900, K) + l('M9 -31L15 -18L20 -13', PLUM[1], 5)), f('M232 152L282 148L286 158L236 163Z', SNOW[0]), quill(262, 154, 0.95, 14), Array.from({ length: 7 }, (_, i) => at(300 + (i % 4) * 15, 150 - (i > 3 ? 14 : 0), 0.9, f('M-6 0V-8L-3 -11V-13H3V-11L6 -8V0Z', [WAX[0], '#26303c', PLUM[0], BRASS[0], LAKE[2], '#3b5a48', TWIG[2]][i]))).join(''), at(332, 40, 1, rook(0, 40, 0.9, { flip: 1 }))) },
+      { half: 1, say: 'He\'d put, "I have been thinking about your roof." What\'s a girl to do with that?', who: 'Queen Sunniva', draw: () => half(bands(h2, H, room), face(SUNNIVA, 8, 32, 156)) },
+      { half: 1, say: 'So I helped.', who: 'Queen Sunniva', draw: () => half(bands(h2, H, room), face({ ...SUNNIVA, eyes: 'wide' }, 8, 32, 156, true), quill(28, 176, 1.500, -8)) },
+      { cap: 'Half the marriages in the west were her work. Nobody knew. Each of them thought that the other one had suddenly got very good at letters.', draw: () => wide(bands(W, H, ['#a9b2c8', '#dcdde4', '#f3e4cc'], 11), f('M-4 204V166Q120 152 364 164V204Z', SNOW[1]), [[52, '#c79068', '#e6bd9c'], [136, '#84543a', '#a97350'], [220, '#e6bd9c', '#66412e'], [304, '#a97350', '#d9a882']].map(([x, a, b], i) => at(x, 186, 1.750, at(-10, 0, 1, f('M-9 0L-8 -30Q0 -38 8 -30L9 0Z', [LAKE[2], TWIG[1], '#3b5a48', PLUM[1]][i]) + dot(0, -41, 6, a) + f('M-6.500 -42Q-6 -50 0 -50Q6 -50 6.500 -42Q0 -46 -6.500 -42Z', ['#2c2829', '#5d3f2a', '#a3522c', '#1d1512'][i]) + dot(0, -41, 0.900, K) + dot(4, -41, 0.900, K)) + at(10, 0, 1, f('M-13 0Q-11 -20 -6 -26L-7 -34Q0 -38 7 -34L6 -26Q11 -20 13 0Z', SNOW[0]) + dot(0, -41, 6, b) + f('M-7 -36Q-8 -50 0 -50Q8 -50 7 -36L5 -42Q3 -46 0 -46Q-3 -46 -5 -42Z', ['#cda863', '#2c2829', '#1d1512', '#5d3f2a'][i]) + dot(-4, -41, 0.900, K) + dot(0, -41, 0.900, K)) + letter(0, -16, 0.5, i * 9 - 14))).join(''), specks(W, 60, 14, 31)) }] },
+    { id: 'r-chair', at: 11400, title: 'No stairs', page: [
+      { cap: 'There was only one way up. It was a kitchen chair and two hundred rooks.', draw: () => wide(bands(W, H, dusk, 13), lake(W, 172, 40), pines(W, 174, 24, PINE[1], { min: 14, max: 30, seed: 8 }), f('M286 204L296 -4H346L356 204Z', STONE[0]), f('M328 -4H346L356 204H334Z', STONE[1]), [[312, 60], [322, 118]].map(([x, y]) => f(`M${x - 6} ${y}v-16q6 -9 12 0v16Z`, GLOW)).join(''), l(Array.from({ length: 11 }, (_, i) => `M${150 + (i % 2) * 40} ${116}L${60 + i * 21} ${36 + Math.abs(i - 5) * 6}`).join(''), SNOW[1], 0.800, 0.7), Array.from({ length: 11 }, (_, i) => rook(60 + i * 21, 36 + Math.abs(i - 5) * 6 + (i % 2) * 7, 0.55, { fly: 1 })).join(''), Array.from({ length: 8 }, (_, i) => rook(76 + i * 26, 20 + Math.abs(i - 4) * 5, 0.38, { fly: 1 })).join(''), at(170, 150, 1.300, l('M-15 -28V14M15 -2V14M-15 -2H15M-15 -26H-13M-15 -16H-13', TWIG[0], 4) + f('M-9 -3L-10 -28Q-8 -38 0 -38Q9 -38 10 -28L11 -8L16 -6V4H9V0Z', '#4a5f7a') + dot(0, -45, 7, '#d9a98a') + dot(-2.500, -46, 1.600, SNOW[0]) + dot(3, -46, 1.600, SNOW[0]) + dot(-2.500, -45.500, 0.800, K) + dot(3, -45.500, 0.800, K) + `<ellipse cx="0" cy="-41" rx="1.800" ry="2.200" fill="${K}"/>` + f('M-7.500 -49L-9 -59L-3 -54L0 -62L3 -54L9 -59L7.500 -49Z', '#e2ad4b'))) },
+      { half: 1, say: 'Do they ever let go?', who: 'Bram', draw: () => half(bands(h2, H, dusk), specks(h2, 60, 12, 41), bust(11, 'oops', 8, 30, 156)) },
+      { half: 1, say: 'Not if they like you. I\'d stop humming.', who: 'Col, one of the boys', draw: () => half(bands(h2, H, dusk), specks(h2, 60, 12, 43), face(COL, 8, 32, 156, true)) },
+      { cap: 'At the top there was one round room, and everything that had ever gone missing. They\'d brought her eleven thousand keys. She\'d never had a door to try them on.', draw: () => wide(bands(W, H, room, 15), dot(180, 60, 110, GLOW, 0.12), Array.from({ length: 58 }, (_, i) => { const R = rng(i * 53 + 11); R(); return key(8 + R() * 344, 10 + R() * 82, 0.7 + R() * 0.6, (R() - 0.5) * 50, R() < 0.3 ? ['#a3a0ad'] : BRASS); }).join(''), l('M0 6Q90 22 180 8T360 10M0 46Q90 62 180 48T360 50', TWIG[2], 1.800), nest(70, 184, 130, 3), nest(286, 188, 150, 7), [[36, 150], [58, 146], [92, 152]].map(([x, y], i) => [dot(x, y, 7, '#c9d6dc') + dot(x, y, 4.500, SNOW[0]), at(x, y, 0.9, f('M-9 4Q-9 -8 0 -8Q9 -8 9 4Z', '#b0bcc4') + l('M9 0q6 0 5 5', '#b0bcc4', 2)), letter(x, y, 0.9, 20)][i]).join(''), letter(282, 148, 1, -16), at(314, 156, 1, f('M-10 4L-8 -8L-3 -3L0 -11L3 -3L8 -8L10 4Z', '#e2ad4b')), f('M244 160Q240 146 252 142Q264 146 260 160Z', '#7a573a'), bram(178, 188, 1.500)) }] },
+    { id: 'r-shelf', at: 11600, title: 'The empty one', page: [
+      { cap: 'She kept a shelf with a space for everybody in the west. There was one with nothing in it.', draw: () => wide(bands(W, H, room, 17), box(14, 10, 332, 178, TWIG[2]), Array.from({ length: 28 }, (_, i) => { const x = 20 + (i % 7) * 46.500, y = 16 + Math.floor(i / 7) * 43, n = i === 17 ? 0 : 2 + (i * 5) % 4; return box(x, y, 42, 38, i === 17 ? '#17131d' : TWIG[1]) + Array.from({ length: n }, (_, j) => box(x + 4 + j * 1.500, y + 30 - j * 5, 32, 4, j % 2 ? SNOW[1] : SNOW[0])).join('') + (n ? dot(x + 21, y + 32 - (n - 1) * 5, 2, WAX[0]) : ''); }).join('')) },
+      { half: 1, say: 'Whose is that?', who: 'Bram', draw: () => half(bands(h2, H, room), bust(11, 'think', 8, 30, 156)) },
+      { half: 1, say: 'Mine, dear. Nobody writes to the post.', who: 'Queen Sunniva', draw: () => half(bands(h2, H, room), face({ ...SUNNIVA, brow: undefined, eyes: 'tired' }, 8, 32, 156)) },
+      { cap: 'It snowed that night for the first time. He asked the boys for some paper. He sat up until two, and he crossed out nearly all of it.', draw: () => wide(box(0, 0, W, H, '#1c1a2a'), box(196, 18, 130, 104, NIGHT[1]), `<svg x="196" y="18" width="130" height="104">${pines(130, 104, 9, NIGHT[0], { min: 18, max: 44, seed: 3 })}${flakes(130, 40, 13)}</svg>`, l('M261 18V122M196 70H326', TWIG[1], 4), box(188, 122, 146, 8, SNOW[0]), dot(76, 120, 78, GLOW, 0.17), box(0, 168, W, 32, TWIG[2]), box(20, 148, 176, 7, TWIG[0]), box(30, 155, 7, 46, TWIG[1]), box(180, 155, 7, 46, TWIG[1]), at(44, 148, 1.300, candle(1)), at(122, 172, 1.900, f('M-11 0L-11 -22Q-9 -34 0 -34Q9 -34 11 -22L11 0Z', '#4a5f7a') + l('M-9 -26L-18 -14L-8 -12', '#38495f', 5) + dot(0, -41, 7, '#d9a98a') + f('M-7 -41Q-7 -29 0 -28Q7 -29 7 -41Q0 -36 -7 -41Z', '#5d3f2a') + l('M-4.500 -43h3M2 -43h3', K, 1.200) + f('M-7.500 -45L-9 -55L-3 -50L0 -58L3 -50L9 -55L7.500 -45Z', '#e2ad4b')), f('M70 146L104 144L106 150L72 151Z', SNOW[0]), [[60, 190], [96, 182], [168, 192], [206, 186], [232, 194], [30, 184]].map(([x, y], i) => at(x, y, 0.9, f('M-8 0L-10 -7L-3 -11L4 -9L9 -4L5 2Z', i % 2 ? SNOW[1] : SNOW[0]) + l('M-6 -4l6 -3l5 4', '#8d93a8', 1))).join('')) }] },
+    { id: 'r-wall', at: 11800, title: 'Behind the curtain', page: [
+      { half: 1, say: 'They will bring me these. They\'ve done it for forty years. It\'s always the same sort of scrap, and it\'s never got a name on.', who: 'Queen Sunniva', draw: () => half(bands(h2, H, room), f('M112 -4H176V204H122Q134 100 112 -4Z', WAX[0]), l('M130 -4Q146 100 138 204M152 -4Q160 100 156 204', WAX[1], 5), face(SUNNIVA, -12, 34, 150)) },
+      { half: 1, cap: 'She pulled back the curtain.', draw: () => half(box(0, 0, h2, H, TWIG[2]), [[30, 30, 'Nf3?', -6], [82, 24, 'g6', 4], [136, 34, 'e5', -3], [36, 74, '...d6', 5], [92, 70, 'O-O', -5], [142, 80, 'gxf6', 6], [28, 122, 'Bxf6', 3], [84, 118, 'Kb1?', -4], [138, 126, 'a5', 5], [40, 168, 'Rd3', -6], [96, 166, '...b2', 3], [144, 172, 'e4', -2]].map(([x, y, t, r]) => page(x, y, 1.080, t, r)).join(''), l('M30 20L82 14L136 24M92 60L142 70M28 112L84 108', WAX[0], 1, 0.8), f('M-4 -4H26Q10 90 20 204H-4Z', WAX[0]), l('M6 -4Q0 100 8 204', WAX[1], 5)) },
+      { cap: 'Bram got his own scraps out, ten of them, one from every crown he\'d beaten. He held them up against hers. They were the same hand. They were the same paper. They went in order.', draw: () => wide(box(0, 0, W, H, TWIG[1]), dot(180, 80, 150, GLOW, 0.12), [['1. d4', 'd6'], ['2. e4', 'g6'], ['3. f4', 'Nd7'], ['4. Nc3', 'a6'], ['5. Be3', 'e6']].map(([a, b], i) => page(44 + i * 68, 46, 1.380, a, (i % 2) * 4 - 2, BRASS[0]) + page(44 + i * 68, 92, 1.380, b, 2 - (i % 2) * 5, BRASS[0])).join(''), l('M44 30V92M112 30V92M180 30V92M248 30V92M316 30V92M44 76L112 30M112 76L180 30M180 76L248 30M248 76L316 30', WAX[0], 1.300, 0.75), f('M96 204Q92 160 112 142Q116 134 122 138L118 156L130 140Q136 140 134 148L128 160Q138 154 140 160L128 178V204Z', '#d9a98a'), f('M272 204V176L258 160Q258 152 268 158L262 146Q264 138 270 142L280 158L278 138Q284 132 288 142Q308 164 302 204Z', '#d9a98a')) },
+      { half: 1, say: 'It\'s one game. All of it. It was always one game.', who: 'Bram', draw: () => half(bands(h2, H, room), bust(11, 'think', 8, 30, 156)) },
+      { half: 1, say: 'I know who stole the Duke\'s spoons, dear. I know what the Duchess does on Thursdays. I don\'t know who was playing.', who: 'Queen Sunniva', draw: () => half(bands(h2, H, room), face({ ...SUNNIVA, brow: undefined, eyes: 'wide' }, 8, 32, 156, true)) }] },
+    { id: 'r-snow', at: 12000, title: 'Post', page: [
+      { cap: 'In the morning a rook came in with a letter. The queen put on her glasses and reached for the kettle, to steam it open. Then she saw the name on it.', draw: () => wide(bands(W, H, ['#8d98b8', '#c9cede', '#f0e4d6'], 19), f('M250 160V44Q286 4 322 44V160Z', '#e6ebf4'), flakes(W, 0), `<svg x="250" y="14" width="72" height="146">${flakes(72, 34, 17)}</svg>`, l('M286 22V160M250 92H322', STONE[2], 3), box(0, 176, W, 24, TWIG[1]), rook(214, 128, 1.500, { fly: 1, flip: 1, holds: letter(0, 6, 1.300, 8) }), at(84, 184, 2.450, f('M-15 0Q-16 -22 -9 -34H9Q16 -22 15 0Z', PLUM[0]) + f('M3 -34H9Q16 -22 15 0H7Q8 -22 3 -34Z', PLUM[1]) + dot(0, -43, 7, SKIN) + f('M-8 -40L-13 -44L-9 -48L-12 -54L-5 -53L-2 -58L2 -53L8 -56L8 -50L13 -48L8 -42Q7 -49 0 -49Q-7 -49 -8 -40Z', '#dedbd2') + `<circle cx="-2.500" cy="-43" r="2.700" fill="none" stroke="${K}" stroke-width=".9"/><circle cx="3.500" cy="-43" r="2.700" fill="none" stroke="${K}" stroke-width=".9"/>` + dot(-2.500, -43, 0.900, K) + dot(3.500, -43, 0.900, K) + l('M9 -31L20 -30', PLUM[1], 5) + dot(22, -30, 3, SKIN))) },
+      { half: 1, cap: '"Dear Queen. I have been thinking about your roof."', draw: () => half(bands(h2, H, ['#c9cede', '#dfe0e6', '#f0e4d6']), at(86, 100, 1, f('M-70 -82L66 -86L72 78L-66 84Z', SNOW[0]) + f('M44 80L72 52V78Z', SNOW[1]) + text('Dear Queen.', -54, -48, 16) + text('I have been', -54, -20, 16) + text('thinking about', -54, 2, 16) + text('your roof.', -54, 24, 16) + l('M-54 44q20 -5 40 0t40 0M-54 60q14 -4 28 0', '#8d93a8', 1.800) + l('M-56 -34h70M-50 -38h50', '#8d93a8', 2.600, 0.5), ' rotate(-3)')) },
+      { half: 1, say: 'It\'s terrible. It\'s the worst one I\'ve ever seen.', who: 'Queen Sunniva', draw: () => half(bands(h2, H, ['#8d98b8', '#c9cede', '#f0e4d6']), face({ ...SUNNIVA, brow: undefined, wet: 1 }, 8, 32, 156)) },
+      { cap: 'She put it in the empty space, and took it out again, and read it, and put it back. She did that all day. The rooks had never had to wait before.', draw: () => wide(bands(W, H, room, 23), box(190, 12, 156, 176, TWIG[2]), Array.from({ length: 9 }, (_, i) => { const x = 196 + (i % 3) * 50, y = 18 + Math.floor(i / 3) * 57, n = i === 4 ? 0 : 3 + (i % 3); return box(x, y, 45, 51, i === 4 ? GLOW : TWIG[1], i === 4 ? 0.5 : 1) + Array.from({ length: n }, (_, j) => box(x + 4 + j * 1.500, y + 42 - j * 6, 34, 4.500, j % 2 ? SNOW[1] : SNOW[0])).join(''); }).join(''), letter(268, 108, 1.250, -4), at(132, 190, 2.500, f('M-15 0Q-16 -22 -9 -34H9Q16 -22 15 0Z', PLUM[0]) + f('M-3 -34H-9Q-16 -22 -15 0H-7Q-8 -22 -3 -34Z', PLUM[1]) + dot(0, -43, 7, SKIN) + f('M-8 -36L-13 -44L-9 -48L-12 -54L-5 -53L-2 -58L2 -53L8 -56L8 -50L13 -48L8 -42Q4 -47 2 -38L-2 -35Z', '#dedbd2') + dot(4, -43, 0.900, K) + l('M8 -31L24 -36L42 -34', PLUM[0], 5) + dot(44, -34, 3, SKIN)), [18, 46, 74].map((x, i) => rook(x + 4, 196 - i * 3, 0.95, { holds: letter(0, 4, 0.8, i * 10 - 8) })).join('')) },
+      { move: 1, say: 'This was sewn into my pillow when I was born. It\'s the only letter I never opened. You do it, dear. I\'ve got something to read.', who: 'Queen Sunniva', draw: () => wide(bands(W, H, ['#8d98b8', '#c9cede', '#f0e4d6'], 25), face({ ...SUNNIVA, brow: undefined }, 8, 28, 146), at(256, 98, 1, f('M-64 -30L0 -78L64 -30V48H-64Z', '#b7bccd') + f('M-54 -66H54V30H-54Z', SNOW[0]) + `<text x="0" y="-24" font-family="Georgia, serif" font-size="34" font-weight="700" fill="#2d2b3a" text-anchor="middle">6. Bd3</text>` + f('M-64 -30L-4 18H4L64 -30V48H-64Z', '#dfe2ec') + f('M-64 48L-8 14Q0 10 8 14L64 48Z', SNOW[1]) + f('M-11 22Q-13 11 0 9Q13 11 12 22Q9 33 0 33Q-10 32 -11 22Z', WAX[0]) + l('M-9 14L-2 20L-6 26L3 32', WAX[1], 2.200), ' rotate(-3)'), specks(W, 26, 12, 51)) }] },
+  ];
+};
+
+/** Lakes and black pines, and the first snow. */
+const day = (id, night, light, sky, far, ground) => ({ id: `rookery-${id}`, kind: 'rookery', air: 'rookery', night, light, sky, far, ground, bed: night ? '#15172a' : '#4d4c60', rim: night ? '#0c0d18' : '#2c2b3c' });
+const WORLDS = [
+  day('first', false, [84, 84, 13, '#fdf6ea'], ['#8593b4', '#b4bdd0', '#e6e2e0'], ['#7585a0', '#566681'], ['#c3cadb', '#99a4bd', '#6f7c99', '#4f5b77']),
+  day('lilac', false, [300, 92, 14, '#ffeadb'], ['#6e739c', '#a99cba', '#e6c6c4'], ['#6d6f95', '#52547a'], ['#aeabc8', '#8584a7', '#615f84', '#454463']),
+  day('slush', false, [96, 80, 11, '#f0f1ee'], ['#6f7f8e', '#9fabb3', '#d0d3d2'], ['#617482', '#475a69'], ['#8b9aa0', '#6a7a83', '#4e5d68', '#384550']),
+  day('roost', false, [286, 134, 23, '#ffb99a'], ['#383a63', '#865f88', '#e69a88'], ['#5a4d76', '#42395f'], ['#7c6c94', '#5d5177', '#443c5c', '#302b45']),
+  day('night', true, [292, 70, 14, '#eef0fa'], ['#0c0f20', '#1d2340', '#434a6e'], ['#1c223c', '#1a1e35'], ['#3a4263', '#292f4b', '#1d2239', '#15182a']),
+];
+const shadow = (w) => `<ellipse cx="${w * 0.35}" cy="0" rx="${w}" ry="${w * 0.17}" fill="#000" opacity=".22"/>`;
+const snowPine = `${shadow(15)}<path d="M-3 0V-11H3V0Z" fill="#372b2b"/><path d="M-19 -9L-10 -26H-14L-6 -43H-9L0 -66L9 -43H6L14 -26H10L19 -9Q0 -4 -19 -9Z" fill="#2f3e50"/><path d="M0 -66L9 -43H6L14 -26H10L19 -9Q12 -7 5 -6.500Z" fill="#1f2a39"/><path d="M0 -66L-8 -46L-3 -48L1 -45L7 -48ZM-7 -41L-13 -28L-6 -30L-1 -27L5 -31L-2 -40ZM-11 -23L-18 -10L-9 -13L-3 -10L3 -14L-4 -23Z" fill="#f3f4f8"/>`;
+const rookPost = `${shadow(8)}<path d="M-2.500 0V-34H2.500V0Z" fill="#54413a"/><path d="M-13 -31H13" stroke="#54413a" stroke-width="3"/><path d="M-20 -35Q-15 -49 -4 -54Q-2 -63 5 -64Q12 -64 13 -57Q13 -41 3 -36Q-6 -33 -11 -36Z" fill="#2f3044"/><path d="M-20 -35Q-13 -48 -3 -50Q6 -47 3 -36Q-6 -33 -11 -36Z" fill="#191a26"/><path d="M11 -62.500Q19 -61 25 -56Q18 -55.500 12.500 -56Z" fill="#8f8b98"/><circle cx="8" cy="-59" r="1.500" fill="#f3f4f8"/><path d="M21 -56H32V-47H21Z" fill="#f3f4f8"/><path d="M21 -56L26.500 -51L32 -56" fill="none" stroke="#8d93a8"/><circle cx="26.500" cy="-51" r="1.700" fill="#b8324a"/>`;
+const pigeonholes = `<!--rock-->${shadow(14)}<path d="M-9 0V-14H-6V0ZM6 0V-14H9V0Z" fill="#372b2b"/><path d="M-15 -14H15V-42H-15Z" fill="#7a614e"/><path d="M6 -14H15V-42H6Z" fill="#54413a"/><g fill="#191520"><rect x="-12" y="-39" width="7" height="6"/><rect x="-3.500" y="-39" width="7" height="6"/><rect x="5" y="-39" width="7" height="6"/><rect x="-12" y="-31" width="7" height="6"/><rect x="-3.500" y="-31" width="7" height="6"/><rect x="5" y="-31" width="7" height="6"/><rect x="-12" y="-23" width="7" height="6"/><rect x="-3.500" y="-23" width="7" height="6"/><rect x="5" y="-23" width="7" height="6"/></g><path d="M-11 -33.500h5M-2.500 -25.500h5M6 -33.500h5M-11 -17.500h5M6 -17.500h5M-2.500 -34h5" stroke="#f3f4f8" stroke-width="2"/><path d="M-19 -42L0 -54L19 -42Z" fill="#5a3f66"/><path d="M-19 -42L0 -54L8 -49Q0 -44 -6 -46Q-12 -40 -19 -42Z" fill="#f3f4f8"/>`;
+const keyTree = `<!--rock-->${shadow(12)}<path d="M-4 0Q-2 -18 -4 -30L-17 -44M-3 -26L10 -42M-4 -30L-3 -52M-11 -38L-10 -48M5 -36L16 -38" fill="none" stroke="#54413a" stroke-width="4" stroke-linecap="round"/><g fill="none" stroke="#d9b45a" stroke-width="1.800"><circle cx="-16" cy="-35" r="2.600"/><path d="M-16 -32.400V-24H-13"/><circle cx="11" cy="-32" r="2.600"/><path d="M11 -29.400V-21H14"/><circle cx="1" cy="-38" r="2.300"/><path d="M1 -35.700V-28H3.500"/></g><path d="M-9 0Q-3 -5 5 0Z" fill="#f3f4f8"/>`;
+const ice = `<ellipse rx="22" ry="7" fill="#6d829c"/><ellipse cx="-1" cy="-1" rx="20" ry="5.600" fill="#a9b9cc"/><path d="M-14 -2L-3 0L2 -4M-3 0L3 3L12 1" fill="none" stroke="#f3f4f8" stroke-width="1.300"/><path d="M-22 0Q-20 -6 -10 -7Q-18 -3 -16 3Z" fill="#f3f4f8"/><path d="M16 3L18 -17M20 2L23 -13" stroke="#7a614e" stroke-width="1.700" stroke-linecap="round"/><path d="M17.500 -17v7M22.500 -14v6" stroke="#54413a" stroke-width="3.600" stroke-linecap="round"/>`;
+const chairUp = `<!--rock-->${shadow(12)}<path d="M-10 0V-34H-6V0ZM7 0V-15H11V0Z" fill="#7a614e"/><path d="M-10 -18H12V-13H-10Z" fill="#54413a"/><path d="M-10 -30H-1V-26H-10Z" fill="#7a614e"/><path d="M-8 -34Q-14 -48 -20 -56M-8 -34Q-6 -50 -2 -60M10 -18Q14 -40 16 -54" stroke="#cdd3e0" stroke-width="1"/><path d="M-10 -18Q0 -22 12 -18Z" fill="#f3f4f8"/>`;
+const PROPS = [[snowPine, 15, 68, 14], [rookPost, 12, 66, 6], [pigeonholes, 15, 54, 3], [keyTree, 13, 54, 3], [ice, 22, 18, 5], [chairUp, 12, 58, 1]];
+const HORIZON = 'M-10 230V146L4 128L16 144L28 118L42 142L54 124L68 148L84 160H326L338 140L350 120L362 142L376 114L390 140L410 122V240H-10Z'; // black pines on both sides, a lake between
+const beyond = (a, b) => `<path d="M78 158H332V200H78Z" fill="${a}"/><path d="M84 158H328V161H84Z" fill="#f3f4f8" opacity=".55"/><path d="M112 172h34M180 168h26M236 175h40M286 167h22M146 182h30" stroke="#f3f4f8" stroke-width="1.500" opacity=".4" stroke-linecap="round"/><path d="${Array.from({ length: 34 }, (_, i) => { const t = i * 0.74, r = 46 + (i % 7) * 13, x = Math.round(200 + Math.cos(t) * r * 1.35), y = Math.round(82 + Math.sin(t) * r * 0.46), s = 2.4 + (i % 4); return `M${x - s} ${y - s * 0.5}Q${x - s * 0.4} ${y - s * 0.8} ${x} ${y}Q${x + s * 0.4} ${y - s * 0.8} ${x + s} ${y - s * 0.5}`; }).join('')}" fill="none" stroke="#191a26" stroke-width="1.600" opacity=".7" stroke-linecap="round"/><path d="M-10 200V176L2 152L12 174L24 146L36 172L48 154L60 178L74 186ZM338 184L350 166L362 180L374 150L388 178L410 158V200H338Z" fill="${b}" opacity=".9"/>`;
+const P = (s) => s.trim().split('\n').map((x) => x.split(' | '));
+const PLACES = P(`
+First Snow | It's only practising.
+The Watching Pine | All of it.
+Sandwich Point | You had one. You had one a second ago.
+Lake Hush | It's listening as well.
+The Return Address | They all put it on. It saves the birds asking.
+Feather Fall | Write with it, or put it in your hat. Don't give it back.
+Col's Rock | He does you very well. He's got the walk.
+The Second Post | It's when the first one changes its mind.
+Whisper Ice | It creaks in other people's voices.
+The Button Hoard | They've sorted them by how annoyed you were.
+The Love Letters | They're hers. I mean that she wrote them. She wrote both ends.
+Dear Sir or Madam | It turned out to be a goose.
+The Wax Pond | It's red, and it never sets if you're sorry.
+Rook School | Lesson one is spoons.
+Ten Thousand Eyes | Give or take one. He was in a fight.
+The Steam Kettle | It's never made tea.
+The Reading Stone | The boys stand on it. Yesterday it was your laundry list.
+Black Pine Bend | It gets dark here about an hour before it needs to.
+The Stolen Signpost | It says Rookmere, and they've got it in a nest.
+Kind Regards | She thinks that's the saddest place in the west.
+Lost and Found | Found, mostly.
+The Envelope Maker | He's never read a word. He says the outsides are enough.
+P.S. | That's where they put what they meant.
+The Blot | She spilt it on purpose. They got married in June.
+Halfway Nest | There's an egg, two rings, and somebody's glasses.
+Crow Corner | He isn't one of them. He's hoping they won't notice.
+The Unsent Drawer | It's the heaviest thing in Rookmere.
+The Chair Lift | Tuck your feet in.
+Two Hundred Strings | One's gone. It's fine. It's probably fine.
+A Long Way Down | The boys spit. They've got it down to a science.
+The Ink Well | It's forty fathoms, and she's nearly through it.
+Thursday's Secret | It's about the Duchess. It's not what you think. It's knitting.
+Gossip Reeds | They've got it slightly wrong.
+Snowed-Over Lane | The hedgehogs have a post box here. It's very small.
+The Forger's Pen | Eleven handwritings, and a different nib for each.
+The Duke's Spoons | They're all here. He's written to complain. That's here, too.
+The Key Wood | It jingles when the wind gets up.
+No Door | Knock wherever you like.
+The Boys' Attic | Forty hammocks, and one book about a pirate, in forty pieces.
+The Slow Rook | He walks. It gets there.
+Dictation Hill | They wait on the fence until she's finished the sentence.
+The Third Wedding | Neither of them could write. She was very pleased with that one.
+The Empty Space | Somebody dusts it.
+Red Curtain | You're not supposed to. Nobody ever supposes.
+A Pin and a Thread | It goes from here to somewhere you've already been.
+Same Hand, Same Paper | Look at the g.
+Two in the Morning | There's one light on, and a lot of crossing out.
+The Kettle's Day Off | It's sulking.
+Wait in Line | There are four hundred rooks here, and she's reading it again.
+The Rookery | They've built her a letter box. It's got one thing in it, so far.`);
+const LAND = { name: 'Rookmere', queen: 'Queen Sunniva Alder, the Birdwife', worlds: WORLDS, places: PLACES, seat: rookery, seatW: 80, home: 'The Rookery', kind: 'rookery', props: PROPS, horizon: HORIZON, beyond };
+
+return { LAND, STORY: ROOKMERE };
+})();
+
+export const LAND13 = (() => {
+// The thirteenth land: Merrow Green, river meadows and a palace made of canvas. King Jocelyn, elected for a year, eleven years ago.
+
+const CANVAS = ['#f0e2c0', '#d3bd90', '#a48b62'], STRIPE = ['#a8433a', '#742c2c'], GOLD = ['#dcae48', '#a0762c'], TEAL = ['#3f6b69', '#294846'], MEAD = ['#8fa050', '#6a8043', '#4a6038', '#33452f'], RIVER = ['#a8c8c4', '#6b9a9c', '#47747c'], WOOD = ['#8b6845', '#5f452f', '#3e2d22'], NIGHT = ['#1f2536', '#34405a', '#5b6a7c'], GLOW = '#ffd58a';
+const PASK = { skin: 2, hair: 'curly', tint: 'fair', beard: 'moustache', brow: 'sly', chest: ['motley', ['#a8433a', '#742c2c'], ['#dcae48', '#a0762c']] };
+const DOT = { skin: 1, hair: 'bun', tint: 'red', soft: 1, brow: 'sly', chest: ['apron', CANVAS, TEAL] };
+const HATLESS = { skin: 0, hair: 'fringe', tint: 'brown', beard: 'short', eyes: 'wide', chest: ['jerkin', ['#6a8043', '#4a6038'], GOLD] };
+const GRAN = { skin: 3, hair: 'bun', tint: 'white', soft: 1, old: 1, chest: ['tunic', TEAL, GOLD] };
+
+const pennant = (x, y, s = 1, c = STRIPE[0], d = 1) => at(x, y, s, l('M0 0V-16', WOOD[1], 1.500) + f(`M0 -16Q${7 * d} -18 ${16 * d} -11Q${8 * d} -11 0 -7Z`, c));
+const banner = (h = 40, s = 1) => at(0, 0, s, l(`M0 0V${-h}`, WOOD[1], 2) + f(`M0 ${-h}H29V${-h + 25}H0Z`, GOLD[0]) + at(14.500, -h + 21, 0.44, tent(0, 0, 40, 34, 5)));
+/** One striped tent: a cone on a drum. n = stripes. */
+function tent(x, y, w, t, n = 7, { lit, c = STRIPE, open = 1 } = {}) {
+  const e = y - t * 0.42, top = y - t; let o = '';
+  const X = (i, k) => x - (w / 2) * k + (w * k * i) / n;
+  for (let i = 0; i < n; i++) o += f(`M${X(i, 1)} ${y}L${X(i, 1)} ${e}H${X(i + 1, 1)}V${y}Z`, i % 2 ? c[i > n * 0.6 ? 1 : 0] : CANVAS[i > n * 0.6 ? 1 : 0]) + f(`M${X(i, 1.120)} ${e}Q${x + (X(i, 1) - x) * 0.4} ${e - t * 0.24} ${x} ${top}Q${x + (X(i + 1, 1) - x) * 0.4} ${e - t * 0.24} ${X(i + 1, 1.120)} ${e}Z`, i % 2 ? c[i > n * 0.6 ? 1 : 0] : CANVAS[i > n * 0.6 ? 1 : 0]) + f(`M${X(i, 1.120)} ${e - 0.500}h${(w * 1.120) / n}q${-(w * 0.560) / n} ${t * 0.15} ${-(w * 1.120) / n} 0Z`, i % 2 ? CANVAS[0] : c[0]);
+  if (open) o += f(`M${x - w * 0.1} ${y}Q${x - w * 0.07} ${y - t * 0.26} ${x} ${y - t * 0.33}Q${x + w * 0.07} ${y - t * 0.26} ${x + w * 0.1} ${y}Z`, lit ? GLOW : WOOD[2]);
+  return o;
+}
+/** The Fairground: a palace that's packed up every Sunday. k = 0 (one tent and a wagon) … 1. */
+function fair(k = 1, lit = false) {
+  let o = '<ellipse cx="0" cy="4" rx="112" ry="8" fill="#1a2415" opacity=".4"/>';
+  if (k > 0.65) o += at(-74, -12, 1, l(`M0 -44L-14 0M0 -44L14 0`, WOOD[1], 3) + `<circle cx="0" cy="-44" r="30" fill="none" stroke="${WOOD[0]}" stroke-width="3.400"/><circle cx="0" cy="-44" r="24" fill="none" stroke="${GOLD[0]}" stroke-width="1.200"/>` + l(Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2 + 0.2; return `M0 -44L${(Math.cos(a) * 30).toFixed(1)} ${(-44 + Math.sin(a) * 30).toFixed(1)}`; }).join(''), WOOD[0], 1.500) + Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2 + 0.2, x = Math.cos(a) * 30, y = -44 + Math.sin(a) * 30; return f(`M${(x - 5).toFixed(1)} ${(y + 1).toFixed(1)}h10l-2 7h-6Z`, i % 2 ? STRIPE[0] : TEAL[0]) + (lit ? dot(x, y, 1.800, GLOW) : ''); }).join('')) + tent(80, -8, 48, 62, 7, { lit, c: TEAL }) + pennant(80, -69, 1, TEAL[0]);
+  if (k > 0.3) o += tent(-47, -4, 48, 74, 7, { lit, c: GOLD }) + pennant(-47, -77, 1, GOLD[0]) + tent(48, -2, 46, 70, 7, { lit }) + pennant(48, -71, 1, STRIPE[0]);
+  o += tent(0, 2, 74, 116, 9, { lit }) + pennant(0, -113, 1.500, GOLD[0]) + `<path d="M-40 -46Q0 -36 40 -46" fill="none" stroke="${GOLD[0]}" stroke-width="1.600"/>`;
+  if (k > 0.3) o += l('M0 -98Q-30 -74 -47 -66M0 -98Q30 -72 48 -64', WOOD[1], 0.900) + [[-13, -88], [-26, -78], [-38, -70], [13, -87], [26, -77], [38, -69]].map(([x, y], i) => lit ? dot(x, y + 1, 2, GLOW) : f(`M${x - 2.500} ${y - 1}h5l-2.500 5Z`, [GOLD[0], TEAL[0], STRIPE[0]][i % 3])).join('');
+  o += at(k > 0.3 ? 92 : 58, 4, 0.9, cart());
+  return o + (k > 0.65 ? at(-100, 2, 0.6, banner(38)) : '');
+}
+const cart = (c = STRIPE) => box(-20, -26, 40, 18, c[0]) + box(6, -26, 14, 18, c[1]) + f('M-24 -26Q0 -40 24 -26Z', CANVAS[0]) + f('M4 -33Q16 -32 24 -26H8Z', CANVAS[1]) + box(-14, -22, 9, 9, WOOD[2]) + box(-20, -11, 40, 3, GOLD[0]) + [-12, 12].map((x) => `<circle cx="${x}" cy="-6" r="6.500" fill="none" stroke="${WOOD[1]}" stroke-width="2.200"/>` + l(`M${x - 6} -6h12M${x} -12v12`, WOOD[1], 1.200)).join('');
+const meadow = (w, h, seed = 4) => bands(w, h, ['#8fb4b8', '#c3d2b8', '#eedfa8'], seed);
+const seeds = (w, n, seed = 7, c = '#fffdf0') => { const R = rng(seed); return Array.from({ length: n }, () => at(R() * w, R() * 150, 0.7 + R() * 0.6, l('M0 0V6M0 0L-4 -4M0 0L0 -5M0 0L4 -4M0 0L-5 -1M0 0L5 -1', c, 0.900))).join(''); };
+const kite = (x, y, s, c = STRIPE) => at(x, y, s, f('M0 -14L10 0L0 18L-10 0Z', c[0]) + f('M0 -14L10 0L0 18Z', c[1]) + l('M0 18Q-6 26 0 34T0 50', WOOD[1], 1) + f('M-4 27l5 2l-1 -5ZM4 38l-5 1l3 4Z', GOLD[0]));
+const bram = (x, y, s) => at(x, y, s, f('M-9 0L-10 -26Q-8 -38 0 -38Q9 -38 10 -26L9 0Z', '#4a5f7a') + dot(0, -44, 6.500, '#d9a98a') + dot(-2.500, -45, 0.900, K) + dot(2.500, -45, 0.900, K) + f('M-7 -48L-8 -57L-3 -53L0 -60L3 -53L8 -57L7 -48Z', '#e2ad4b'));
+const who = (x, y, s, sk, c, hair = '#3b2a22', { arm = 0, dress } = {}) => at(x, y, s, (dress ? f('M-13 0Q-10 -20 -6 -28L-7 -37Q0 -42 7 -37L6 -28Q10 -20 13 0Z', c) : l('M-4 0V-16M4 0V-16', '#2b2926', 5) + f('M-9 -13L-8 -36Q0 -42 8 -36L9 -13Z', c)) + dot(0, -46, 6.500, sk) + dot(-2.500, -46, 0.900, K) + dot(2.500, -46, 0.900, K) + l('M-2.500 -42.500Q0 -41 2.500 -42.500', K, 0.900) + f('M-7 -46Q-8 -55 0 -55Q8 -55 7 -46Q4 -51 0 -51Q-4 -51 -7 -46Z', hair) + (arm ? l(`M7 -35L13 -46L12 -${58 + arm}`, c, 4) + dot(12, -60 - arm, 2.600, sk) : ''));
+const strong = (x, y, s) => at(x, y, s, l('M-7 0L-6 -20M7 0L6 -20', '#c79068', 8) + f('M-14 -16Q-20 -44 -14 -52H14Q20 -44 14 -16Z', STRIPE[0]) + l('M-16 -26H16M-17 -37H17', CANVAS[0], 4) + l('M-14 -48L-28 -60L-22 -78M14 -48L28 -60L22 -78', '#c79068', 8) + dot(0, -61, 8.500, '#c79068') + l('M-7 -57Q-2 -61 0 -57Q2 -61 7 -57', '#3b2a22', 3) + dot(-3, -63, 1.100, K) + dot(3, -63, 1.100, K) + l('M-46 -80H46', '#4b4a4f', 3.600) + dot(-46, -80, 13, '#4b4a4f') + dot(46, -80, 13, '#4b4a4f') + dot(-49, -84, 4, '#85858c') + dot(43, -84, 4, '#85858c'));
+const poster = (x, y, s, t, r = 0, c = GOLD[0]) => at(x, y, s, box(-32, -40, 64, 80, CANVAS[0]) + box(-28, -36, 56, 40, c) + dot(0, -14, 11, '#c79068') + f('M-12 -14Q-16 -30 0 -30Q16 -30 12 -14Q8 -23 0 -23Q-8 -23 -12 -14Z', '#cda863') + l('M-6 -8Q-2 -12 0 -8Q2 -12 6 -8', '#cda863', 2.600) + dot(-4, -15, 1.200, K) + dot(4, -15, 1.200, K) + t.map((q, i) => `<text x="0" y="${17 + i * 13}" font-family="Georgia, serif" font-size="${i ? 10 : 12}" font-weight="700" fill="#4a2c26" text-anchor="middle">${q}</text>`).join(''), ` rotate(${r})`);
+const law = (x, y, s, lines, r = 0) => at(x, y, s, f('M-46 -34L44 -36L47 33L-44 36Z', CANVAS[0]) + dot(0, -31, 2.600, STRIPE[0]) + lines.map((t, i) => `<text x="0" y="${-14 + i * 12.500}" font-family="Georgia, serif" font-size="9.500" fill="#3f352a" text-anchor="middle" font-style="italic">${t}</text>`).join(''), ` rotate(${r})`);
+const goose = (x, y, s) => at(x, y, s, l('M-2 0V-8M5 0V-8', '#d98a3c', 2) + f('M-24 -14Q-10 -30 6 -24L8 -40Q8 -50 16 -50Q24 -49 22 -42Q17 -40 17 -22Q14 -6 0 -6Q-14 -6 -24 -14Z', '#f3efe2') + f('M-24 -14Q-6 -22 8 -16Q6 -6 -2 -6Q-14 -6 -24 -14Z', '#cfc8b4') + f('M21 -48L31 -44L21 -42Z', '#d98a3c') + dot(17, -46, 1.200, K));
+const bells = (x, y, s, r = 0) => at(x, y, s, f('M-18 6Q-20 -14 -34 -12Q-20 -28 -4 -18Q4 -34 18 -26Q14 -18 18 6Z', STRIPE[0]) + f('M0 6Q-4 -10 -4 -18Q4 -34 18 -26Q14 -18 18 6Z', GOLD[0]) + dot(-34, -11, 4, GOLD[1]) + dot(19, -27, 4, STRIPE[1]) + box(-19, 4, 38, 5, CANVAS[1]), ` rotate(${r})`);
+
+const MERROW = (panel) => {
+  const W = 360, H = 200, h2 = 172, wide = (...p) => panel(W, ...p), half = (...p) => panel(h2, ...p);
+  const inside = ['#6b3431', '#a8655a', '#dcb88c'], dim = ['#251f2a', '#46343a', '#6e5048'];
+  return [
+    { id: 'f-open', at: 12001, title: 'Merrow Green', opening: true, page: [
+      { cap: 'Merrow Green. The palace had been here on Saturday. There was a big square of flat grass, and a man looking for his hat.', draw: () => wide(meadow(W, H), f('M-4 204V122Q90 106 190 116T364 110V204Z', MEAD[0]), at(262, 122, 0.56, fair(1)), f('M-4 138Q60 128 130 138T260 134T364 130V146Q260 150 130 154T-4 154Z', RIVER[1]), l('M20 145h26M90 147h30M180 143h34M280 141h30', RIVER[0], 1.600), f('M-4 204V156Q120 146 364 150V204Z', MEAD[1]), f('M96 160H232L268 196H62Z', '#b0b264'), l('M96 160L62 196M232 160L268 196M150 160L140 196M190 160L200 196', '#d3cf86', 1.600), [[62, 196], [268, 196], [96, 160], [232, 160]].map(([x, y]) => l(`M${x - 4} ${y + 2}L${x + 2} ${y - 8}`, WOOD[1], 3)).join(''), at(176, 188, 1.250, f('M-10 0L-14 -16Q-10 -28 2 -28L12 -20L8 -6L10 0Z', '#6a8043') + dot(16, -22, 6, '#e6bd9c') + f('M11 -24Q12 -32 20 -29Q16 -27 14 -22Z', '#5d3f2a') + l('M8 -14L18 -4', '#6a8043', 4) + dot(17, -22, 0.900, K)), bram(304, 192, 0.9), kite(48, 50, 0.9), kite(330, 34, 0.6, TEAL), seeds(W, 16)) },
+      { half: 1, say: 'It\'s Sunday. It\'s gone to Lower Merrow. It\'ll have my hat on it somewhere.', who: 'A man with no hat', draw: () => half(meadow(h2, H), face(HATLESS, 8, 32, 156), seeds(h2, 7, 11)) },
+      { half: 1, cap: 'Bram caught up with it on Tuesday.', draw: () => half(meadow(h2, H, 8), f('M-4 204V136Q80 124 176 132V204Z', MEAD[0]), f('M-4 204V176Q80 168 176 172V204Z', '#c3a878'), at(120, 176, 1.900, cart()), l('M78 158L58 156', WOOD[1], 3), at(26, 178, 1.500, l('M-3 -12L-12 -2M3 -12L10 0', '#2c3a4c', 5) + f('M-7 -10L-5 -36Q2 -42 10 -34L9 -10Z', '#4a5f7a') + l('M8 -32L20 -28', '#38495f', 4.500) + dot(6, -43, 6.500, '#d9a98a') + dot(9, -44, 0.900, K) + f('M-1 -47L-3 -56L3 -52L6 -59L9 -52L14 -56L13 -47Z', '#e2ad4b')), l('M2 168h-14M4 158h-18M160 60h0', '#fff', 2)) },
+      { cap: 'There were wrestlers, and tumblers, and a cook people crossed borders for. The throne was round the back, behind the coconuts.', draw: () => wide(bands(W, H, inside, 9), Array.from({ length: 10 }, (_, i) => f(`M180 -30L${i * 40 - 20} 92H${i * 40}Z`, i % 2 ? STRIPE[1] : CANVAS[1], 0.5)).join(''), f('M-4 204V160H364V204Z', '#8d7a45'), strong(70, 182, 1.300), at(166, 184, 1.150, who(0, 0, 1, '#84543a', TEAL[0]) + who(0, -53, 0.9, '#e6bd9c', GOLD[0], '#a3522c', { arm: 1 }) + [[-20, -112], [-6, -124], [10, -122], [24, -110]].map(([x, y], i) => dot(x, y, 3.400, [STRIPE[0], CANVAS[0], TEAL[0], GOLD[0]][i])).join('')), box(216, 126, 66, 8, WOOD[0]), box(222, 134, 5, 50, WOOD[1]), box(272, 134, 5, 50, WOOD[1]), [226, 240, 254, 268].map((x) => dot(x, 118, 7, '#6e4f34') + l(`M${x - 4} 114l3 3M${x + 1} 112l1 4`, '#a98a64', 1.300)).join(''), at(318, 184, 1.300, f('M-18 0V-58Q0 -72 18 -58V0Z', GOLD[1]) + f('M-13 0V-54Q0 -64 13 -54V0Z', STRIPE[1]) + box(-20, -24, 40, 6, GOLD[0])), bells(318, 118, 0.7, 8)) }] },
+    { id: 'f-joke', at: 12200, title: 'Why not?', page: [
+      { half: 1, say: 'I stood for a bet. I was a clown. My slogan was, Why not?', who: 'King Jocelyn', draw: () => half(bands(h2, H, inside), face(PASK, 8, 32, 156)) },
+      { half: 1, say: 'And?', who: 'Bram', draw: () => half(bands(h2, H, inside), bust(11, 'think', 8, 30, 156)) },
+      { cap: 'They\'d elected him for one year, to see what would happen. That was eleven years ago. He\'d won every time since, and every time he\'d promised a bit less.', draw: () => wide(bands(W, H, ['#7a5d41', '#94744f', '#a98a62'], 6), l(Array.from({ length: 9 }, (_, i) => `M${i * 44 + 6} -4V204`).join(''), WOOD[1], 2, 0.5), poster(58, 72, 1.300, ['WHY', 'NOT?'], -4), poster(144, 80, 1.300, ['WHY NOT', 'AGAIN?'], 3, TEAL[0]), poster(230, 72, 1.300, ['STILL', 'HERE'], -2, STRIPE[0]), poster(314, 84, 1.250, ['OH, ALL', 'RIGHT'], 5), goose(188, 198, 0.9)) },
+      { say: 'Last year I promised them nothing at all. They cheered for an hour. I went and sat in the coconuts.', who: 'King Jocelyn', draw: () => wide(bands(W, H, inside, 12), face({ ...PASK, brow: undefined }, 26, 26, 146), box(204, 150, 150, 50, WOOD[1]), Array.from({ length: 9 }, (_, i) => { const x = 220 + (i % 5) * 29 + (i > 4 ? 14 : 0), y = i > 4 ? 120 : 142; return dot(x, y, 14, '#6e4f34') + l(`M${x - 8} ${y - 7}l5 5M${x} ${y - 11}l1 7M${x + 6} ${y - 8}l-3 6`, '#a98a64', 1.800); }).join(''), box(200, 152, 160, 6, WOOD[0])) }] },
+    { id: 'f-friend', at: 12400, title: 'A friend', page: [
+      { cap: 'It was the best-run country Bram had ever been in. The bridges were mended. The wells were clean. He asked who\'d done it, and nobody could tell him.', draw: () => wide(meadow(W, H, 14), f('M-4 204V112Q120 98 364 108V204Z', MEAD[0]), f('M130 104Q160 130 144 160T166 204H240Q214 170 226 148T206 102Z', RIVER[1]), l('M158 122h26M166 146h28M176 176h26', RIVER[0], 1.600), f('M104 146Q186 104 268 146V158H252Q186 124 120 158H104Z', '#b7a98c'), f('M186 124Q230 128 268 146V158H252Q220 132 186 126Z', '#8d8068'), l('M104 142Q186 100 268 142', '#d9cdb0', 4), at(312, 176, 1.250, f('M-16 0V-14H16V0Z', '#b7a98c') + box(4, -14, 12, 14, '#8d8068') + l('M-13 -14V-36M13 -14V-36', WOOD[1], 3) + f('M-20 -36L0 -50L20 -36Z', STRIPE[0]) + l('M0 -36V-26', WOOD[1], 1.500) + f('M-4 -26H4L3 -18H-3Z', WOOD[0])), at(52, 176, 1, box(-22, -34, 44, 34, CANVAS[0]) + box(6, -34, 16, 34, CANVAS[1]) + f('M-28 -34L0 -58L28 -34Z', '#a5673f') + box(-6, -18, 12, 18, WOOD[1])), bram(186, 122, 0.72), seeds(W, 12, 17)) },
+      { half: 1, cap: 'There was just a notice.', draw: () => half(bands(h2, H, ['#6a8043', '#8b6845', '#5f452f']), box(8, 14, 156, 170, WOOD[0]), box(14, 20, 144, 158, WOOD[1]), law(86, 98, 1.500, ['Every child shall', 'have boots by the', 'first frost. Signed,', 'a friend.'], -2)) },
+      { half: 1, say: 'We get one every few months. We think it\'s the goose.', who: 'Dot, the cook', draw: () => half(bands(h2, H, inside), face(DOT, 8, 32, 156)) },
+      { cap: 'There were forty of them. They were all good. They were all about things like drains.', draw: () => wide(box(0, 0, W, H, WOOD[1]), Array.from({ length: 27 }, (_, i) => law(24 + (i % 7) * 52 + ((i * 7) % 9), 26 + Math.floor(i / 7) * 48 + ((i * 11) % 8), 0.62, [['Lamps by', 'the ford.'], ['One goose', 'each.'], ['Mind the', 'old wells.'], ['No tax on', 'soup.'], ['Drains', '(part two)'], ['Midwives', 'ride free.'], ['Fill in', 'that hole.']][i % 7], ((i * 13) % 11) - 5)).join(''), goose(318, 196, 1.250)) }] },
+    { id: 'f-light', at: 12600, title: 'Behind the coconuts', page: [
+      { cap: 'Dot fed both armies out of the same pot. Most of the wars at Merrow Green had ended that way.', draw: () => wide(meadow(W, H, 16), f('M-4 204V130Q120 120 364 128V204Z', MEAD[1]), who(180, 134, 1.250, '#e6bd9c', CANVAS[0], '#a3522c', { arm: 4, dress: 1 }), at(180, 178, 1.900, f('M-26 -30Q-32 2 0 4Q32 2 26 -30Z', '#33363b') + f('M8 -30H26Q32 2 0 4Q18 -6 8 -30Z', '#1f2125') + `<ellipse cx="0" cy="-30" rx="27" ry="6" fill="#a8653a"/>` + dot(-9, -31, 3, '#d98a3c') + dot(6, -29, 2.600, MEAD[0]) + dot(14, -31, 2.200, CANVAS[0]) + l('M-8 -40Q-13 -48 -7 -54M8 -40Q3 -48 9 -56', '#fff', 2, 0.6)), [[26, '#c79068'], [60, '#e6bd9c'], [94, '#84543a']].map(([x, c], i) => who(x, 188 - i * 2, 1.400, c, '#7d3a34', '#8d9599')).join(''), [[266, '#a97350'], [300, '#d9a882'], [334, '#66412e']].map(([x, c], i) => who(x, 184 + i * 2, 1.400, c, GOLD[0], '#3b2a22')).join(''), [[38, 150], [72, 148], [106, 148], [254, 148], [288, 150], [322, 152]].map(([x, y]) => at(x, y, 1, f('M-8 0Q-7 8 0 8Q7 8 8 0Z', CANVAS[1]))).join('')) },
+      { half: 1, say: 'He won\'t eat on a Sunday night. He says his stomach hurts from laughing.', who: 'Dot', draw: () => half(bands(h2, H, dim), face({ ...DOT, brow: undefined }, 8, 32, 156, true)) },
+      { half: 1, cap: 'There was a light on, round the back.', draw: () => half(bands(h2, H, NIGHT), moon(142, 34, 11), f('M-4 204V168Q80 160 176 166V204Z', '#1d2620'), tent(86, 176, 116, 148, 9, { lit: 1 }), box(0, 0, h2, H, '#141a2a', 0.42), f('M74 176Q78 134 86 124Q94 134 98 176Z', GLOW), dot(86, 152, 40, GLOW, 0.2), bram(138, 192, 1.150)) },
+      { cap: 'The king had his glasses on. His hat was on the peg, with a sock in each bell. He\'d got eleven books on drains.', draw: () => wide(bands(W, H, dim, 18), dot(196, 110, 120, GLOW, 0.16), box(60, 150, 250, 9, WOOD[0]), box(72, 159, 9, 45, WOOD[1]), box(288, 159, 9, 45, WOOD[1]), at(182, 152, 2.100, f('M-13 0L-12 -24Q-9 -34 0 -34Q9 -34 12 -24L13 0Z', STRIPE[0]) + f('M0 -34Q9 -34 12 -24L13 0H0Z', GOLD[0]) + l('M9 -26L17 -10L6 -3', GOLD[1], 5) + dot(0, -43, 8, '#c79068') + [[-8, -47], [-5, -52], [1, -54], [7, -51], [9, -46]].map(([x, y]) => dot(x, y, 4, '#cda863')).join('') + l('M-5 -39Q-2 -42 0 -39Q2 -42 5 -39', '#cda863', 2.400) + `<circle cx="-3" cy="-44" r="2.900" fill="none" stroke="${K}" stroke-width="1"/><circle cx="3.500" cy="-44" r="2.900" fill="none" stroke="${K}" stroke-width="1"/>` + dot(-3, -44, 0.900, K) + dot(3.500, -44, 0.900, K)), f('M164 146L208 143L212 150L166 151Z', CANVAS[0]), [0, 1, 2, 3, 4, 5].map((i) => box(236 - (i % 2) * 4, 140 - i * 11, 58, 10, [TEAL[0], STRIPE[0], WOOD[0], GOLD[1], NIGHT[1], MEAD[1]][i]) + box(242, 143 - i * 11, 26, 2, CANVAS[0])).join(''), [0, 1, 2, 3, 4].map((i) => box(82 + (i % 2) * 5, 140 - i * 11, 52, 10, [STRIPE[1], MEAD[2], GOLD[0], TEAL[1], WOOD[0]][i]) + box(92, 143 - i * 11, 22, 2, CANVAS[0])).join(''), at(150, 150, 0.9, candle(1)), l('M330 34V44', WOOD[1], 5), bells(330, 54, 1, 0), l('M296 44v14M349 28v14', CANVAS[0], 6)) }] },
+    { id: 'f-caught', at: 12800, title: 'It\'s for a joke', page: [
+      { half: 1, say: 'It\'s for a joke. I\'m doing a funny one, about drains.', who: 'King Jocelyn', draw: () => half(bands(h2, H, dim), dot(86, 100, 80, GLOW, 0.14), face({ ...PASK, brow: undefined, eyes: 'wide', specs: 1 }, 8, 32, 156)) },
+      { half: 1, say: 'It isn\'t very funny. It\'s very good.', who: 'Bram', draw: () => half(bands(h2, H, dim), bust(11, 'idle', 8, 30, 156)) },
+      { say: 'If they find out that I mean it, they\'ll expect things. You can\'t let people down if you\'re a clown. You start there.', who: 'King Jocelyn', draw: () => wide(bands(W, H, dim, 21), dot(100, 100, 110, GLOW, 0.14), face({ ...PASK, brow: undefined, specs: 1 }, 26, 28, 144), law(276, 100, 1.380, ['Any person who is', 'frightened at night may', 'knock at the palace,', 'wherever it is.'], 3)) },
+      { half: 1, cap: 'He\'d got ink on his nose. His hand was shaking.', draw: () => half(bands(h2, H, dim), dot(80, 90, 90, GLOW, 0.14), f('M16 116L150 106L160 176L20 184Z', CANVAS[0]), l('M34 128q20 -6 40 -2t36 -4M36 142q24 -6 50 -2', '#3f352a', 2.200), f('M176 204V150Q150 128 126 132L98 136Q92 142 100 146L118 148Q112 158 118 166Q132 184 146 204Z', '#c79068'), l('M100 144L74 124', '#3f352a', 3), f('M100 144L122 92Q136 78 134 100Q126 124 106 146Z', '#f3efe2'), l('M90 122q-4 5 0 9M146 122q5 4 2 9', '#3f352a', 1.600)) },
+      { half: 1, say: 'What if I get one wrong?', who: 'King Jocelyn', draw: () => half(bands(h2, H, dim), dot(86, 100, 80, GLOW, 0.14), face({ ...PASK, brow: undefined, eyes: 'tired', specs: 1 }, 8, 32, 156, true)) }] },
+    { id: 'f-hands', at: 13000, title: 'A show of hands', page: [
+      { cap: 'On election day he had a speech ready. There was a pie in it. He got up on the box and looked at them all, and he couldn\'t find the pie.', draw: () => wide(meadow(W, H, 23), at(290, 128, 0.5, fair(0.6)), f('M-4 204V134Q120 122 364 130V204Z', MEAD[0]), box(154, 150, 52, 30, WOOD[0]), box(188, 150, 18, 30, WOOD[1]), at(180, 150, 1.500, l('M-4 0V-16M4 0V-16', TEAL[1], 5) + f('M-10 -12L-9 -36Q0 -42 0 -42V-12Z', STRIPE[0]) + f('M10 -12L9 -36Q0 -42 0 -42V-12Z', GOLD[0]) + l('M-8 -34L-14 -22L-5 -20M8 -34L14 -22L5 -20', STRIPE[1], 4) + dot(0, -48, 7, '#c79068') + dot(-2.500, -48, 0.900, K) + dot(2.500, -48, 0.900, K) + l('M-4 -44Q-2 -46 0 -44Q2 -46 4 -44', '#cda863', 2)), at(180, 82, 0.72, bells(0, 0, 0.9)), Array.from({ length: 22 }, (_, i) => { const r = i < 10 ? 0 : 1, x = r ? (i - 10) * 32 + 4 : 18 + i * 36, y = r ? 206 : 188; return !r && Math.abs(x - 180) < 34 ? '' : at(x, y, r ? 1.150 : 0.95, f('M-13 0Q-12 -20 -7 -24H7Q12 -20 13 0Z', [TEAL[1], WOOD[1], STRIPE[1], MEAD[3], GOLD[1]][i % 5]) + dot(0, -30, 7.500, ['#3b2a22', '#8c8b88', '#a3522c', '#1d1512', '#cda863'][(i * 3) % 5])); }).join('')) },
+      { half: 1, say: 'I wrote the one about the boots.', who: 'King Jocelyn', draw: () => half(meadow(h2, H, 25), face({ ...PASK, brow: undefined, eyes: 'wide' }, 8, 32, 156)) },
+      { half: 1, say: 'We know, love.', who: 'Everybody', draw: () => half(meadow(h2, H, 27), face(GRAN, 8, 32, 156)) },
+      { cap: 'They\'d known for nine years. It was the handwriting. He puts a tiny tent on the letter i. They hadn\'t said so, because he\'d seemed so pleased about the secret.', draw: () => wide(bands(W, H, ['#a98a62', '#c9ae82', '#dcc79c'], 9), at(180, 102, 1, f('M-150 -80L146 -86L154 78L-146 86Z', CANVAS[0]) + f('M104 82L154 44V78Z', CANVAS[1]) + '<text x="0" y="20" font-family="Georgia, serif" font-size="74" fill="#3f352a" text-anchor="middle" font-style="italic">a fr&#305;end</text>' + at(-9, -24, 0.34, tent(0, 0, 60, 60, 5, { open: 0 }) + pennant(0, -58, 1)) + l('M-120 52Q-40 44 40 50T126 46', '#3f352a', 2.600)), dot(180, 24, 5, STRIPE[0])) },
+      { half: 1, cap: 'He won. It was close. The goose got forty votes.', draw: () => half(meadow(h2, H, 29), f('M-4 204V160Q80 150 176 156V204Z', MEAD[1]), box(48, 134, 76, 46, WOOD[0]), box(98, 134, 26, 46, WOOD[1]), goose(80, 136, 2), l('M66 98Q84 110 104 98', STRIPE[0], 6), f('M84 104L96 110L92 118L80 112Z', GOLD[0]), seeds(h2, 9, 31)) },
+      { half: 1, say: 'Now will you sit down and eat something?', who: 'Dot', draw: () => half(bands(h2, H, inside), face(DOT, 14, 26, 144), at(86, 190, 1.500, f('M-34 0L-26 14H26L34 0Z', '#8d9599') + f('M-34 0Q-30 -20 0 -22Q30 -20 34 0Z', '#c98a48') + f('M8 -21Q30 -18 34 0H16Q20 -12 8 -21Z', '#96602c') + l('M-14 -14l5 6M0 -17v8M14 -14l-5 6', '#f0cf96', 2))) },
+      { move: 1, say: 'It\'s been in the prize barrel for three hundred years. Every Sunday I pull out something else. I thought, one day I\'ll be a proper king, and I\'ll know what it\'s for.', who: 'King Jocelyn', draw: () => wide(meadow(W, H, 31), face({ ...PASK, brow: undefined }, 6, 26, 142), at(214, 182, 1.200, f('M-24 0Q-32 -24 -24 -48H24Q32 -24 24 0Z', WOOD[0]) + f('M10 -48H24Q32 -24 24 0H12Q20 -24 10 -48Z', WOOD[1]) + l('M-28 -14H28M-28 -34H28', '#6f777b', 3) + `<ellipse cx="0" cy="-48" rx="24" ry="6" fill="${CANVAS[1]}"/>` + l('M-14 -50q5 -6 10 0t10 0t8 -1', '#fff7de', 3)), at(292, 74, 1, f('M-58 -34L54 -40L60 32L-52 40Z', CANVAS[0]) + f('M30 35L60 10V32Z', CANVAS[1]) + '<text x="0" y="12" font-family="Georgia, serif" font-size="32" font-weight="700" fill="#3f352a" text-anchor="middle">6...Bg7</text>', ' rotate(4)'), l('M224 122L248 104', '#c79068', 8), seeds(W, 10, 33)) }] },
+  ];
+};
+
+/** Water meadows on a Sunday: everything's moving house. */
+const day = (id, night, light, sky, far, ground) => ({ id: `fair-${id}`, kind: 'fair', air: 'fair', night, light, sky, far, ground, bed: night ? '#1c2224' : '#5a5140', rim: night ? '#101416' : '#373024' });
+const WORLDS = [
+  day('noon', false, [84, 74, 16, '#fff7dc'], ['#6fa6b4', '#afcbbd', '#efe0ac'], ['#87a07a', '#65845f'], ['#9aa84f', '#768a44', '#566b39', '#3b4c30']),
+  day('river', false, [306, 88, 16, '#fff3d2'], ['#6b9aa6', '#a5c4b0', '#e2dba4'], ['#6f9688', '#527a70'], ['#6f9250', '#557645', '#3f5b3a', '#2d422f']),
+  day('hay', false, [100, 96, 18, '#ffe7a8'], ['#8aa39a', '#c9c08a', '#f0cd7c'], ['#a3985c', '#7f7a4a'], ['#b59a45', '#92793a', '#6b5a30', '#483f26']),
+  day('lamps', false, [90, 140, 25, '#ffb98a'], ['#48466a', '#a3677a', '#f0a570'], ['#6c5868', '#4e4356'], ['#74694a', '#5a523f', '#423d34', '#2d2b28']),
+  day('night', true, [300, 72, 14, '#f3eed6'], ['#0e1524', '#22304a', '#4d5c68'], ['#22303a', '#1f2a30'], ['#33402f', '#273328', '#1c2621', '#141b19']),
+];
+const shadow = (w) => `<ellipse cx="${w * 0.35}" cy="0" rx="${w}" ry="${w * 0.17}" fill="#000" opacity=".22"/>`;
+const dandelions = `<path d="M-8 0Q-9 -14 -11 -26M0 0Q1 -18 0 -36M8 0Q9 -12 12 -22" fill="none" stroke="#5c7a3c" stroke-width="1.700"/><path d="M-16 0Q-12 -8 -3 -5Q3 -10 6 -4Q14 -8 17 0Z" fill="#5c7a3c"/><circle cx="-11" cy="-29" r="6" fill="#f5f2e2" opacity=".9"/><circle cx="0" cy="-40" r="7" fill="#f5f2e2" opacity=".9"/><path d="M-11 -29l-4 -3M-11 -29l4 -3M-11 -29v-5M0 -40l-5 -3M0 -40l5 -3M0 -40v-6M0 -40l-5 3M0 -40l5 3" stroke="#a9ab92" stroke-width=".8"/><circle cx="12" cy="-24" r="4.600" fill="#dcae48"/><circle cx="13" cy="-23" r="2.400" fill="#a0762c"/>`;
+const smallTent = `<!--rock-->${shadow(18)}<path d="M-18 0V-17H18V0Z" fill="#f0e2c0"/><path d="M-11 0V-17H-4V0ZM4 0V-17H11V0Z" fill="#a8433a"/><path d="M11 0V-17H18V0Z" fill="#d3bd90"/><path d="M-21 -17Q-6 -26 0 -44Q6 -26 21 -17Z" fill="#f0e2c0"/><path d="M-12 -17Q-4 -28 0 -44Q-1 -28 -4 -17ZM4 -17Q1 -28 0 -44Q4 -28 12 -17Z" fill="#a8433a"/><path d="M12 -17Q4 -28 0 -44Q6 -26 21 -17Z" fill="#d3bd90"/><path d="M-3.500 0V-12H3.500V0Z" fill="#3e2d22"/><path d="M0 -44V-54" stroke="#5f452f" stroke-width="1.500"/><path d="M0 -54Q6 -56 12 -51Q6 -50 0 -48Z" fill="#dcae48"/>`;
+const wagon = `<!--rock-->${shadow(21)}<path d="M-20 -8V-28H20V-8Z" fill="#3f6b69"/><path d="M6 -8V-28H20V-8Z" fill="#294846"/><path d="M-24 -28Q0 -43 24 -28Z" fill="#f0e2c0"/><path d="M4 -35Q16 -34 24 -28H8Z" fill="#d3bd90"/><path d="M-14 -24H-5V-15H-14Z" fill="#ffd58a"/><path d="M-20 -11H20V-8H-20Z" fill="#dcae48"/><path d="M20 -9L31 -4" stroke="#5f452f" stroke-width="2"/><g fill="none" stroke="#5f452f" stroke-width="2.200"><circle cx="-11" cy="-6" r="6.500"/><circle cx="11" cy="-6" r="6.500"/></g>`;
+const shy = `<!--rock-->${shadow(13)}<path d="M-10 0V-28H-7V0ZM7 0V-28H10V0Z" fill="#5f452f"/><path d="M-14 -28H14V-24H-14Z" fill="#8b6845"/><circle cx="-9" cy="-34" r="5.500" fill="#6e4f34"/><circle cx="1" cy="-34" r="5.500" fill="#6e4f34"/><path d="M-12 -36l2 3M-8 -38v3M-2 -36l2 3M3 -38l-1 3" stroke="#a98a64" stroke-width="1.100"/><circle cx="15" cy="-4" r="4.500" fill="#6e4f34"/>`;
+const gooseProp = `<!--rock-->${shadow(12)}<path d="M-2 0V-7M5 0V-7" stroke="#d98a3c" stroke-width="2"/><path d="M-20 -12Q-8 -26 6 -21L7 -35Q7 -43 14 -43Q21 -42 19 -36Q15 -34 15 -19Q12 -5 0 -5Q-12 -5 -20 -12Z" fill="#f3efe2"/><path d="M-20 -12Q-5 -19 7 -14Q5 -5 -2 -5Q-12 -5 -20 -12Z" fill="#cfc8b4"/><path d="M18 -41L27 -38L18 -36Z" fill="#d98a3c"/><circle cx="14.500" cy="-39.500" r="1.100" fill="#12141a"/>`;
+const willow = `${shadow(17)}<path d="M-5 0Q-3 -18 -6 -32H5Q3 -16 7 0Z" fill="#5f452f"/><path d="M-22 -8Q-28 -44 -10 -56Q0 -66 12 -57Q28 -48 24 -8Q19 -20 17 -6Q13 -24 9 -10Q5 -28 0 -13Q-5 -27 -9 -9Q-13 -24 -16 -6Q-19 -20 -22 -8Z" fill="#7f9a4c"/><path d="M12 -57Q28 -48 24 -8Q19 -20 17 -6Q13 -24 9 -10Q16 -34 6 -59Z" fill="#5c7a3c"/><path d="M-13 -45Q-18 -32 -17 -20M-3 -52Q-7 -36 -6 -24" fill="none" stroke="#a9ba68" stroke-width="1.800" stroke-linecap="round"/>`;
+const PROPS = [[dandelions, 14, 44, 14], [willow, 17, 64, 5], [smallTent, 18, 54, 5], [wagon, 21, 40, 3], [shy, 14, 40, 3], [gooseProp, 13, 42, 4]];
+const HORIZON = 'M-10 230V178Q60 164 130 172T270 168T410 172V240H-10Z'; // as flat as a table, and the river going through it
+const beyond = (a, b) => `<path d="M-10 188Q80 176 150 186T300 182T410 186V196Q300 194 150 200T-10 200Z" fill="#a8c8c4" opacity=".6"/><path d="M36 172L44 152L52 172ZM56 172L62 158L68 172ZM330 168L340 144L350 168ZM354 169L360 156L366 169Z" fill="${b}"/><path d="M44 152v-6l6 2M340 144v-6l6 2" stroke="${b}" stroke-width="1.200" fill="none"/><g opacity=".85"><path d="M66 62l9 12l-9 16l-9 -16Z" fill="#a8433a"/><path d="M66 90q-5 8 0 14t0 14q-3 20 14 52" fill="none" stroke="${b}" stroke-width="1"/><path d="M322 40l7 9l-7 12l-7 -12Z" fill="#dcae48"/><path d="M322 61q4 7 0 12t0 12q4 40 22 60" fill="none" stroke="${b}" stroke-width=".9"/></g>`;
+const P = (s) => s.trim().split('\n').map((x) => x.split(' | '));
+const PLACES = P(`
+Where It Was | The grass hasn't got up yet.
+Lost Hat Meadow | There are eleven. None of them's his.
+Dandelion Post Office | You blow, and it goes.
+The Follow Me | It's a line of tent pegs, and a rather out-of-breath dog.
+Coconut Corner | They're glued on. Everybody knows. It's tradition.
+The Mended Bridge | It doesn't wobble. It used to be famous for it.
+Strong Man's Rest | He's lifting a teacup. You can see it's an effort.
+Clean Well | Somebody's put a lid on, and a cup on a string.
+The Kite Fence | You'd never think that a fence could get away.
+Slippery Pole | There's a ham at the top. It's been there since the last king.
+River Bend | It's in no hurry, and it's got a good view of the hammers.
+The Fortune Teller | She says you'll go on a journey. She says it to the wagons, too.
+Monday Hill | Everything's in the wrong place, and the kettle's in the tuba.
+Soup Queue | Both armies. Mind the spears.
+The Tumblers' Ladder | They haven't got one. They are one.
+First Frost | Forty pairs, all sizes. Nobody signed for them.
+The Goose | She isn't saying.
+Halfway Up the Pole | You can see Lower Merrow from here. It's got the palace. No, it's gone.
+The Hall of Mirrors | It's two of them, and one's a window.
+A Second Slice | You don't need to ask here. Remember that when you get to the next place.
+Hammer Song | It takes nine men, and it goes in on the word heave.
+Willow Barber | She does your hair, and the willow's.
+The Late Lion | He's asleep. He's a very old dog in a rug.
+Raffle Rock | First prize was the rock.
+The Frightened Child's Bell | Ring it, and they come. It doesn't matter what time.
+The Organ Grinder | He knows one tune. He's got it in a box.
+The Good Drain | You won't have noticed it. That's how you know.
+Wrestlers' Pond | Best of three, and then they help each other out.
+Pie in the Sky | It was a very good throw.
+Lamp by the Ford | It's lit every night, and the man who lights it doesn't know who pays him.
+The Big Drum | Two families live in it on weekdays.
+Ballot Box | It's a biscuit tin. It rattles a bit.
+Why Not Lane | It doesn't go anywhere. It's lovely.
+The Heckler | He's paid. He's been saying the same thing for years, and he's started to mean it.
+Tent Peg Forest | They came back for the tents and not for the pegs.
+Forty Votes | She had some very good points.
+The Stilt Walker's Socks | They're six feet up the line.
+Candyfloss Bush | It's old man's beard. Don't. Oh.
+Seed Lane | Each of those is somebody's wish, so keep your mouth shut.
+Book Wagon | There's a gap on the shelf, under D.
+The Sock in the Bell | That's so nobody'll hear him get up.
+Straight Face | He practises it here. He can do nearly a minute.
+The Peg | The hat goes on that, and then he can think.
+Ink Spot | It's shaped like a duck. It's in the law about wells, and nobody dares take it out.
+The Empty Box | He stands on it to be taller. He gets down when he's got something to say.
+A Friend's Bench | It's got no name on. It's very comfortable.
+Tiny Tent | Look at the i.
+Show of Hands | Put yours up. Go on. Why not?
+The Trestles | Everybody's here, and he's having seconds.
+The Fairground | It's Sunday, and nobody's packing.`);
+const LAND = { name: 'Merrow Green', queen: 'King Jocelyn Pask, elected for a year', worlds: WORLDS, places: PLACES, seat: fair, seatW: 124, home: 'The Fairground', kind: 'fair', props: PROPS, horizon: HORIZON, beyond };
+
+return { LAND, STORY: MERROW };
+})();
+
+export const LAND14 = (() => {
+// The fourteenth land: Quillon, small square fields and a fortress made of drawers. Queen Hester, who has a rule for everything but one.
+
+const PAPER = ['#f3ecd8', '#d8ccab', '#a99c7c'], INKB = ['#3a4d70', '#25344f', '#172136'], WAX = ['#a8352e', '#6f2224'], FIELD = ['#b3bd90', '#8d9c72', '#677856', '#475740'], OAK = ['#97754f', '#6b5036', '#443327'], BRASS = ['#cfa74e', '#8f6e30'], ICE = ['#e3edf0', '#b4cbd6', '#7f9fb2'], NIGHT = ['#1a2233', '#2f3b52', '#566378'], GLOW = '#ffd58a';
+const HESTER = { skin: 3, hair: 'updo', tint: 'grey', soft: 1, old: 1, brow: 'hard', chest: ['doublet', INKB, BRASS] };
+const PYM = { skin: 0, hair: 'fringe', tint: 'white', old: 1, specs: 1, chest: ['shirt', OAK, INKB] };
+const NAN = { skin: 3, hair: 'braid', tint: 'brown', soft: 1, young: 1, chest: ['tunic', WAX, BRASS] };
+const LAWYER = { skin: 2, hair: 'short', tint: 'black', beard: 'goatee', brow: 'sly', chest: ['plate', ['#a9b3b8', '#6c777e'], BRASS] };
+
+const serif = (t, x, y, s, c = '#2c2a26', o = '') => `<text x="${x}" y="${y}" font-family="Georgia, serif" font-size="${s}" fill="${c}" text-anchor="middle"${o}>${t}</text>`;
+const wax = (x, y, s = 1, c = WAX) => at(x, y, s, f('M-9 -3Q-10 -10 -2 -9Q4 -12 8 -6Q12 0 7 6Q2 11 -4 8Q-11 6 -9 -3Z', c[0]) + `<circle cx="0" cy="0" r="5.400" fill="none" stroke="${c[1]}" stroke-width="1.600"/>` + l('M-2.500 2.500L2.500 -2.500', c[1], 1.800));
+/** A rubber stamp: a knob, a neck and a block. */
+const stamp = (x, y, s, r = 0, c = OAK) => at(x, y, s, box(-14, -9, 28, 9, c[1]) + box(4, -9, 10, 9, c[2]) + box(-14, -2, 28, 3, WAX[0]) + f('M-6 -9Q-3 -17 -5 -23H5Q3 -17 6 -9Z', c[0]) + f('M1 -23H5Q3 -17 6 -9H2Z', c[1]) + `<ellipse cx="0" cy="-28" rx="8.500" ry="7.500" fill="${c[0]}"/>` + f('M2 -35Q9 -33 8.500 -27Q8 -21 2 -20.500Q6 -28 2 -35Z', c[1]) + dot(-3, -31, 1.800, PAPER[1]), ` rotate(${r})`);
+const sheet = (x, y, w, h, lines, r = 0, { size = 9, seal, gap = 12, top } = {}) => at(x, y, 1, f(`M${-w / 2 + 3} ${-h / 2 + 4}H${w / 2 + 3}V${h / 2 + 4}H${-w / 2 + 3}Z`, K, 0.22) + f(`M${-w / 2} ${-h / 2}H${w / 2 - 12}L${w / 2} ${-h / 2 + 12}V${h / 2}H${-w / 2}Z`, PAPER[0]) + f(`M${w / 2 - 12} ${-h / 2}L${w / 2} ${-h / 2 + 12}H${w / 2 - 12}Z`, PAPER[2]) + lines.map((t, i) => serif(t, 0, (top ?? -((lines.length - 1) * gap) / 2 + size * 0.32) + i * gap, i || lines.length === 1 ? size : size * 1.060, '#2c2a26', i ? '' : ' font-weight="700"')).join('') + (seal ? wax(w / 2 - 14, h / 2 - 12, 0.9) : ''), ` rotate(${r})`);
+const banner = (h = 40, s = 1) => at(0, 0, s, l(`M0 0V${-h}`, OAK[2], 2) + f(`M0 ${-h}H30V${-h + 25}L22 ${-h + 22}L15 ${-h + 25}L8 ${-h + 22}L0 ${-h + 25}Z`, PAPER[0]) + wax(15, -h + 11, 0.85));
+const who = (x, y, s, sk, c, hair, { dress, arm } = {}) => at(x, y, s, (dress ? f('M-12 0Q-10 -20 -6 -28L-7 -37Q0 -42 7 -37L6 -28Q10 -20 12 0Z', c) : l('M-4 0V-16M4 0V-16', '#2b2a2c', 5) + f('M-9 -13L-8 -36Q0 -42 8 -36L9 -13Z', c)) + dot(0, -46, 6.500, sk) + dot(-2.500, -46, 0.900, K) + dot(2.500, -46, 0.900, K) + f('M-7 -46Q-8 -55 0 -55Q8 -55 7 -46Q4 -51 0 -51Q-4 -51 -7 -46Z', hair) + (arm ? l('M7 -34L17 -30', c, 4) : ''));
+const bram = (x, y, s) => at(x, y, s, f('M-9 0L-10 -26Q-8 -38 0 -38Q9 -38 10 -26L9 0Z', '#4a5f7a') + dot(0, -44, 6.500, '#d9a98a') + dot(-2.500, -45, 0.900, K) + dot(2.500, -45, 0.900, K) + f('M-7 -48L-8 -57L-3 -53L0 -60L3 -53L8 -57L7 -48Z', '#e2ad4b'));
+/** A block of drawers, n by m. open: which ones have been left out. */
+function cabinet(x, y, w, h, n, m, { lit, open = [] } = {}) {
+  let o = box(x, y - h, w, h, OAK[1]) + box(x + w * 0.72, y - h, w * 0.28, h, OAK[2], 0.75); const a = w / n, b = h / m;
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const X = x + i * a, Y = y - h + j * b, sh = i >= n * 0.7, on = lit && (i * 5 + j * 3) % 7 < 2; o += box(X + 1, Y + 1, a - 2, b - 2, on ? GLOW : sh ? OAK[1] : OAK[0]) + box(X + a * 0.3, Y + b * 0.22, a * 0.4, b * 0.24, on ? '#fff3cf' : PAPER[sh ? 1 : 0]) + box(X + a * 0.36, Y + b * 0.62, a * 0.28, Math.max(1, b * 0.12), BRASS[sh ? 1 : 0]); }
+  for (const [i, j] of open) { const X = x + i * a, Y = y - h + j * b; o += f(`M${X - 1.500} ${Y + b * 0.2}L${X + 1} ${Y - b * 0.35}L${X + a * 0.4} ${Y - b * 0.1}L${X + a * 0.7} ${Y - b * 0.5}L${X + a + 1} ${Y + b * 0.2}Z`, PAPER[0]) + box(X - 2, Y + b * 0.15, a + 4, b, OAK[0]) + box(X + a * 0.28, Y + b * 0.4, a * 0.44, b * 0.24, PAPER[0]) + box(X + a * 0.36, Y + b * 0.78, a * 0.28, Math.max(1, b * 0.12), BRASS[0]) + f(`M${X - 2} ${Y + b * 1.150}H${X + a + 2}L${X + a} ${Y + b * 1.500}H${X}Z`, K, 0.3); }
+  return o + box(x - 2, y - h - 3, w + 4, 4, OAK[0]) + box(x + w * 0.72, y - h - 3, w * 0.28 + 2, 4, OAK[1]);
+}
+/** The Notary: a castle you can pull out and look something up in. k = 0 (one cabinet and a door) … 1. */
+function notary(k = 1, lit = false) {
+  let o = '<ellipse cx="0" cy="4" rx="104" ry="8" fill="#1c2417" opacity=".38"/>';
+  if (k > 0.65) o += cabinet(-94, 0, 26, 62, 3, 7, { lit, open: [[0, 2]] }) + stamp(-81, -64, 0.9) + cabinet(68, 0, 26, 74, 3, 8, { lit, open: [[2, 3]] }) + stamp(81, -76, 0.9);
+  if (k > 0.3) o += cabinet(-68, 2, 36, 88, 4, 9, { lit, open: [[1, 3], [3, 6]] }) + stamp(-50, -88, 1.150) + cabinet(32, 2, 36, 100, 4, 10, { lit, open: [[2, 2], [0, 6]] }) + stamp(50, -100, 1.150);
+  o += cabinet(-32, 4, 64, 116, 6, 11, { lit, open: [[1, 1], [4, 3], [0, 6]] }) + stamp(0, -114, 2.050);
+  o += f('M-13 4V-22Q0 -36 13 -22V4Z', PAPER[1]) + f('M-10 4V-20Q0 -31 10 -20V4Z', lit ? GLOW : OAK[2]) + l('M0 -27V4', lit ? BRASS[1] : K, 1.200) + wax(0, -39, 0.9);
+  if (k > 0.65) o += l('M-32 -72L-39 -60M32 -86L25 -70', OAK[2], 2) + l('M-28 -66L-22 4M-22 -66L-16 4M-28 -58h6M-27 -48h6M-26 -38h6M-25 -28h6M-24 -18h6M-23 -8h6', BRASS[1], 1.300) + at(-100, 2, 0.6, banner(40));
+  return at(0, 0, 0.8, o);
+}
+const sign = (x, y, s, t, r = 0) => at(x, y, s, l('M0 0V-26', OAK[1], 3) + box(-23, -45, 46, 22, PAPER[1]) + box(-21, -43, 42, 18, PAPER[0]) + t.map((q, i) => serif(q, 0, (t.length > 1 ? -36 : -31) + i * 8, 7.500)).join(''), ` rotate(${r})`);
+/** Fields drawn with a ruler. */
+const plain = (w, y, h) => { let o = box(0, y, w, h, FIELD[1]); const v = w * 0.52; for (let j = 0; j < 4; j++) { const a = y + h * (j / 4) ** 1.500, b = y + h * ((j + 1) / 4) ** 1.500; for (let i = -7; i < 8; i++) { const q = (n, Y) => (v + n * w * 0.13 * (0.6 + 1.500 * ((Y - y) / h))).toFixed(1); if ((i + j * 2 + 20) % 3) o += f(`M${q(i, a)} ${a}H${q(i + 1, a)}L${q(i + 1, b)} ${b}H${q(i, b)}Z`, [FIELD[0], FIELD[1], '#c9bd84', FIELD[2]][(i * 3 + j + 30) % 4]); o += l(`M${q(i, a)} ${a}L${q(i, b)} ${b}`, FIELD[3], 1.100, 0.65); } o += l(`M0 ${b}H${w}`, FIELD[3], 1.200, 0.65); } return o; };
+const sky = (w, h, seed = 4) => bands(w, h, ['#9db2bf', '#c8d2cd', '#efe6cc'], seed);
+const scraps = (w, n, seed = 5) => { const R = rng(seed); return Array.from({ length: n }, () => at(R() * w, R() * 130, 0.7 + R() * 0.7, f('M-6 -3Q0 -6 6 -3L5 4Q-1 1 -6 4Z', PAPER[0]) + l('M-3 -1Q0 -2 3 -1M-3 1Q0 0 3 1', PAPER[2], 0.700), ` rotate(${Math.round(R() * 80 - 40)})`)).join(''); };
+const wall = (w, h, seed = 0) => { let o = box(0, 0, w, h, OAK[2]); for (let j = 0; j * 22 < h; j++) for (let i = 0; i * 34 < w; i++) { const d = (i * 7 + j * 5 + seed) % 6 === 0; o += box(i * 34 + 2, j * 22 + 2, 30, 18, d ? OAK[1] : '#7f6040') + box(i * 34 + 9, j * 22 + 5, 16, 6, PAPER[1]) + box(i * 34 + 12, j * 22 + 14, 10, 2, BRASS[1]); } return o; };
+const cool = ['#33415c', '#5b6b80', '#a9ac9f'], dim = ['#1d2536', '#354157', '#5d6473'];
+
+const QUILLON = (panel) => {
+  const W = 360, H = 200, h2 = 172, wide = (...p) => panel(W, ...p), half = (...p) => panel(h2, ...p);
+  const hall = (w, seed = 2) => wall(w, H, seed) + box(0, 0, w, H, '#1b2233', 0.52);
+  const pond = (w, y, c = ICE) => f(`M-4 204V${y + 14}Q${w * 0.2} ${y} ${w * 0.5} ${y}T${w + 4} ${y + 12}V204Z`, c[1]) + f(`M${w * 0.12} ${y + 18}Q${w * 0.3} ${y + 6} ${w * 0.55} ${y + 8}L${w * 0.4} ${y + 24}Z`, c[0], 0.8) + l(`M${w * 0.1} ${y + 44}l${w * 0.2} -8M${w * 0.55} ${y + 32}l${w * 0.25} 6M${w * 0.3} ${y + 58}l${w * 0.16} -4`, c[0], 1.500);
+  return [
+    { id: 'q-open', at: 13001, title: 'Quillon', opening: true, page: [
+      { cap: 'Quillon was very tidy. The first tree had a label on it. The label said that it was a tree.', draw: () => wide(sky(W, H), box(0, 116, W, 8, FIELD[2]), plain(W, 122, 82), at(196, 132, 0.62, notary(1)), at(58, 188, 1.500, f('M-5 0L-3 -34H4L6 0Z', OAK[1]) + f('M-24 -34V-78Q0 -90 24 -78V-34Q0 -28 -24 -34Z', FIELD[2]) + f('M8 -83Q18 -82 24 -78V-34Q16 -31 8 -31Z', FIELD[3]) + box(-13, -26, 26, 11, PAPER[0]) + serif('TREE', 0, -17.500, 8, '#2c2a26', ' font-weight="700"')), sign(312, 170, 0.9, ['Field 9'], 2), sign(262, 150, 0.6, ['Field 8']), bram(126, 192, 1), scraps(W, 13)) },
+      { half: 1, cap: 'He\'d been whistling. He stopped.', draw: () => half(sky(h2, H, 8), box(0, 150, h2, 54, FIELD[1]), l('M0 168H172M34 150L18 204M120 150L140 204', FIELD[3], 1.300, 0.6), sign(86, 178, 2.600, ['No whistling', '(see form 6)'], -2), scraps(h2, 6, 9)) },
+      { half: 1, say: 'You aren\'t here yet. There\'s a form for that.', who: 'A lawyer', draw: () => half(sky(h2, H, 11), face(LAWYER, 8, 32, 156)) },
+      { cap: 'The army of Quillon serves papers first, and then it charges. Bram had been sued twice before he\'d got his boots dry.', draw: () => wide(sky(W, H, 13), box(0, 128, W, 76, FIELD[1]), l('M0 146H360M0 172H360', FIELD[3], 1.200, 0.6), [0, 1, 2, 3].map((i) => at(54 + i * 62, 190 - (i % 2) * 8, 1.500, l('M-5 -2L-10 -16L-1 -26M7 -2L10 -16L2 -26', INKB[2], 5) + f('M-9 -22L-8 -48Q0 -53 8 -48L9 -22Z', INKB[0]) + f('M0 -51Q6 -51 8 -48L9 -22H1Z', '#a9b3b8') + dot(1, -58, 6.500, ['#c79068', '#e6bd9c', '#84543a', '#d9a882'][i]) + f('M-6 -58Q-8 -69 1 -69Q10 -68 9 -60L4 -63Z', '#a9b3b8') + dot(4, -58, 1, K) + l('M6 -44L17 -48', '#6c777e', 4) + box(14, -60, 14, 17, PAPER[0]) + l('M17 -56h8M17 -53h8M17 -50h5', INKB[0], 1))).join(''), bram(326, 190, 1.250), sheet(300, 70, 60, 74, ['WRIT', 'Boots,', 'muddy.'], 12, { size: 10, seal: 1, top: -18, gap: 14 })) }] },
+    { id: 'q-soup', at: 13200, title: 'Second helpings', page: [
+      { half: 1, say: 'Reason for visit?', who: 'Queen Hester', draw: () => half(hall(h2, 1), face(HESTER, 8, 32, 156)) },
+      { half: 1, say: 'I saw the smoke, and I thought there might be soup.', who: 'Bram', draw: () => half(hall(h2, 3), bust(11, 'idle', 8, 30, 156)) },
+      { cap: 'There was soup. A second bowl took two signatures and a reason. He put, still hungry. It was refused. He put, hungry again, and they brought it straight away.', draw: () => wide(bands(W, H, ['#6b5036', '#8a6b4a', '#a98a62'], 4), box(0, 150, W, 54, OAK[1]), box(0, 150, W, 5, OAK[0]), at(92, 146, 2.200, f('M-28 -14Q-26 8 0 8Q26 8 28 -14Z', PAPER[1]) + f('M8 -14H28Q26 8 0 8Q14 2 8 -14Z', PAPER[2]) + '<ellipse cx="0" cy="-14" rx="28" ry="6" fill="#c07a3c"/>' + dot(-9, -15, 2.500, FIELD[1]) + dot(6, -13, 2.500, '#d9a24a') + l('M-6 -24q-4 -6 0 -11t0 -10M7 -24q-4 -6 0 -11', '#fff', 1.800, 0.55)), sheet(206, 96, 92, 98, ['SOUP, SECOND', 'Reason:', 'still hungry', ''], -5, { size: 11, gap: 18, top: -28 }), at(208, 134, 0.9, `<rect x="-37" y="-11" width="74" height="21" fill="none" stroke="${WAX[0]}" stroke-width="2.400"/>` + serif('REFUSED', 0, 5, 14, WAX[0], ' font-weight="700"'), ' rotate(-13)'), sheet(300, 100, 80, 92, ['SOUP, SECOND', 'Reason:', 'hungry again'], 6, { size: 9.500, gap: 17, top: -26, seal: 1 }), stamp(330, 172, 1.500, 8)) },
+      { half: 1, say: 'You\'re lucky, sir. You used to have to apply to be early.', who: 'Mr Pym, the clerk', draw: () => half(hall(h2, 5), face(PYM, 8, 32, 156, true)) },
+      { half: 1, cap: 'You could be cross on Thursdays.', draw: () => half(hall(h2, 2), sheet(86, 100, 128, 138, ['CROSS, being', 'Thursdays, two', 'till four.', 'Doors may be', 'slammed (one).'], -3, { size: 14, gap: 21, top: -36, seal: 1 })) },
+      { cap: 'There was a window for everything. The queue at the last one didn\'t talk. The sign said Grief, and underneath it said, up to nine days.', draw: () => wide(hall(W, 7), box(0, 172, W, 32, OAK[2]), box(224, 40, 112, 100, OAK[0]), box(232, 62, 96, 70, GLOW, 0.85), at(280, 134, 1.300, f('M-14 0L-12 -14Q0 -22 12 -14L14 0Z', INKB[1]) + dot(0, -24, 7, '#e6bd9c') + l('M-6 -27Q-8 -20 -7 -18M6 -27Q8 -20 7 -18', '#f3f0e6', 2.500)), box(218, 132, 124, 9, OAK[1]), box(238, 24, 84, 30, PAPER[0]), serif('GRIEF', 280, 38, 13, '#2c2a26', ' font-weight="700"'), serif('up to nine days', 280, 49, 9), [[190, '#6b5036', '#8c8b88', 1], [146, '#4f5a4a', '#3b2a22'], [102, '#3a3f52', '#a3522c', 1], [58, '#5b3f3c', '#2c2829'], [18, '#43513f', '#e8e3d6', 1]].map(([x, c, q, d], i) => who(x, 190, 1.450, ['#c79068', '#84543a', '#e6bd9c', '#a97350', '#d9a882'][i], c, q, { dress: d })).join('')) }] },
+    { id: 'q-wall', at: 13400, title: 'If it\'s written down', page: [
+      { say: 'Everything that\'s ever hurt anybody here is in this wall. We read it, we make a rule, and it doesn\'t happen again.', who: 'Queen Hester', draw: () => wide(wall(W, H, 3), box(0, 0, W, H, '#1b2233', 0.32), l('M250 204L286 -4M276 204L312 -4', BRASS[1], 4), l(Array.from({ length: 9 }, (_, i) => `M${254 + i * 4} ${180 - i * 23}h26`).join(''), BRASS[1], 3), at(226, 194, 1.300, who(0, 0, 1, '#e6bd9c', OAK[0], '#f3f0e6', { arm: 1 })), face(HESTER, 20, 28, 144)) },
+      { half: 1, say: 'And does it work?', who: 'Bram', draw: () => half(hall(h2, 4), bust(11, 'think', 8, 30, 156)) },
+      { half: 1, say: 'Nobody\'s fallen off a ladder in eleven years.', who: 'Queen Hester', draw: () => half(hall(h2, 1), face(HESTER, 8, 32, 156)) },
+      { cap: 'There were nine hundred pages on ladders. Nobody went up them any more. There were a lot of apples in the tops of the trees.', draw: () => wide(sky(W, H, 21), box(0, 158, W, 46, FIELD[1]), l('M0 176H360', FIELD[3], 1.200, 0.6), [[74, 1.050], [196, 1.150], [310, 1]].map(([x, s]) => at(x, 184, s, f('M-7 0Q-4 -26 -6 -48H7Q4 -26 9 0Z', OAK[1]) + f('M-48 -58Q-58 -98 -22 -112Q4 -130 28 -112Q58 -98 48 -58Q24 -40 0 -46Q-26 -40 -48 -58Z', FIELD[2]) + f('M20 -116Q58 -98 48 -58Q30 -44 10 -45Q36 -78 20 -116Z', FIELD[3]) + [[-22, -98], [-4, -110], [14, -100], [30, -92], [-34, -86], [4, -92]].map(([a, b]) => dot(a, b, 4.500, WAX[0]) + dot(a - 1.200, b - 1.500, 1.300, '#dd8a6c')).join(''))).join(''), who(136, 194, 1.200, '#c79068', '#6b5036', '#3b2a22'), who(252, 194, 1.200, '#84543a', '#8c4a3a', '#2c2829', { dress: 1 }), at(20, 196, 1, l('M0 0L6 -40M14 0L20 -40M2 -10h14M3 -20h14M5 -30h14', OAK[0], 2.600) + box(-7, -34, 36, 14, PAPER[0]) + serif('Form 31', 11, -24, 8.500))) }] },
+    { id: 'q-page', at: 13600, title: 'Page 4,112', page: [
+      { cap: 'It was a cold night, so he looked up ice. It said, Ice, thin. See page 4,112.', draw: () => wide(bands(W, H, dim, 5), dot(178, 108, 104, GLOW, 0.15), box(40, 156, 280, 8, OAK[0]), box(40, 164, 280, 40, OAK[2]), at(180, 156, 1, f('M-92 0Q-50 -14 0 -2Q50 -14 92 0V-14Q50 -30 0 -16Q-50 -30 -92 -14Z', PAPER[1]) + f('M0 -16Q50 -30 92 -14V-10Q50 -26 0 -12Z', PAPER[0]) + f('M-92 -14Q-50 -30 0 -16V-12Q-50 -26 -92 -10Z', PAPER[0]) + l('M-76 -19Q-44 -26 -14 -18M14 -18Q44 -26 76 -19', INKB[0], 1.200)), at(180, 146, 1.800, f('M-15 0L-13 -26Q-9 -36 0 -36Q9 -36 13 -26L15 0Z', '#4a5f7a') + f('M2 -36Q9 -36 13 -26L15 0H6Z', '#38495f') + dot(0, -45, 8, '#d9a98a') + l('M-5 -43h3M2 -43h3', K, 1.200) + f('M-8 -50L-9 -60L-3 -55L0 -63L3 -55L9 -60L8 -50Z', '#e2ad4b')), at(286, 156, 1.200, candle(1)), stamp(78, 156, 1.100)) },
+      { half: 1, cap: 'There was a 4,111. There was a 4,113.', draw: () => half(bands(h2, H, dim, 7), f('M-6 60Q40 40 84 58V190Q40 172 -6 190Z', PAPER[0]), f('M88 58Q132 40 178 60V190Q132 172 88 190Z', PAPER[0]), f('M84 58L88 58V190H84Z', OAK[2]), l('M8 82Q40 70 72 80M8 98Q40 86 72 96M8 114Q40 102 72 112M8 130Q36 120 56 126M102 80Q132 70 164 82M102 96Q132 86 164 98M102 112Q132 102 164 114', PAPER[2], 2.400), serif('4,111', 34, 168, 17), serif('4,113', 140, 168, 17), f('M84 62L89 66L84 84L90 104L85 128L89 150L85 186L88 188V58H84Z', PAPER[1])) },
+      { half: 1, say: 'It hasn\'t gone missing, sir. It was never handed in.', who: 'Mr Pym', draw: () => half(bands(h2, H, dim, 9), dot(86, 100, 80, GLOW, 0.13), face({ ...PYM, eyes: 'tired' }, 8, 32, 156, true)) },
+      { cap: 'There was a pond behind the Notary. It had a fence round it, and there was a fence round the fence. It was the only place in Quillon with no sign.', draw: () => wide(bands(W, H, NIGHT, 11), moon(300, 38, 12), box(0, 118, W, 90, '#39463f'), at(66, 124, 0.5, notary(1, true)), `<ellipse cx="206" cy="152" rx="92" ry="19" fill="${ICE[2]}"/><ellipse cx="190" cy="148" rx="54" ry="9" fill="${ICE[1]}" opacity=".6"/>`, l('M100 134H312M100 142H312', OAK[1], 1.600), l(Array.from({ length: 18 }, (_, i) => `M${102 + i * 12.300} 148V126`).join(''), OAK[1], 2.200), l('M76 172H340M76 184H340', OAK[0], 2.600), l(Array.from({ length: 15 }, (_, i) => `M${78 + i * 18.500} 194V160`).join(''), OAK[0], 3.600), bram(34, 194, 1.200)) }] },
+    { id: 'q-ice', at: 13800, title: 'What it doesn\'t say', page: [
+      { half: 1, say: 'There were two of them. The little one was Nan. She whistled. Morning till night, sir. It drove everybody up the wall.', who: 'Mr Pym', draw: () => half(bands(h2, H, dim, 13), dot(86, 100, 80, GLOW, 0.13), face(PYM, 8, 32, 156, true)) },
+      { half: 1, cap: 'She was seven.', draw: () => half(bands(h2, H, ['#b9c9cf', '#dfe3da', '#f1ead2'], 13), face(NAN, 14, 38, 144), l('M134 104q9 -5 8 5M146 88q12 -6 10 8', INKB[0], 2.200), dot(140, 112, 3.600, INKB[0]), dot(153, 98, 3.600, INKB[0])) },
+      { say: 'She asked me if she could go out on the ice. I was reading. I said yes. I didn\'t look up.', who: 'Queen Hester', draw: () => wide(bands(W, H, ['#7d6a58', '#a08a70', '#c4b08e'], 15), box(0, 172, W, 32, OAK[1]), box(116, 32, 86, 74, ICE[0]), f('M116 84Q160 72 202 86V106H116Z', ICE[1]), l('M159 32V106M116 69H202', OAK[2], 4), l('M116 32H202V106H116Z', OAK[2], 5), at(78, 186, 1.950, f('M-20 0V-52Q-18 -60 -10 -60V-22H16V0H10V-14H-12V0Z', OAK[2]) + f('M-9 -20Q-10 -44 0 -44Q9 -44 9 -28L22 -20L21 -2H15L13 -13H-6Z', INKB[0]) + dot(2, -51, 6.500, '#a97350') + f('M-5 -49Q-7 -60 3 -60Q11 -59 9 -52Q4 -56 0 -54Q-2 -50 -3 -44Q-7 -44 -5 -49Z', '#40291a') + l('M4 -52h3', K, 1.100) + l('M3 -38L16 -32', INKB[1], 4) + f('M12 -36L24 -42L26 -30L15 -25Z', WAX[0]) + f('M14 -36L24 -41L25 -32L16 -27Z', PAPER[0])), box(258, 34, 74, 146, ICE[0]), f('M258 128Q296 116 332 130V180H258Z', '#f7f8f5'), l('M258 180V34H332V180', OAK[2], 5), at(292, 186, 1.350, f('M-13 0Q-10 -20 -6 -28L-7 -37Q0 -42 7 -37L6 -28Q10 -20 13 0Z', WAX[0]) + f('M1 -40Q5 -40 7 -37L6 -28Q10 -20 13 0H5Z', WAX[1]) + dot(0, -46, 6.500, '#a97350') + dot(-4, -46, 0.900, K) + dot(0, -46, 0.900, K) + f('M-7 -46Q-8 -55 0 -55Q8 -55 7 -46Q12 -40 10 -30Q6 -34 5 -44Q4 -51 0 -51Q-4 -51 -7 -46Z', '#40291a') + l('M-7 -34L-13 -22', WAX[0], 4) + l('M-13 -22L-16 -14M-13 -22L-10 -14', OAK[2], 1.200) + l('M-20 -12h8M-13 -12h8', '#6c777e', 2)), f('M202 40L236 172H150L160 106Z', '#fff3cf', 0.18)) },
+      { half: 1, say: 'Now everybody has to ask. And somebody has to look up.', who: 'Queen Hester', draw: () => half(bands(h2, H, dim, 17), face({ ...HESTER, brow: undefined, eyes: 'tired' }, 8, 32, 156)) },
+      { half: 1, cap: 'She\'d tried to write it every winter. The first line asks who did it.', draw: () => half(bands(h2, H, dim, 19), dot(80, 100, 90, GLOW, 0.13), sheet(82, 104, 118, 136, ['4,112', 'Done by:', '', '', ''], -4, { size: 15, gap: 24, top: -42 }), l('M38 124l24 -2M34 152l84 -7', PAPER[2], 1.600), l('M70 119q7 -8 9 0', INKB[0], 2.200), f('M178 208V170Q150 150 128 146L104 136Q96 138 104 146L118 154Q116 164 128 174Q140 188 150 208Z', '#a97350'), l('M104 142L84 120', INKB[2], 3), f('M104 142L118 92Q132 74 132 96Q124 124 109 145Z', PAPER[0])) }] },
+    { id: 'q-form', at: 14000, title: 'Form 9', page: [
+      { cap: 'He stood in the queue at the last window until it was his turn. It took all night. Nobody pushed in. Then he went upstairs and put the form on her desk.', draw: () => wide(hall(W, 9), dot(150, 96, 96, GLOW, 0.14), box(20, 146, 230, 10, OAK[0]), box(34, 156, 200, 50, OAK[1]), at(116, 148, 1.750, f('M-14 0L-12 -26Q-8 -36 0 -36Q8 -36 12 -26L14 0Z', INKB[0]) + f('M2 -36Q8 -36 12 -26L14 0H6Z', INKB[1]) + dot(0, -45, 7.500, '#a97350') + f('M-8 -44Q-10 -57 0 -60Q12 -60 8 -44Q6 -51 0 -51Q-6 -51 -8 -44Z', '#8c8b88') + l('M-4 -43h2.500M2 -43h2.500', K, 1.100)), at(48, 146, 1.100, candle(1)), at(192, 142, 1, f('M-26 2L-18 -8H24L28 2Z', PAPER[0]) + l('M-12 -4H16M-14 -1H8', INKB[0], 1)), bram(290, 194, 2.050), l('M272 126L226 136', '#4a5f7a', 11), dot(222, 137, 6, '#d9a98a')) },
+      { half: 1, say: 'It says up to nine days. You\'ve done forty years, and you never applied.', who: 'Bram', draw: () => half(hall(h2, 4), bust(11, 'think', 8, 30, 156)) },
+      { half: 1, say: 'What do I put for the reason?', who: 'Queen Hester', draw: () => half(hall(h2, 1), face({ ...HESTER, brow: undefined, eyes: 'wide' }, 8, 32, 156)) },
+      { cap: 'It took her until it was light. It was a short page. Mr Pym read it, and took off his glasses, and stamped it himself.', draw: () => wide(bands(W, H, ['#8a7458', '#b39c78', '#d9c69d'], 23), sheet(166, 100, 262, 168, ['4,112', 'Nan Quill, aged seven.', 'She asked, and I said yes.', 'I was reading. It was a nice day.', 'It was an accident.'], -2, { size: 16, gap: 28, top: -50 }), at(306, 116, 2.500, stamp(0, 0, 1, 14)), at(258, 168, 0.86, `<rect x="-44" y="-13" width="88" height="25" fill="none" stroke="${WAX[0]}" stroke-width="2.600"/>` + serif('GRANTED', 0, 5.500, 16, WAX[0], ' font-weight="700"'), ' rotate(-8)')) },
+      { half: 1, cap: 'By the afternoon there was only one fence, and it had a gate in it.', draw: () => half(bands(h2, H, ['#a9bcc6', '#d3dbd6', '#f3e9cd'], 25), pond(h2, 128), l('M0 150H46M0 166H46M126 150H172M126 166H172', OAK[0], 3.600), l('M8 178V138M26 178V138M46 184V132M126 184V132M146 178V138M164 178V138', OAK[0], 5), l('M126 146L92 154M126 164L92 174M92 146V182M126 148L92 172', OAK[1], 3.600), who(66, 194, 1.650, '#a97350', INKB[0], '#8c8b88', { dress: 1 })) },
+      { half: 1, say: 'Somebody should look up form 6.', who: 'Queen Hester', draw: () => half(bands(h2, H, ['#a9bcc6', '#d3dbd6', '#f3e9cd'], 27), face({ ...HESTER, brow: 'sly' }, 8, 32, 156), scraps(h2, 7, 15)) },
+      { cap: 'They were out of practice. It was a terrible noise. She asked them to do it again.', draw: () => wide(bands(W, H, ['#a9bcc6', '#d3dbd6', '#f3e9cd'], 29), at(310, 126, 0.42, notary(1)), box(0, 122, W, 12, FIELD[2]), pond(W, 128), [[40, 168, '#c79068', '#6b5036', '#3b2a22'], [92, 184, '#e6bd9c', INKB[0], '#a3522c', 1], [146, 166, '#84543a', '#8c4a3a', '#2c2829'], [204, 186, '#d9a882', FIELD[3], '#e8e3d6', 1], [258, 170, '#a97350', BRASS[1], '#40291a'], [318, 186, '#e6bd9c', OAK[0], '#f3f0e6']].map(([x, y, sk, c, q, d], i) => who(x, y, 1.150, sk, c, q, { dress: d }) + dot(x, y - 48.500, 2, WAX[1]) + at(x + 16, y - 62, 0.9, l('M3 0V-14L11 -17V-3', INKB[1], 2) + `<ellipse cx="0" cy="0" rx="4" ry="3" fill="${INKB[1]}"/><ellipse cx="8" cy="-3" rx="4" ry="3" fill="${INKB[1]}"/>`, ` rotate(${i * 9 - 20})`)).join(''), scraps(W, 10, 19)) },
+      { move: 1, say: 'This was in Lost Property before there was a Lost Property. Nobody\'s ever signed for it. Just your initials, please. Oh, never mind. Take it.', who: 'Queen Hester', draw: () => wide(hall(W, 2), face({ ...HESTER, brow: undefined }, 8, 26, 144), sheet(262, 98, 156, 112, ['', '7. Qe2', ''], 4, { size: 36, gap: 34, top: -22, seal: 1 }), at(200, 48, 1, l('M0 0Q-10 -10 -20 -4', OAK[0], 1.500) + f('M-42 -12H-20V4H-42L-48 -4Z', PAPER[1]) + serif('lost', -31, -1, 8)), l('M160 210L192 150', '#25344f', 14) + l('M190 154L199 138', '#a97350', 9)) }] },
+  ];
+};
+
+/** The plain on an ordinary Tuesday, properly dated. */
+const day = (id, night, light, skies, far, ground) => ({ id: `ledger-${id}`, kind: 'ledger', air: 'ledger', night, light, sky: skies, far, ground, bed: night ? '#1a202a' : '#565342', rim: night ? '#0f131b' : '#343226' });
+const WORLDS = [
+  day('open', false, [308, 82, 15, '#fff6de'], ['#8ea6b6', '#c0cdc9', '#ece2c6'], ['#93a08a', '#738268'], ['#a4ae80', '#839168', '#5f7052', '#43523e']),
+  day('stubble', false, [92, 90, 16, '#fff0c6'], ['#9aa9ab', '#cdcab0', '#efdca6'], ['#a59c78', '#847d60'], ['#c0ad72', '#9c8b5c', '#736848', '#4d4835']),
+  day('ink', false, [286, 98, 16, '#eef0ee'], ['#5f7187', '#92a1ad', '#ccccc2'], ['#74828a', '#596771'], ['#7f8b74', '#637060', '#4a564d', '#343e3b']),
+  day('close', false, [98, 142, 23, '#ffc49a'], ['#4a5069', '#96808a', '#e0ac82'], ['#6c6670', '#4f4d5a'], ['#7a7258', '#5d5849', '#444239', '#2f2f2b']),
+  day('night', true, [306, 70, 13, '#eef0ea'], ['#0f1624', '#243048', '#4d5a6e'], ['#253040', '#1e2733'], ['#354038', '#29332f', '#1e2628', '#151b1e']),
+];
+const shadow = (w) => `<ellipse cx="${w * 0.35}" cy="0" rx="${w}" ry="${w * 0.17}" fill="#000" opacity=".22"/>`;
+const clipped = `${shadow(16)}<path d="M-3 0V-14H4V0Z" fill="#6b5036"/><path d="M-15 -12V-46H9V-12Z" fill="#7f9060"/><path d="M9 -12V-46L16 -50V-17Z" fill="#475740"/><path d="M-15 -46L-7 -50H16L9 -46Z" fill="#a4b27c"/><path d="M-10 -36h5M0 -28h5M-8 -22h5M1 -39h4" stroke="#a4b27c" stroke-width="2" stroke-linecap="round"/><path d="M-8 -9H9V-2H-8Z" fill="#f3ecd8"/><path d="M-5 -5.500H6" stroke="#25344f" stroke-width="1.500"/>`;
+const postSign = `<!--rock-->${shadow(12)}<path d="M-2 0V-24H2V0Z" fill="#6b5036"/><path d="M-15 -42H15V-22H-15Z" fill="#d8ccab"/><path d="M-13 -40H13V-24H-13Z" fill="#f3ecd8"/><path d="M-9 -36H9M-9 -32H7M-9 -28H2" stroke="#25344f" stroke-width="1.500"/><circle cx="8" cy="-27.500" r="2.800" fill="#a8352e"/>`;
+const drawers = `<!--rock-->${shadow(15)}<path d="M-14 0V-36H9V0Z" fill="#6b5036"/><path d="M9 0V-36L16 -39V-3Z" fill="#443327"/><path d="M-14 -36L-7 -39H16L9 -36Z" fill="#97754f"/><path d="M-12 -34H7V-24H-12ZM-12 -11H7V-2H-12Z" fill="#97754f"/><path d="M-13 -26L-10 -31L-4 -28L1 -32L8 -26Z" fill="#f3ecd8"/><path d="M-15 -24H9V-13H-15Z" fill="#a98660"/><path d="M-6 -32H1V-29H-6ZM-6 -21H0V-18H-6ZM-6 -9H1V-6H-6Z" fill="#f3ecd8"/><path d="M-5 -15.500H-1" stroke="#cfa74e" stroke-width="1.600"/>`;
+const inkwell = `<!--rock-->${shadow(12)}<path d="M-12 0Q-14 -14 -6 -17H6Q14 -14 12 0Z" fill="#3a4d70"/><path d="M2 -17H6Q14 -14 12 0H5Q8 -10 2 -17Z" fill="#25344f"/><path d="M-7 -21H7V-17H-7Z" fill="#cfa74e"/><path d="M0 -20L12 -46" stroke="#d8ccab" stroke-width="1.700"/><path d="M4 -29Q2 -46 18 -60Q22 -44 9 -28Z" fill="#f3ecd8"/><path d="M9 -28Q22 -44 18 -60Q14 -44 6 -30Z" fill="#d8ccab"/><path d="M-8 -10Q-7 -13 -4 -14" stroke="#7f9fb2" stroke-width="1.800" fill="none" stroke-linecap="round"/>`;
+const stile = `<!--rock-->${shadow(20)}<path d="M-20 0V-20H-16V0ZM-2 0V-20H2V0ZM16 0V-20H20V0Z" fill="#6b5036"/><path d="M-23 -17H23V-13H-23ZM-23 -9H23V-5H-23Z" fill="#97754f"/><path d="M-7 -19H8V-7H-7Z" fill="#f3ecd8"/><path d="M-4 -15.500H5M-4 -12.500H5M-4 -9.500H1" stroke="#25344f" stroke-width="1.200"/>`;
+const scare = `<!--rock-->${shadow(12)}<path d="M-1.500 0V-34H1.500V0Z" fill="#6b5036"/><path d="M-18 -30H18V-27H-18Z" fill="#6b5036"/><path d="M-10 -33H10L8 -11H-8Z" fill="#3a4d70"/><path d="M2 -33H10L8 -11H3Z" fill="#25344f"/><path d="M-19 -31H-10V-24H-19ZM10 -31H19V-24H10Z" fill="#3a4d70"/><circle cx="0" cy="-41" r="7" fill="#d8ccab"/><path d="M-11 -45Q0 -49 11 -45L7 -47L5 -55H-5L-7 -47Z" fill="#443327"/><path d="M-3 -42v2M3 -42v2M-3 -37h6" stroke="#25344f" stroke-width="1.300"/><path d="M-5 -28H4V-19H-5Z" fill="#f3ecd8"/><path d="M-3 -25H2M-3 -22H1" stroke="#a8352e" stroke-width="1.200"/>`;
+const PROPS = [[clipped, 15, 50, 9], [postSign, 14, 42, 6], [drawers, 15, 40, 4], [inkwell, 13, 58, 3], [stile, 21, 22, 6], [scare, 17, 56, 3]];
+const HORIZON = 'M-10 230V174H46V170H128V174H214V168H292V173H410V240H-10Z'; // the hills have been put straight
+const beyond = (a, b) => `<path d="M-10 178H410V182H-10ZM-10 188H410V191H-10Z" fill="${b}" opacity=".5"/><path d="M20 170V160H26V170ZM36 170V160H42V170ZM52 170V160H58V170ZM68 170V160H74V170ZM300 173V163H306V173ZM316 173V163H322V173ZM332 173V163H338V173ZM348 173V163H354V173ZM364 173V163H370V173Z" fill="${b}"/><path d="M96 170V132H118V170Z" fill="${b}"/><path d="M100 138h6v4h-6ZM109 138h6v4h-6ZM100 146h6v4h-6ZM109 146h6v4h-6ZM100 154h6v4h-6ZM109 154h6v4h-6Z" fill="${a}"/><path d="M102 132q3 -5 2 -9h6q-1 4 2 9Z" fill="${b}"/><ellipse cx="107" cy="120" rx="6" ry="5" fill="${b}"/>`;
+const P = (s) => s.trim().split('\n').map((x) => x.split(' | '));
+const PLACES = P(`
+A Tree | It's got a label, in case.
+Field 9 | It's just like field 8, but later.
+Form 6 | No whistling. No reason given.
+The Arrivals Desk | You're here. You've got it in writing.
+Two Fences | One's to keep people out. The other one's to keep the fence in.
+The Straight Stream | It used to wander. It was asked not to.
+Window 1 | For asking which window.
+The Early Bench | You're not late. You can prove it.
+Sheep, Counted | 212. Please don't move them.
+Writ Corner | They jump out. They're very polite about it.
+Thursday Gate | You can slam it. Just the once.
+Second Spoon | Denied, pending a pudding.
+The Low Orchard | You can have anything you can reach.
+Ladder Nine | It's lying down, for safety.
+The Scarecrow's Licence | He's allowed to frighten crows. He's got to stop at six.
+Hedge in Triplicate | There's a pink one and a yellow one.
+A Puddle | It's shallow. It's been measured.
+The Queue | It isn't for anything. It just feels right.
+Window 40 | Lost buttons. Bring the coat.
+Mr Pym's Hook | It's got his other scarf on. She knitted it. He won't say who.
+Clerks' Rest | They play cards, and there are minutes.
+Scrap Wind | It's a good day for post. It's a bad day for filing.
+The Loophole | It's a hole in a wall. People come from miles away.
+Half a Knight | His left side's a lawyer.
+The Small Print | Get down on your knees. No, lower.
+The Sealed Well | It's sealed with wax. You've got to break it to drink, and then there's a form.
+Nine Hundred Pages | That's only as far as rungs.
+The Snowman Permit | Expired. So's he.
+Lane, Bent | They're very sorry about it. Somebody's looking into it.
+Witness Stone | It saw everything. It isn't saying.
+Dry Ink | She sat here for a long time, and then she put the top back on.
+Window 113 | Sorry, being. The clerk says there's no need.
+The Dropped Skate | It's a small one. Nobody's filed it.
+Cold Drawer | It sticks. He says he's never been able to open it. He's holding the key.
+Signpost to Nowhere | Fully approved.
+Blot Hill | It's the only thing in Quillon that's got a shape.
+The Last Window | Nobody hurries you here.
+Nine Days | Then you've got to hand back the handkerchief.
+Index of Sighs | They're under S. There's also a letter O.
+Ice, Thin | See page 4,112.
+4,111 | It's about icicles. It stops halfway down.
+4,113 | It's about icing. It starts as if nothing had happened.
+The Reading Chair | It's by the window. Its back's to the glass.
+Winter Drafts | There are forty. They've all got the same first line.
+The Quiet Pond | There's no sign here. That's how you know.
+Red Mitten | It's on the fence post, and somebody washes it every spring.
+Form 9 | You don't have to fill in all of it.
+One Gate | It opens. It's just been oiled.
+The Third Tune | It's still awful. Nobody's going to stop.
+The Notary | The drawers are open, and there's a bit of a wind.`);
+const LAND = { name: 'Quillon', queen: 'Queen Hester Quill, the Contract', worlds: WORLDS, places: PLACES, seat: notary, seatW: 118, home: 'The Notary', kind: 'ledger', props: PROPS, horizon: HORIZON, beyond };
+
+return { LAND, STORY: QUILLON };
 })();

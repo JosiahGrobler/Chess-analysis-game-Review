@@ -63,5 +63,9 @@ const ASHLAR = [
 ];
 
 export const CHAPTERS = [...ASHLAR, ...PACKED.flatMap((x) => x.STORY(panel))];
-/** The moves you've been given, one per land you've crossed. */
-export const MOVES = ['d2d4', 'd7d6', 'e2e4', 'g7g6', 'f2f4', 'b8d7', 'b1c3', 'a7a6', 'c1e3', 'e7e6', 'f1d3'];
+/** What comes after the last page, whichever way he decides: { open: [chapters], shut: [chapters] }. Null while the last land isn't there. */
+const LAST = PACKED.at(-1).LAND;
+export const ENDS = LAST.ends ? LAST.ends(panel) : null;
+/** The moves you've been given, one per land you've crossed. The very last one is only there for whoever opened it. */
+export const SEALED = 'b2b1';
+export const MOVES = 'd2d4 d7d6 e2e4 g7g6 f2f4 b8d7 b1c3 a7a6 c1e3 e7e6 f1d3 f8g7 d1e2 g8e7 e4e5 e8g8 e1c1 e7f5 c3e4 c7c5 c2c3 c5d4 c3d4 d7b6 e2d2 d6e5 f4e5 d8d5 b2b3 f5e3 d2e3 a6a5 e4f6 g7f6 d3e4 f6g5 e3g5 d5e4 a2a3 a5a4 g2g4 a4b3 d1d3 e4d3 g5g6 f7g6 c1b2 b6a4 b2a1 b3b2 a1a2'.split(' ').slice(0, PACKED.length);

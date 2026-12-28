@@ -10,9 +10,9 @@ Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
 - Chess pieces (pieces/): original drawings made for this app (tools/pieces/draw.mjs).
 - 3D scenes: three.js r188 by the three.js authors (https://threejs.org). Licence: MIT, see vendor/LICENSE-three.js.txt.
 - Recorded sounds (data/sfx.json): mixed from Kenney's sound packs (https://kenney.nl, CC0) and the SFX Kit by Wyzowl (CC0).
-- Bram's voice (data/voice.json): short lines cut from LibriTTS-R by Google (https://www.openslr.org/141/), Licence: CC BY 4.0
-  (https://creativecommons.org/licenses/by/4.0/), reader 7902. The recordings are public-domain LibriVox readings
-  (https://librivox.org). Changes: cut into single lines, volume evened out, saved as MP3.
+- Bram's voice (data/voice0..3.json): made by a computer for this app with Qwen3-TTS 1.7B by the Qwen team
+  (https://github.com/QwenLM/Qwen3-TTS), Licence: Apache-2.0. The voice was invented from a written description and is
+  not a copy of any real person's voice. The lines are our own (tools/voice/lines.py).
 - Opening names: lichess-org/chess-openings (https://github.com/lichess-org/chess-openings). Public domain (CC0).
 - Natural voice (optional): Kokoro-82M by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), ONNX build from
   onnx-community/Kokoro-82M-v1.0-ONNX, downloaded from Hugging Face only when you turn it on. Licence: Apache-2.0.

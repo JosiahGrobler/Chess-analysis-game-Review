@@ -1,16 +1,18 @@
 // The game side of Puzzles: the road map on the tab, Bram's reactions, the piece that flies onto the
 // road, streaks and celebrations. Chess logic stays in trainui.js; this file only draws and animates.
 import { h } from './util.js';
-import { weather, raiseDust, gleam, treasure, still as calm, loadDeep } from './fx.js';
+import { addAir, weather, raiseDust, gleam, treasure, still as calm, loadDeep } from './fx.js';
 import { softWind } from './wind.js';
 import { icon } from './icons.js';
-import { play, ambience } from './sound.js';
+import { play, ambience, addBed } from './sound.js';
 import { HOME_NAMES, homeStage } from './realm.js';
 import { Guide, portraitSvg, heroSvg, RANKS, rankAt } from './hero.js';
 import { waitingQuest, questMarker, questPanel, gearOf, skullsFor } from './quests.js';
 import { skullsSvg } from './gear.js';
 import { battleDue, toBattle, battle, warOf, battleMarker, BattleStrip } from './war.js';
-import { PER_WORLD, worldAt, buildAt, placeName, landAt, ALL_ROADS, ROADS, worldSvg, stripSvg, stripSlot, stripFirst, standAt, loosePiece, MEDALS, MEDAL_ORDER, pieceSource, progressOf, worldQuality, roadOf } from './road.js';
+import { PER_WORLD, worldAt, buildAt, placeName, landAt, ALL_ROADS, ROADS, AWAY, worldSvg, stripSvg, stripSlot, stripFirst, standAt, loosePiece, MEDALS, MEDAL_ORDER, pieceSource, progressOf, worldQuality, roadOf } from './road.js';
+
+for (const L of AWAY) { addAir(L.kind, L.air); addBed(L.kind, L.call); } // the weather and the sound the later lands bring with them
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,7 +32,7 @@ const flame = () => art('<svg viewBox="0 0 24 24"><path d="M12.5 2.5C13.3 6.7 7.
 // ---------- the road map on the Puzzles tab ----------
 
 /** onPlay(): new puzzles. onReplay(indexes, title): play these pieces of the road again. onQuest(): talk to who's on the road. onBag(): his armour. */
-export function roadMap(stats, { onPlay, onReplay, onQuest, onBag, onMap, onBook, news = 0 }) {
+export function roadMap(stats, { onPlay, onReplay, onQuest, onBag, onMap, onBook, onArena, news = 0 }) {
   const pr = progressOf(stats);
   const road = roadOf(stats);
   let view = pr.world, air = null, wind = null;
@@ -57,6 +59,7 @@ export function roadMap(stats, { onPlay, onReplay, onQuest, onBag, onMap, onBook
   hud.append(chart);
   const book = h('button', { class: `map-btn book-btn${news ? ' new' : ''}`, attrs: { type: 'button', 'aria-label': news ? 'The story, new pages' : 'The story' }, on: { click: () => { play('hop'); if (air) air.stop(); air = null; onBook(() => { if (el.isConnected) show(); }); } } }, art('<svg viewBox="0 0 48 48"><path d="M24 13Q14 7 5 11V38Q14 34 24 40Z" fill="#efe6cd"/><path d="M24 13Q34 7 43 11V38Q34 34 24 40Z" fill="#cdbd94"/><path d="M10 17Q15 16 19 19M10 23Q15 22 19 25M10 29Q15 28 19 31" stroke="#6d5c3c" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M29 18H38V27H29Z" fill="#7d2f2b"/><path d="M24 13Q14 7 5 11V38Q14 34 24 40Q34 34 43 38V11Q34 7 24 13ZM24 13V40" fill="none" stroke="#2a2118" stroke-width="2" stroke-linejoin="round"/></svg>', 'map-ic'), h('span', { text: 'Story' }));
   hud.append(book);
+  if (onArena) hud.append(h('button', { class: 'map-btn arena-btn', attrs: { type: 'button', 'aria-label': 'The arena: watch the fights and finishers' }, on: { click: () => { play('hop'); if (air) air.stop(); air = null; onArena(() => { if (el.isConnected) show(); }); } } }, art('<svg viewBox="0 0 48 48"><path d="M9 7L13 6L33 31L29 34Z" fill="#cdbd94"/><path d="M39 7L35 6L15 31L19 34Z" fill="#9d9078"/><path d="M27 37L36 29M21 37L12 29" stroke="#7d2f2b" stroke-width="4" stroke-linecap="round"/><path d="M33 34L39 41M15 34L9 41" stroke="#5b4632" stroke-width="5" stroke-linecap="round"/><path d="M9 7L13 6L33 31L29 34ZM39 7L35 6L15 31L19 34Z" fill="none" stroke="#2a2118" stroke-width="2" stroke-linejoin="round"/></svg>', 'map-ic'), h('span', { text: 'Arena' })));
   el.append(pic, hud, foot, again, h('div', { class: 'play-row' }, go));
   // tap a piece to play its puzzle again
   pic.addEventListener('click', (e) => {

@@ -21,11 +21,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** How far you are: lands won, and how much of the next one is clear (0 to 1). */
 export function conquest(stats) {
   const n = roadOf(stats).q.length, won = Math.min(1 + AWAY.length, Math.floor(n / PER_LAND));
-  return { pieces: n, won, now: won, part: won > AWAY.length ? 0 : n / PER_LAND - won }; // the next land that isn't open yet stays brown
+  return { pieces: n, won, now: Math.min(won, LANDS.length - 1), end: won > AWAY.length && AWAY.length + 1 === LANDS.length ? (stats.story && stats.story.end) || null : null, part: won > AWAY.length ? 0 : n / PER_LAND - won }; // the next land that isn't open yet stays brown
 }
 export function landText(i, c) {
   const L = i ? AWAY[i - 1] : null, sub = `Land ${i + 1} of ${LANDS.length}`, name = i ? L && L.name : REALM;
-  if (i < c.won) return { title: name || sub, sub: 'Yours', text: 'Your flag is up, and it stays up.' };
+  if (i < c.won) return c.end === 'open' ? { title: name || sub, sub: 'Nobody\'s, and everybody\'s', text: 'There aren\'t any flags. You can just go and see them.' } : { title: name || sub, sub: 'Yours', text: c.end ? 'Your flag is up. It\'s gone a bit pale, out at the edge.' : 'Your flag is up, and it stays up.' };
   if (i === c.now && (!i || L)) return { title: name, sub: i ? sub : 'Your land', text: `${Math.round(c.part * PER_LAND).toLocaleString('en-US')} of ${PER_LAND.toLocaleString('en-US')} pieces. Every piece you add paints more of it in.`, bar: true };
   if (i === c.now) return { title: 'Unknown land', sub, text: `\u201c${RUMOURS[i]}\u201d This is where you go next. Its gates are still shut.` };
   return { title: 'Unknown land', sub, text: `\u201c${RUMOURS[i]}\u201d ${LANDS[i][5].some((k) => k <= c.now) ? 'It borders your land.' : 'No road leads there yet.'}` };
@@ -61,6 +61,7 @@ function inkMask(c, part) {
   const clear = canvas(M), x = clear.getContext('2d'); x.scale(M / SIZE, M / SIZE); x.lineWidth = 12; x.lineJoin = 'round';
   for (let i = 0; i < c.won; i++) { x.fill(PATHS[i]); x.stroke(PATHS[i]); }
   if (part > 0 || c.now === 0) { x.save(); if (part < 1) x.clip(PATHS[c.now]); const r = Math.max(30, reach(c.now, part) + 6); x.beginPath(); for (let k = 0; k <= 48; k++) { const a = (k / 48) * Math.PI * 2, q = part >= 1 ? 2000 : r * (1 + 0.09 * Math.sin(a * 5 + 1) + 0.06 * Math.sin(a * 9)); x.lineTo(LANDS[c.now][1] + Math.cos(a) * q, LANDS[c.now][2] + Math.sin(a) * q); } x.fill(); x.restore(); }
+  if (c.end === 'shut') { const g = x.createRadialGradient(SIZE / 2, SIZE / 2, SIZE * 0.3, SIZE / 2, SIZE / 2, SIZE * 0.5); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.6, 'rgba(0,0,0,.75)'); g.addColorStop(1, '#000'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(0, 0, SIZE, SIZE); } // leave it shut, and it starts to go again, from the outside in
   const out = canvas(M), y = out.getContext('2d');
   y.drawImage(LAND, 0, 0); y.globalCompositeOperation = 'destination-out'; const soft = soften(clear, 8); y.drawImage(soft, 0, 0); y.drawImage(soft, 0, 0);
   return out;
@@ -73,12 +74,12 @@ const flagSvg = '<svg viewBox="0 0 60 80"><ellipse cx="14" cy="75" rx="11" ry="3
 export function openAtlas(stats, { onClose = () => {} } = {}) {
   document.querySelector('.atlas')?.remove();
   const c = conquest(stats), road = roadOf(stats), quiet = still();
-  const cv = h('canvas', { class: 'atlas-pic', attrs: { role: 'img', 'aria-label': `The continent. ${c.won} of ${LANDS.length} lands are yours.` } }), pins = h('div', { class: 'atlas-pins' });
+  const cv = h('canvas', { class: 'atlas-pic', attrs: { role: 'img', 'aria-label': c.end === 'open' ? 'The continent. It is one country again: Ashlar.' : `The continent. ${c.won} of ${LANDS.length} lands are yours.` } }), pins = h('div', { class: 'atlas-pins' });
   const info = h('div', { class: 'atlas-info', attrs: { 'aria-live': 'polite' } });
   const zoomTo = (k) => { const w = el.clientWidth, t = el.clientHeight; ease(view.k * k, (w / 2 - view.x) / view.k, (t / 2 - view.y) / view.k, 260); };
   const round = (ic, label, fn, cls = '') => h('button', { class: `atlas-btn ${cls}`, attrs: { type: 'button', 'aria-label': label }, on: { click: fn } }, typeof ic === 'string' && ic.length > 1 ? icon(ic) : h('b', { text: ic }));
   const el = h('div', { class: 'atlas', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Map of the continent' } }, cv, pins,
-    h('div', { class: 'atlas-top' }, round('cross', 'Close the map', () => close(), 'atlas-close'), h('span', { class: 'atlas-count' }, h('b', { text: String(c.won) }), h('span', { text: ` of ${LANDS.length} lands` }))),
+    h('div', { class: 'atlas-top' }, round('cross', 'Close the map', () => close(), 'atlas-close'), h('span', { class: 'atlas-count' }, h('b', { text: c.end === 'open' ? 'One' : String(c.won) }), h('span', { text: c.end === 'open' ? ' country' : ` of ${LANDS.length} lands` }))),
     h('div', { class: 'atlas-side' }, round('+', 'Closer', () => zoomTo(1.6)), round('−', 'Further away', () => zoomTo(1 / 1.6))), info);
   document.body.append(el);
   document.body.classList.add('has-atlas');
@@ -91,7 +92,7 @@ export function openAtlas(stats, { onClose = () => {} } = {}) {
   pin(seat[1], seat[2] + 6, art(`<svg viewBox="-150 -190 300 220">${homeSvg(roads, HOME_STYLE)}</svg>`, 'atlas-home'), 1);
   pin(seat[1], seat[2] + 12, h('div', { class: `atlas-name${c.now ? '' : ' here'}`, text: REALM }));
   AWAY.slice(0, c.now).forEach((L, k) => { const s = LANDS[k + 1]; pin(s[1], s[2] + 6, art(`<svg viewBox="-150 -190 300 220">${L.seat(1)}</svg>`, 'atlas-home'), 1); pin(s[1], s[2] + 12, h('div', { class: `atlas-name${k + 1 === c.now ? ' here' : ''}`, text: L.name })); });
-  for (let i = 0; i < c.won; i++) { const f = pin(LANDS[i][1] + 16, LANDS[i][2] - 6, art(flagSvg, 'atlas-flag')); if ((stats.flags || 0) <= i && !quiet) { f.classList.add('raise'); setTimeout(() => el.isConnected && play('drum'), 1700); } }
+  for (let i = 0; i < (c.end === 'open' ? 0 : c.won); i++) { const f = pin(LANDS[i][1] + 16, LANDS[i][2] - 6, art(flagSvg, 'atlas-flag')); if ((stats.flags || 0) <= i && !quiet) { f.classList.add('raise'); setTimeout(() => el.isConnected && play('drum'), 1700); } }
   if (c.won > (stats.flags || 0)) stats.flags = c.won;
 
   // ---- the view: x, y of the map's corner on the screen, k screen pixels for one map unit
@@ -122,8 +123,10 @@ export function openAtlas(stats, { onClose = () => {} } = {}) {
     if (!pic) return;
     const K = view.k * dpr; x.setTransform(K, 0, 0, K, view.x * dpr, view.y * dpr); x.imageSmoothingQuality = 'high'; x.drawImage(pic, -EDGE, -EDGE, SIZE + EDGE * 2, SIZE + EDGE * 2);
     const line = (path, color, w, dash = []) => { x.strokeStyle = color; x.lineWidth = w / view.k; x.setLineDash(dash.map((q) => q / view.k)); x.lineJoin = 'round'; x.stroke(path); };
-    for (let i = 0; i < c.won; i++) { x.fillStyle = 'rgba(163, 60, 55, .16)'; x.fill(PATHS[i]); }
-    for (let i = 0; i <= c.now; i++) { line(PATHS[i], 'rgba(24, 20, 16, .55)', 4.6); line(PATHS[i], '#e6c27a', 2.2, i < c.won ? [] : [9, 6]); }
+    if (c.end === 'open') { // one country, with its own name back
+      x.setLineDash([]); x.font = '700 172px Georgia, serif'; x.textAlign = 'center'; x.lineJoin = 'round'; [...'ASHLAR'].forEach((a, i) => { const X = 172 + i * 136, Y = 590 - Math.sin((i / 5) * Math.PI) * 74; x.lineWidth = 9; x.strokeStyle = 'rgba(255, 244, 214, .5)'; x.strokeText(a, X, Y); x.fillStyle = 'rgba(48, 30, 18, .66)'; x.fillText(a, X, Y); });
+    } else for (let i = 0; i < c.won; i++) { x.fillStyle = 'rgba(163, 60, 55, .16)'; x.fill(PATHS[i]); }
+    if (c.end !== 'open') for (let i = 0; i <= c.now; i++) { line(PATHS[i], 'rgba(24, 20, 16, .55)', 4.6); line(PATHS[i], '#e6c27a', 2.2, i < c.won ? [] : [9, 6]); }
     // the lands you haven't been to: the same picture as a drawing in brown ink on old paper
     if (maskPart !== inkPart) { mask = inkMask(c, inkPart); maskPart = inkPart; }
     if (old.width !== cv.width || old.height !== cv.height) { old.width = cv.width; old.height = cv.height; }

@@ -100,7 +100,7 @@ function quiet() {
   clearTimeout(b.timer);
 }
 /** What calls now and then in each season. The wind is separate, see gust: a constant one is annoying. */
-const BEDS = { spring: { calls: 'bird' }, summer: { calls: 'bird' }, harvest: { calls: 'crow' }, ember: { calls: 'fire' }, night: { calls: 'cricket' }, frost: { calls: null }, delta: { calls: 'river' }, even: { calls: 'cowbell' }, steppe: { calls: 'riders' }, arches: { calls: 'toll' }, hedge: { calls: 'branches' }, wreck: { calls: 'buoy' }, stacks: { calls: 'pages' }, twain: { calls: 'choirs' }, vigil: { calls: 'foghorn' }, kilns: { calls: 'axes' }, rookery: { calls: 'rooks' } };
+const BEDS = { spring: { calls: 'bird' }, summer: { calls: 'bird' }, harvest: { calls: 'crow' }, ember: { calls: 'fire' }, night: { calls: 'cricket' }, frost: { calls: null }, delta: { calls: 'river' }, even: { calls: 'cowbell' }, steppe: { calls: 'riders' }, arches: { calls: 'toll' }, hedge: { calls: 'branches' }, wreck: { calls: 'buoy' }, stacks: { calls: 'pages' }, twain: { calls: 'choirs' }, vigil: { calls: 'foghorn' }, kilns: { calls: 'axes' }, rookery: { calls: 'rooks' }, fair: { calls: 'fairground' }, ledger: { calls: 'clerks' } };
 /** Start the air of a season (null: silence), only on the road, never during a puzzle. Very quiet, under everything else. */
 export function ambience(id) {
   wanted = id;
@@ -151,11 +151,17 @@ const CALLS = {
   // two axes taking turns on the same tree, then wood shifting in a fire; now and then a scrap of somebody's tune
   axes: () => { const r = Math.random(); if (r < 0.55) { const n = 6 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const f = i % 2 ? 210 : 265; tone({ freq: f, dur: 0.07, type: 'triangle', gain: 0.022, delay: i * 0.46, slide: 0.7 }); tone({ freq: 1900, dur: 0.03, noise: true, gain: 0.035, delay: i * 0.46 }); } } else if (r < 0.85) for (let i = 0; i < 9; i++) tone({ freq: 900 + Math.random() * 2600, dur: 0.02 + Math.random() * 0.03, noise: true, gain: 0.05, delay: Math.random() * 2.4 }); else [0, 4, 7, 9, 7, 4, 5, 2, 0].forEach((s, i) => tone({ freq: 330 * 2 ** (s / 12), dur: 0.34, type: 'sine', gain: 0.009, delay: i * 0.36 })); },
   // ten thousand of them settling down for the night, and most of them want the same branch
+  // tent pegs going in, a whole crew in turn; or a barrel organ two meadows away, and it runs out of handle
+  fairground: () => { if (Math.random() < 0.5) { const n = 6 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) { const d = i * 0.3 + Math.random() * 0.03; tone({ freq: 880 + (i % 3) * 90, dur: 0.05, type: 'triangle', gain: 0.011, delay: d }); tone({ freq: 210, dur: 0.06, noise: true, gain: 0.04, delay: d }); } } else [0, 4, 7, 4, 9, 7, 4, 2, 5, 9, 5, 7].forEach((s, i) => { const d = i * 0.21 + (i > 8 ? (i - 8) ** 2 * 0.05 : 0), f = 523 * 2 ** (s / 12) * (i > 9 ? 0.985 : 1); tone({ freq: f, dur: 0.17, type: 'square', gain: 0.0022, delay: d }); tone({ freq: f * 2, dur: 0.15, type: 'sine', gain: 0.004, delay: d }); if (i % 3 === 0) tone({ freq: 131, dur: 0.16, type: 'triangle', gain: 0.009, delay: d }); }); },
+  // a pen scratching along to the end of its line; then the stamp, twice
+  clerks: () => { const n = 5 + Math.floor(Math.random() * 6); for (let i = 0; i < n; i++) tone({ freq: 3200 + Math.random() * 1500, dur: 0.05 + Math.random() * 0.06, noise: true, gain: 0.013, delay: i * 0.13 + Math.random() * 0.05 }); if (Math.random() < 0.6) for (const d of [0.5, 0.92]) { tone({ freq: 105, dur: 0.11, type: 'sine', gain: 0.03, delay: n * 0.14 + d, slide: 0.7 }); tone({ freq: 420, dur: 0.05, noise: true, gain: 0.05, delay: n * 0.14 + d }); } },
   rooks: () => { const n = 9 + Math.floor(Math.random() * 7); for (let i = 0; i < n; i++) { const near = Math.random(), f = 420 + Math.random() * 260; tone({ freq: f, dur: 0.16 + Math.random() * 0.12, type: 'sawtooth', gain: 0.002 + near * near * 0.006, delay: Math.random() * 3.2, slide: 0.78 }); } if (Math.random() < 0.4) for (let i = 0; i < 5; i++) tone({ freq: 700, dur: 0.05, noise: true, gain: 0.03, delay: 3.4 + i * 0.13 }); },
   crow: () => { for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) tone({ freq: 620, dur: 0.24, type: 'sawtooth', gain: 0.008, delay: i * 0.38, slide: 0.75 }); },
   cricket: () => { for (let i = 0; i < 6; i++) tone({ freq: 4300, dur: 0.035, type: 'sine', gain: 0.008, delay: i * 0.055 }); },
   fire: () => tone({ freq: 1500 + Math.random() * 2500, dur: 0.02 + Math.random() * 0.03, noise: true, gain: 0.06 }),
 };
+/** The later lands bring their own sound: call(tone, k) plays one, k = 0 … 1 by chance (lands/landN.js). */
+export function addBed(kind, call) { if (!call) return; CALLS[kind] = () => call(tone, Math.random()); BEDS[kind] = { calls: kind }; }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) { const w = wanted; quiet(); wanted = w; } else if (wanted) ambience(wanted); });
 
 /** Pick the right sound for a ply (SAN + flags). */

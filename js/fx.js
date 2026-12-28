@@ -39,12 +39,18 @@ const AIR = {
   vigil: { kind: 'drizzle', n: 46, tones: ['#eef0ea', '#d3dcda'], birds: true }, // thin, slow rain
   kilns: { kind: 'soot', n: 30, tones: ['#1c191a', '#2e2a2a', '#4a4442'], birds: true }, // soot coming down, and a spark now and then going up
   rookery: { kind: 'roost', n: 44, tones: ['#ffffff', '#e6eaf4'], birds: true }, // first snow, and rooks going round and round the tower
+  fair: { kind: 'clock', n: 24, tones: ['#fffdf0', '#f5f2e2'], birds: true }, // dandelion seeds, going up as often as down
+  ledger: { kind: 'scrap', n: 13, tones: ['#f3ecd8', '#fbf7ea', '#d8ccab'], birds: true }, // bits of paper that somebody's going to want back
   frost: { kind: 'snow', n: 46, tones: ['#ffffff', '#dfeaf1'] },
 };
 
+/** The later lands bring their own weather: { n, tones, birds, born(p, w, h, first, rnd), move(p, dt, wind, u, w, h), draw(g, p, u) } (lands/landN.js). */
+const OWN = {};
+export function addAir(kind, a) { if (!a) return; AIR[kind] = { kind, n: a.n, tones: a.tones, birds: a.birds, stars: a.stars }; OWN[kind] = a; }
 function spawn(kind, w, hgt, tones, first) {
   const depth = rnd(0.45, 1);
   const p = { x: rnd(-0.1, 1) * w, y: first ? rnd(0, hgt) : -12, z: depth, a: rnd(0, TAU), s: rnd(0.6, 1.6), t: rnd(0, 9), c: pick(tones) };
+  if (OWN[kind]) { OWN[kind].born?.(p, w, hgt, first, rnd); return p; }
   if (kind === 'cinder') { p.y = first ? rnd(0, hgt) : hgt + 8; p.life = rnd(4, 8); }
   if (kind === 'sunrain') p.petal = Math.random() < 0.16; // some of the rain is blossom
   if (kind === 'shade') { p.x = first ? rnd(-0.2, 1) * w : -0.14 * w; p.y = rnd(0.42, 0.98) * hgt; p.z = p.y / hgt; p.s = rnd(0.8, 1.3); }
@@ -52,6 +58,8 @@ function spawn(kind, w, hgt, tones, first) {
   if (kind === 'soot') { p.home = Math.random() < 0.2 ? 1 : 0; if (p.home) { p.y = first ? rnd(0, hgt) : hgt + 6; p.life = rnd(4, 8); } }
   if (kind === 'roost') { p.home = Math.random() < 0.36 ? 1 : 0; if (p.home) { p.k = rnd(0.35, 1); p.y = hgt * 0.2; p.x = w / 2; } }
   if (kind === 'halves') { p.home = Math.random() < 0.62 ? 1 : 0; if (p.home) { p.x = rnd(0.56, 1.02) * w; p.c = '#dfe8ea'; } else { p.x = rnd(0, 0.5) * w; if (!first) p.y = rnd(hgt * 0.4, hgt); } }
+  if (kind === 'clock') { p.x = first ? rnd(0, w) : rnd(-0.1, 0.6) * w; p.y = first ? rnd(0, hgt) : hgt * rnd(0.5, 1); }
+  if (kind === 'scrap' && !first) { p.x = -10; p.y = rnd(0.05, 0.85) * hgt; }
   if (kind === 'beam') { p.k = rnd(0, 1); p.home = Math.floor(rnd(0, 3)); p.y = rnd(hgt * 0.1, hgt); }
   if (kind === 'spray') { p.k = rnd(0, 1); p.home = Math.random() < 0.5 ? 0 : 1; p.s = rnd(0.5, 1.4); }
   if (kind === 'glint') { p.x = rnd(0, w); p.y = hgt * (0.34 + 0.64 * Math.random() ** 1.4); p.t = first ? rnd(0, 2.4) : 0; }
@@ -62,9 +70,12 @@ function spawn(kind, w, hgt, tones, first) {
 
 function drawBit(g, kind, p, u) {
   g.fillStyle = p.c;
+  if (OWN[kind]) { g.save(); OWN[kind].draw(g, p, u); g.restore(); return; }
   if (kind === 'shade') { g.globalAlpha = 0.075; for (const [dx, dy, r] of [[-0.6, 0.05, 0.7], [0, -0.12, 1], [0.7, 0.08, 0.75]]) { g.beginPath(); g.ellipse(p.x + dx * 62 * p.s * u, p.y + dy * 60 * u, 62 * r * p.s * u, 17 * r * p.z * u, 0, 0, TAU); g.fill(); } g.globalAlpha = 1; return; }
   if (kind === 'wing') { const r = 7 * p.z * u, k = Math.cos(p.t * 9 + p.a); g.save(); g.translate(p.x, p.y); g.rotate(0.25 * Math.sin(p.t * 1.3)); g.globalAlpha = 0.45 + p.z * 0.45; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * k * 0.5, -r * 0.7, r * k * 1.5, -r * 0.35); g.quadraticCurveTo(r * k, r * 0.1, 0, 0); g.fill(); g.beginPath(); g.ellipse(0, r * 0.1, r * 0.24, r * 0.3, 0, 0, TAU); g.fillStyle = '#6b5a2c'; g.fill(); g.restore(); g.globalAlpha = 1; return; }
   if (kind === 'soot') { if (p.home) { g.globalAlpha = Math.max(0, Math.min(1, p.life)) * p.z; g.fillStyle = '#ffab58'; g.beginPath(); g.arc(p.x, p.y, 1.3 * p.z * u, 0, TAU); g.fill(); } else { const r = 2.1 * p.z * u, q = Math.cos(p.a); g.globalAlpha = 0.3 + p.z * 0.35; g.beginPath(); g.moveTo(p.x - r, p.y - r * q); g.lineTo(p.x + r * 0.4, p.y - r); g.lineTo(p.x + r, p.y + r * q); g.lineTo(p.x - r * 0.3, p.y + r * 0.8); g.fill(); } g.globalAlpha = 1; return; }
+  if (kind === 'clock') { const r = 5 * p.z * u; g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(p.t * 0.9 + p.a) * 0.4); g.globalAlpha = 0.4 + p.z * 0.5; g.strokeStyle = p.c; g.lineWidth = 0.8 * u; g.beginPath(); for (let i = -2; i <= 2; i++) { g.moveTo(0, 0); g.lineTo(Math.sin(i * 0.52) * r, -Math.cos(i * 0.52) * r * 0.85); } g.moveTo(0, 0); g.lineTo(0, r * 1.1); g.stroke(); g.fillStyle = '#6b5538'; g.beginPath(); g.ellipse(0, r * 1.25, 0.7 * u, 1.5 * u * p.z, 0, 0, TAU); g.fill(); g.restore(); g.globalAlpha = 1; return; }
+  if (kind === 'scrap') { const r = 5.4 * p.z * u, q = Math.cos(p.t * 1.9 + p.a); g.save(); g.translate(p.x, p.y); g.rotate(p.a + Math.sin(p.t) * 0.5); g.scale(1, 0.18 + 0.82 * Math.abs(q)); g.globalAlpha = 0.55 + p.z * 0.4; if (q < 0) g.fillStyle = '#c9bc98'; g.beginPath(); g.moveTo(-r, -r * 0.62); g.quadraticCurveTo(0, -r * 0.9, r, -r * 0.62); g.lineTo(r * 0.9, r * 0.66); g.quadraticCurveTo(0, r * 0.4, -r * 0.94, r * 0.7); g.fill(); if (q > 0.3) { g.strokeStyle = 'rgba(37,52,79,.55)'; g.lineWidth = 0.7 * u; g.beginPath(); for (const y of [-0.3, 0, 0.3]) { g.moveTo(-r * 0.62, y * r); g.lineTo(r * (y ? 0.6 : 0.3), y * r); } g.stroke(); } g.restore(); g.globalAlpha = 1; return; }
   if (kind === 'roost' && p.home) { const s = (2.4 + 2.6 * p.z) * u, up = Math.sin(p.t * (7 + p.s * 2) + p.a) * s * 0.55; g.globalAlpha = 0.75; g.strokeStyle = '#14151f'; g.lineWidth = 1.3 * u; g.beginPath(); g.moveTo(p.x - s, p.y - up); g.quadraticCurveTo(p.x - s * 0.4, p.y - up - s * 0.3, p.x, p.y); g.quadraticCurveTo(p.x + s * 0.4, p.y - up - s * 0.3, p.x + s, p.y - up); g.stroke(); g.globalAlpha = 1; return; }
   if (kind === 'roost') { g.globalAlpha = 0.4 + p.z * 0.5; g.beginPath(); g.arc(p.x, p.y, 1.7 * p.z * u, 0, TAU); g.fill(); g.globalAlpha = 1; return; }
   if (kind === 'halves' && !p.home) { g.globalAlpha = 0.18 + 0.4 * Math.abs(Math.sin(p.t * 0.8 + p.a)); g.beginPath(); g.arc(p.x, p.y, 1.5 * p.z * u, 0, TAU); g.fill(); g.globalAlpha = 1; return; }
@@ -91,12 +102,15 @@ function drawBit(g, kind, p, u) {
   g.globalAlpha = 1;
 }
 
-function step(kind, p, dt, wind, u) {
+function step(kind, p, dt, wind, u, W, H) {
   p.t += dt;
+  if (OWN[kind]) { OWN[kind].move(p, dt, wind, u, W, H); return; }
   const v = 26 * p.z * u;
   if (kind === 'shade') { p.x += (7 + 5 * wind) * p.s * u * dt; return; }
   if (kind === 'devil') { const T = performance.now() / 1000, W = 400 * u, c = ((T * (p.home ? 9 : 14) + p.home * 260) % 520) - 60; p.k = (p.k + dt * 0.35) % 1; p.a += dt * (7 - p.k * 3); const r = (4 + p.k * 20) * (p.home ? 0.6 : 1) * u; p.x = (c / 400) * W + Math.sin(T * 1.3 + p.k * 5) * 6 * u + Math.cos(p.a) * r; p.y = (p.home ? 178 : 250) * u - p.k * (p.home ? 44 : 78) * u + Math.sin(p.a) * r * 0.25; return; }
   if (kind === 'soot') { if (p.home) { p.y -= v * 1.2 * dt; p.x += (6 + wind * 12 + Math.sin(p.t * 2 + p.a) * 9) * u * dt; p.life -= dt; if (p.life < 0) { p.y = 640 * u; p.life = rnd(4, 8); } } else { p.y += v * 0.6 * dt; p.x += (5 + wind * 12 + Math.sin(p.t * 0.9 + p.a) * 8) * u * dt; p.a += dt * p.s; } return; }
+  if (kind === 'clock') { const lift = Math.sin(p.t * 0.32 + p.a); p.y += (lift * 15 - 3 - wind * 5) * p.z * u * dt; p.x += (9 + wind * 26 + Math.sin(p.t * 0.8 + p.a) * 6) * p.z * u * dt; if (p.y < -14 * u) p.x = 9e9; return; }
+  if (kind === 'scrap') { p.x += (15 + wind * 48 + Math.sin(p.t * 0.7 + p.a) * 12) * p.z * u * dt; p.y += (Math.sin(p.t * 1.1 + p.s * 5) * 17 + 5 - wind * 10) * p.z * u * dt; p.a += dt * (0.3 + wind * 0.9) * p.s; return; }
   if (kind === 'roost') { if (p.home) { const a = p.a + p.t * (0.34 + 0.2 / p.k); p.x = (200 + Math.cos(a) * 118 * p.k) * u; p.y = (92 + Math.sin(a) * 40 * p.k + Math.sin(p.t * 0.6 + p.s * 9) * 6) * u; } else { p.y += v * 0.7 * dt; p.x += (4 + wind * 9 + Math.sin(p.t + p.a) * 7) * p.z * u * dt; } return; }
   if (kind === 'halves') { if (p.home) { p.y += 270 * p.z * u * dt; p.x += 86 * p.z * u * dt; } else { p.y -= v * 0.15 * dt; p.x += (3 + wind * 5 + Math.sin(p.t * 0.7 + p.a) * 5) * u * dt; if (p.x > 212 * u) p.x = -4; } return; }
   if (kind === 'drizzle') { p.y += 120 * p.z * u * dt; p.x += (38 + wind * 14) * p.z * u * dt; return; }
@@ -196,7 +210,7 @@ export function weather(box, season, { smokeFrom = null, scale = 1, sky = 0.33 }
     if (air.stars) shooting(dt);
     smoke(dt);
     bits.forEach((p, i) => {
-      step(air.kind, p, dt, wind, u);
+      step(air.kind, p, dt, wind, u, W, H);
       if (p.y > H + 14 || p.x > W + 30 || p.x < -0.15 * W || p.y < -20 || (p.life != null && p.life <= 0)) { bits[i] = spawn(air.kind, W, H, air.tones, false); return; }
       drawBit(g, air.kind, p, u);
     });
@@ -234,7 +248,7 @@ export class BoardFx {
     return el;
   }
 
-  clear() { if (this.fallen) this.fallen.style.opacity = ''; this.fallen = null; this.run = null; this.stamp = null; this.filming = this.ended = false; this.info = this.over = null; this.lag = 130; this.board.piecesEl.classList.remove('slow'); if (this.scene) this.scene.stop(); this.scene = null; this.layer.textContent = ''; }
+  clear() { if (this.fallen) this.fallen.style.opacity = ''; this.fallen = null; this.rare = false; this.run = null; this.stamp = null; this.filming = this.ended = false; this.info = this.over = null; this.lag = 130; this.board.piecesEl.classList.remove('slow'); if (this.scene) this.scene.stop(); this.scene = null; this.layer.textContent = ''; }
 
   /** A piece has just been set down: a little dust on both sides. */
   land(sq, type) {
@@ -317,10 +331,10 @@ export class BoardFx {
   film(sq, by) {
     const b = this.board, at = (q) => b.gridOf(q), list = b.pieceEls.map((p) => ({ ...at(p.sq), color: p.color, type: p.type, sq: p.sq })), king = list.find((p) => p.sq === sq), from = list.find((p) => p.sq === by.sq), css = getComputedStyle(b.el), tone = (k, d) => css.getPropertyValue(k).trim() || d;
     const run = this.run = {}; this.layer.style.transform = ''; this.filming = true;
-    this.busy = new Promise((r) => setTimeout(r, this.lag + 420)).then(() => {
+    const way = deep.choose(by.type, this.rare || Math.random() < 0.02); this.busy = Promise.all([way, new Promise((r) => setTimeout(r, this.lag + 420))]).then(([w]) => {
       if (this.run !== run || !b.el.isConnected || !b.el.offsetParent) return undefined;
       const mine = king.color === (b.orientation === 'white' ? 'w' : 'b');
-      this.scene = deep.film({ type: by.type, king, from, pieces: list.filter((p) => p !== king && p !== from), light: tone('--light-sq', '#e9e3cf'), dark: tone('--dark-sq', '#6e8b6b'), onOver: () => { if (this.over) this.over(); }, info: () => (this.info ? this.info() : mine ? { sub: 'He got you this time.', next: 'Back to the board' } : {}) });
+      this.scene = deep.film({ type: by.type, king, from, pieces: list.filter((p) => p !== king && p !== from), rect: b.el.getBoundingClientRect(), light: tone('--light-sq', '#e9e3cf'), dark: tone('--dark-sq', '#6e8b6b'), onOver: () => { if (this.over) this.over(); }, info: () => (this.info ? this.info() : mine ? { sub: 'He got you this time.', next: 'Back to the board' } : {}) }, w);
       return this.scene.done;
     });
   }
