@@ -4,6 +4,8 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), rnd = (a, b) => a + dic
 let seedling = 0; export const dice = () => { if (!seedling) return Math.random(); seedling = (seedling * 1664525 + 1013904223) >>> 0 || 1; return seedling / 4294967296; };
 /** The same dust and grit every time: for films that can be wound back. 0 = by chance again. */
 export function seed(n) { seedling = n >>> 0; }
+/** Something worked out once and kept: it mustn't use up any luck, or the first time round would go differently from the second. */
+export function aside(f) { const was = seedling; try { return f(); } finally { seedling = was; } }
 export const NOISE = 'float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1,0)), f.x), mix(h2(i + vec2(0,1)), h2(i + vec2(1,1)), f.x), f.y); }';
 /** The board they stand on. Big worn tiles, cracked, no shine at all; darker the further you look. */
 export function ground({ lo = '#1b1a1a', hi = '#3b3732', size = 1.15, fade = '#3a3e45' } = {}) {
@@ -84,16 +86,16 @@ export function mist({ low = '#565e6a', high = '#14161a', warm = '#6a5542' } = {
 
 /** The chessboard itself, in worn stone: the squares of the board you play on, darker and duller. Glows: the trapped square, the ring around it and the lane the check comes down. */
 export function board({ light = '#e9e3cf', dark = '#6e8b6b', sq = 1.2, flip = false } = {}) {
-  const dull = (h, k) => { const c = new Color(h), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return c.lerp(new Color(l, l, l * 0.94), 0.72).multiplyScalar(k); }, u = { hi: { value: dull(light, 0.27) }, lo: { value: dull(dark, 0.24) }, sq: { value: sq }, fade: { value: new Color('#33373d') }, king: { value: new Vector4(0, 0, 0, 0) }, lane: { value: new Vector4() }, laneK: { value: 0 }, wet: { value: new Vector4(0, 0, 0, 0) }, glow: { value: new Color('#d0502a') }, amber: { value: new Color('#d99a45') }, flat: { value: 0 }, hiF: { value: new Color(light) }, loF: { value: new Color(dark) } }, m = new MeshLambertMaterial({ color: '#fff' }); m.onBeforeCompile = (s) => {
+  const dull = (h, k) => { const c = new Color(h), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return c.lerp(new Color(l, l, l * 0.94), 0.72).multiplyScalar(k); }, u = { hi: { value: dull(light, 0.27) }, lo: { value: dull(dark, 0.24) }, sq: { value: sq }, fade: { value: new Color('#33373d') }, king: { value: new Vector4(0, 0, 0, 0) }, lane: { value: new Vector4() }, laneK: { value: 0 }, wet: { value: new Vector4(0, 0, 0, 0) }, glow: { value: new Color('#d0502a') }, amber: { value: new Color('#d99a45') }, reach: { value: new Vector4(6.2, 13, 0, 0) }, flat: { value: 0 }, hiF: { value: new Color(light) }, loF: { value: new Color(dark) } }, m = new MeshLambertMaterial({ color: '#fff' }); m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <project_vertex>', '#include <project_vertex>\nvP = vec2(position.x, -position.y);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vP; uniform vec3 lo, hi, fade, glow, amber, hiF, loF; uniform vec4 king, lane, wet; uniform float sq, laneK, flat_; vec3 emit; float alb;\n${NOISE}`.replace('flat_', 'flatK')).replace('#include <color_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vP; uniform vec3 lo, hi, fade, glow, amber, hiF, loF; uniform vec4 king, lane, wet, reach; uniform float sq, laneK, flat_; vec3 emit; float alb;\n${NOISE}`.replace('flat_', 'flatK')).replace('#include <color_fragment>', `
       vec2 t = vP / sq + 4., id = floor(t), f = fract(t); bool on = all(greaterThanEqual(t, vec2(0.))) && all(lessThan(t, vec2(8.))); float a = n2(vP * 4.), b = n2(vP * 17.), c = n2(vP * 60.), g = a * .5 + b * .3 + c * .2; float even = mod(id.x + id.y, 2.); vec3 k = on ? mix(hi, lo, even) : vec3(dot(lo, vec3(.33))) * vec3(.50, .48, .46); if (!on) { t = vP / (sq * 1.7); id = floor(t) + 40.; f = fract(t); }
       k *= .68 + .55 * g; k *= .84 + .32 * h2(id); float e = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) + (b - .5) * .028; k *= smoothstep(.0, .03, e) * .78 + .22; k *= 1. + .4 * smoothstep(.055, .03, e) * smoothstep(.018, .03, e);
       float cr = abs(n2(vP * 1.7 + id * 7.) - .5 + (b - .5) * .09); k *= 1. - .78 * smoothstep(.014, .003, cr) * smoothstep(.45, .6, n2(vP * .9 + 5.)); k = mix(k, k * .55, smoothstep(.62, .74, n2(vP * 9. + 3.)) * .6);
       vec2 q = vP - wet.xy; float dw = length(q), an = atan(q.y, q.x), ray = abs(fract(an * 1.27 + n2(q * 3.) * .5) - .5); k *= 1. - .85 * wet.w * smoothstep(.05, .012, ray * dw * .55 + (b - .5) * .03) * smoothstep(wet.z, wet.z * .6, dw); // the cracks he leaves in the board
       emit = vec3(0.); alb = 1.; if (on) { vec2 kc = (vP - king.xy) / sq; float in0 = step(max(abs(kc.x), abs(kc.y)), .5), ringK = step(max(abs(kc.x), abs(kc.y)), 1.5) * (1. - in0), edge = smoothstep(.16, .0, e); emit += glow * in0 * king.z * (.22 + 1.1 * edge) * (.7 + .5 * g) + glow * ringK * king.w * (.05 + .55 * edge) * (.6 + .5 * g);
         vec2 l = lane.zw - lane.xy, w = vP - lane.xy; float len = max(.001, length(l)), along = dot(w, l) / len, off = abs(w.x * l.y - w.y * l.x) / len; emit += amber * laneK * smoothstep(.34 * sq, .1 * sq, off) * step(0., along) * step(along, len) * (.10 + .10 * g); }
-      diffuseColor.rgb = mix(k, fade, smoothstep(6.2, 13., length(vP)));`).replace('#include <opaque_fragment>', `outgoingLight += emit * .8; if (flatK > 0.) { vec2 z = vP / sq + 4.; vec3 plain = all(greaterThanEqual(z, vec2(0.))) && all(lessThan(z, vec2(8.))) ? mix(hiF, loF, mod(floor(z.x) + floor(z.y), 2.)) : vec3(.003, .0035, .005); outgoingLight = mix(outgoingLight, plain, flatK); }\n#include <opaque_fragment>`);
+      diffuseColor.rgb = mix(k, fade, smoothstep(reach.x, reach.y, length(vP - reach.zw)));`).replace('#include <opaque_fragment>', `outgoingLight += emit * .8; if (flatK > 0.) { vec2 z = vP / sq + 4.; vec3 plain = all(greaterThanEqual(z, vec2(0.))) && all(lessThan(z, vec2(8.))) ? mix(hiF, loF, mod(floor(z.x) + floor(z.y), 2.)) : vec3(.003, .0035, .005); outgoingLight = mix(outgoingLight, plain, flatK); }\n#include <opaque_fragment>`);
     s.uniforms.flatK = u.flat;
   }; m.customProgramCacheKey = () => 'chessboard'; const o = new Mesh(new PlaneGeometry(60, 60), m); o.rotation.x = -Math.PI / 2; o.receiveShadow = true; o.u = u; return o;
 }
@@ -161,6 +163,9 @@ export class Eye {
     const u = this.mLast.uniforms; u.glowK.value = this.hot ? 0.6 : 0; u.deep.value = deep ? 1 : 0; for (const k of ['fringe', 'stark', 'white', 'dim']) u[k].value = this[k]; u.asp.value = this.W / this.H; u.time.value = (u.time.value + 0.013) % 1; this.pass(this.mLast, null);
   }
 }
+
+/** One eye for each screen, whatever is being shown on it. */
+const eyesOf = new WeakMap(); export const eyeFor = (r) => { if (!eyesOf.has(r)) eyesOf.set(r, new Eye(r)); return eyesOf.get(r); };
 
 /** How often this screen shows a new picture: 60, 90, 120 times a second. A fight takes steps of exactly that length, so nothing judders. */
 let beats = [], pace = 1 / 60;

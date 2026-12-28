@@ -176,6 +176,8 @@ export function warrior(type, mats, { key = type, dress = null, fine = true } = 
 const tie = (b) => { const o = new Group(); o.add(b); return o; };
 /** Only his bones, to try a move on. */
 export function puppet(type) { const b = skeleton(type); return { root: tie(b[0]), bones: Object.fromEntries(BONES.map((k, i) => [k, b[i]])), type, build: BUILD[type], home: b.map((x) => x.position.clone()) }; }
+/** The plainer body, with his bones still in it. */
+export const bodyOf = (type) => shapeOf(type, type, false).g;
 /** The same man standing still in one piece, for the ranks at the back. pose(bones) sets him up first. */
 export function statue(type, { key = type, tag = '', dress = null, pose = null } = {}) {
   const id = `${key}still${tag}`; if (made.has(id)) return made.get(id); const s = shapeOf(key, type, false, dress), bones = skeleton(type), J = joints(BUILD[type]); if (pose) pose(Object.fromEntries(BONES.map((k, i) => [k, bones[i]]))); bones[0].updateMatrixWorld(true);
@@ -269,6 +271,8 @@ export function flesh(color, tone = null, of = null) {
   return { skin, ink, u, px, res, color, tone,
     /** For one slab of him: only what lies on the right side of these planes is drawn. at: where the grain of the cut is counted from. */
     slab(planes, at) { const k = make(true), i = line(), was = k.onBeforeCompile; k.onBeforeCompile = (s) => { was(s); s.uniforms.cutO = at; }; for (const m of [k, i]) { m.clippingPlanes = planes; m.clipShadows = true; more.push(m); } return { skin: k, ink: i }; },
+    /** For a whole crowd: the same stone and line, but moved by the graphics chip (crowd.js). */
+    crowd(change) { return { skin: change(make(false), 'skin'), ink: change(line(), 'ink') }; },
     face(planes) { const k = make(false); k.clippingPlanes = planes; more.push(k); return k; }, own() { return flesh(color, tone, this); }, dispose() { for (const m of [skin, ink, ...more]) m.dispose(); } };
 }
 /** The rough blocks, before Blender carves them (tools/sculpt): every part in place, with its bone and what it's made of. */

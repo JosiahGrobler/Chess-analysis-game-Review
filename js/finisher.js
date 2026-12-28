@@ -5,7 +5,7 @@ import { flesh, warrior, statue, quarry, fill, BUILD } from './warriors.js';
 import { Fighter } from './melee.js';
 import { Fx } from './strike.js';
 import { blow as read } from './moves.js';
-import { board, lamps, mist, sweep, Dust, Grit, Sparks, Rings, Flare, Kick, Beam, Eye, beat, stride, seed, sharp } from './arena.js';
+import { board, lamps, mist, sweep, Dust, Grit, Sparks, Rings, Flare, Kick, Beam, eyeFor, beat, stride, seed, sharp } from './arena.js';
 import { Shards, shardsOf } from './breakage.js';
 import { Wounds, Cleft } from './cleave.js';
 import { lands, swish, FIRE } from './duel.js';
@@ -42,7 +42,7 @@ const blocks = (p, E, T) => { const lx = T.x - E.x, lz = T.z - E.z, L = Math.hyp
 const kits = new WeakMap(); // what every film on this renderer shares
 class Film {
   constructor(r, o, id, cut) {
-    this.r = r; this.o = o; this.id = id; this.way = WAYS[id]; this.cut = cut; this.quiet = false; r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; if (!kits.has(r)) kits.set(r, new Eye(r)); this.eye = kits.get(r); this.shakeOn = o.shake !== false; this.start();
+    this.r = r; this.o = o; this.id = id; this.way = WAYS[id]; this.cut = cut; this.quiet = false; r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; this.eye = eyeFor(r); this.shakeOn = o.shake !== false; this.start();
   }
   /** Everything in place, at second zero. */
   start() {

@@ -2,7 +2,7 @@
 // long wind-up, a snap of two or three frames, everything stops on the blow, and a heavy blade has to be hauled back.
 import { Vector3, Quaternion, Euler, Matrix4 } from '../vendor/three.js';
 import { BONES, puppet } from './warriors.js';
-import { dice } from './arena.js';
+import { dice, aside } from './arena.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), D = Math.PI / 180, F = 1 / 60;
 // what each part does: [spring speed, damping, how many frames it comes after the hips]. h, d, r = right hand, where his weapon points and how the edge is turned; hl, dl = left hand
@@ -88,7 +88,7 @@ export function where(w, part) { const [b, up] = PART[part] || PART.chest; retur
 const bare = new Map();
 /** The same for any stroke: by its way, its height and its side, rounded, so that it's worked out only once. */
 function reachOf(type, O) {
-  const r = (x) => Math.round(x * 2.5) / 2.5, id = `${type}|${O.thrust ? 't' : `${r(O.uy)},${r(O.uz)}`}|${r(O.T[0])},${r(O.T[1])}|${O.left ? 1 : 0}`; if (reached.has(id)) return reached.get(id); if (!bare.has(type)) bare.set(type, puppet(type)); const w = bare.get(type), f = new Fighter(w, { seed: 0 }); let at = null; f.strike({ ...O, W: 0.2, hold: 0.04 }, { onHit: () => { at = f.tip(O.thrust ? 0.9 : 0.68, !!O.left).x; } }); for (let i = 0; i < 90 && at === null; i++) f.step(1 / 60); at = at === null ? 1 : Math.max(0.5, at); reached.set(id, at); return at;
+  const r = (x) => Math.round(x * 2.5) / 2.5, id = `${type}|${O.thrust ? 't' : `${r(O.uy)},${r(O.uz)}`}|${r(O.T[0])},${r(O.T[1])}|${O.left ? 1 : 0}`; if (reached.has(id)) return reached.get(id); return aside(() => { if (!bare.has(type)) bare.set(type, puppet(type)); const w = bare.get(type), f = new Fighter(w, { seed: 0 }); let at = null; f.strike({ ...O, W: 0.2, hold: 0.04 }, { onHit: () => { at = f.tip(O.thrust ? 0.9 : 0.68, !!O.left).x; } }); for (let i = 0; i < 90 && at === null; i++) f.step(1 / 60); at = at === null ? 1 : Math.max(0.5, at); reached.set(id, at); return at; });
 }
 const HINGE = {}; for (const [S, R] of [['R', 1], ['L', -1]]) { const X = V(0, -1, 0).cross(V(-0.3, 0, 0.62 * R).normalize()).normalize(), Y = V(0, 1, 0); HINGE[S] = X; HINGE[`${S}0`] = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(X, Y, V().crossVectors(X, Y))).invert(); }
 const e = new Euler(), q0 = new Quaternion(), v0 = V(), v1 = V(), v2 = V(), v3 = V(), m0 = new Matrix4();

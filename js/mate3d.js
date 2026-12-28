@@ -65,9 +65,12 @@ function broken(type, slot) {
 export function warm() {
   if (!canFilm()) return; quarry(); const jobs = []; for (const slot of [0, 1]) for (const t of 'pnbrqk') if (t !== 'k') jobs.push(() => broken(t, slot)); jobs.push(() => { const b = breaks(); b.r.compile(b.scene, b.cam); });
   jobs.push(() => { fights().catch(() => {}); });
-  const run = () => { const j = jobs.shift(); if (!j) return; try { j(); } catch { able = false; return; } (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(run, { timeout: 900 }); }; run();
+  (async () => { while (jobs.length) { await free(); try { jobs.shift()(); } catch { able = false; return; } } })();
 }
-const free = () => new Promise((ok) => (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => ok(), { timeout: 1500 }));
+/** When somebody last did something. Work ahead of time only happens when the hands are still: never while you move the mouse, hold a piece or have just played. */
+let touched = performance.now(); const CALM = 1800; for (const k of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'touchmove', 'keydown', 'scroll']) window.addEventListener(k, () => { touched = performance.now(); }, { passive: true, capture: true });
+const nap = (ms) => new Promise((ok) => setTimeout(ok, ms)), slack = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback((d) => ok(d.timeRemaining() > 6), { timeout: 4000 }) : setTimeout(ok, 80, true)));
+async function free() { for (;;) { const left = CALM - (performance.now() - touched); if (left > 0 || document.hidden) await nap(Math.max(left, 250)); else if (await slack()) return; else await nap(120); } }
 let armed = null;
 /** Everything a checkmate or a fight needs, while nobody is waiting for it: the stone, the sounds, the effects. And one look at how sharp this phone can show it. */
 export function fights() {
