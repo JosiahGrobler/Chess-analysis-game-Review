@@ -2,7 +2,7 @@
 // Built from nothing but turned, cut and bevelled shapes. This file makes the bodies and what they're made of; melee.js makes them fight.
 import {
   Vector4, BufferGeometry, BufferAttribute, LatheGeometry, ExtrudeGeometry, SphereGeometry, CylinderGeometry, TorusGeometry, PlaneGeometry, Shape, Vector2, Vector3, Matrix4, Quaternion, Euler, Color,
-  SkinnedMesh, Group, Skeleton, Bone, MeshLambertMaterial, MeshBasicMaterial, BackSide, DoubleSide,
+  SkinnedMesh, Group, Skeleton, Bone, MeshLambertMaterial, MeshBasicMaterial, BackSide, DoubleSide, CanvasTexture,
 } from '../vendor/three.js';
 import { shatter } from './solid.js';
 
@@ -149,8 +149,16 @@ export function pak(name) {
   if (!paks.has(name)) paks.set(name, fetch(new URL(`../data/stone/${name}.pak?v=1`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${name} ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then((b) => { const n = new Uint32Array(b, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = {}; for (const k in h) o[k] = b.slice(4 + n + h[k][0], 4 + n + h[k][0] + h[k][1]); return o; }).catch((e) => { paks.delete(name); throw e; }));
   return paks.get(name);
 }
+const pics = new Map();
+/** The painted cracks and bolts (tools/fx-textures.py). One picture for everybody. */
+export function fxPic(name) { if (!pics.has(name)) { const c = document.createElement('canvas'); c.width = c.height = 1; const t = new CanvasTexture(c); t.wrapS = t.wrapT = 1000; // = repeat
+  t.anisotropy = 2; pics.set(name, t); t.ready = new Promise((ok) => { const im = new Image(); im.onload = () => { t.dispose(); t.image = im; t.needsUpdate = true; ok(); }; im.onerror = () => ok(); im.src = new URL(`../data/fx/${name}.png?v=1`, import.meta.url).href; }); } return pics.get(name); }
+const seen = (name) => Promise.race([fxPic(name).ready, new Promise((r) => setTimeout(r, 2500))]);
 /** The carved bodies: all six, and the plainer ones for the ranks at the back. Without them the rough blocks do. */
-export function quarry(low = true) { return Promise.all([['bodies', true], ...(low ? [['ranks', false]] : [])].map(([n, fine]) => pak(n).then((o) => { for (const t in o) if (!carved.has(t + fine)) { carved.set(t + fine, 1); made.set(`${t}${fine}`, { g: uncrate(o[t]), type: t }); } }).catch(() => {}))); }
+/** What can climb inside a man: how wide it glows, how bright it is in the middle, and whether it forks (1) or cracks (0). */
+export const INSIDE = { magma: [[1.25, 0.13, 0.012], [2.6, 1.35, 0.16], 0], storm: [[0.05, 0.34, 1.35], [1.5, 2.3, 2.9], 1], frost: [[0.10, 0.42, 0.62], [1.7, 2.4, 2.6], 0], gold: [[0.95, 0.42, 0.03], [2.7, 2.1, 0.8], 0], shade: [[0.30, 0.05, 0.75], [1.7, 1.0, 2.6], 0], wind: [[0.12, 0.42, 0.20], [1.5, 2.3, 1.4], 1] };
+export function fill(u, el) { const q = INSIDE[el] || INSIDE.magma; u.fxA.value.setRGB(...q[0]); u.fxB.value.setRGB(...q[1]); u.volt.value = q[2]; }
+export function quarry(low = true) { return Promise.all([seen('cracks'), seen('bolts'), ...[['bodies', true], ...(low ? [['ranks', false]] : [])].map(([n, fine]) => pak(n).then((o) => { for (const t in o) if (!carved.has(t + fine)) { carved.set(t + fine, 1); made.set(`${t}${fine}`, { g: uncrate(o[t]), type: t }); } }).catch(() => {}))]); }
 function uncrate(b) {
   const [n, m] = new Uint32Array(b, 0, 2); let o = 8; const take = (A, c) => { const x = b.slice(o, o + c * A.BYTES_PER_ELEMENT); o += c * A.BYTES_PER_ELEMENT; return new A(x); }, q = take(Uint16Array, n * 3), idx = take(Uint16Array, m * 3), nor = take(Int8Array, n * 3), soft = take(Int8Array, n * 3), x = take(Uint8Array, n * 6), P = new Float32Array(n * 3), O = new Float32Array(n), W = new Float32Array(n), MT = new Float32Array(n), SI = new Uint8Array(n * 4), SW = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) P[i * 3 + k] = LO[k] + (q[i * 3 + k] / 65535) * (HI[k] - LO[k]); O[i] = x[i * 6] / 255; W[i] = (x[i * 6 + 1] - 127) / 127; MT[i] = x[i * 6 + 2]; SI[i * 4] = x[i * 6 + 3]; SI[i * 4 + 1] = x[i * 6 + 4]; const w = x[i * 6 + 5] / 255; SW[i * 4] = 1 - w; SW[i * 4 + 1] = w; }
@@ -200,20 +208,23 @@ vec3 toned(vec3 a, vec3 b, vec3 c, float L){ return mix(mix(c, b, smoothstep(.10
 export function flesh(color, tone = null, of = null) {
   const P = PALETTE[color], c = (k) => P[k].map(lin), stone = c('stone'); if (tone) { const mid = tone.hi.clone().lerp(new Color(0.045, 0.047, 0.055), 0.45), l = Math.max(mid.r, mid.g, mid.b); mid.multiplyScalar(0.06 / Math.max(0.03, l)); stone[0] = mid.clone().multiplyScalar(0.95); stone[1] = mid.clone().multiplyScalar(0.38); stone[2] = mid.clone().multiplyScalar(0.11); }
   const hot = tone ? tone.hot.clone().multiplyScalar(0.55).lerp(lin(P.hot), 0.35) : lin(P.hot), u = { S: { value: stone }, T: { value: c('trim') }, W: { value: c('wood') }, C: { value: c('cloth') }, E: { value: c('steel') }, hot: { value: hot }, chipC: { value: lin(P.chip) }, glow: { value: P.glow }, crackAt: { value: V(0, 1, 0) }, crackR: { value: 0 }, heat: { value: 0 }, time: { value: 0 }, flash: { value: 0 },
-    gash: { value: [new Vector4(), new Vector4(), new Vector4()] }, gashAt: { value: [new Vector4(), new Vector4(), new Vector4()] }, gashHot: { value: 0 }, vein: { value: -1 }, veinTop: { value: 2 }, veinK: { value: 0 }, volt: { value: 0 } };
+    gash: { value: [new Vector4(), new Vector4(), new Vector4()] }, gashAt: { value: [new Vector4(), new Vector4(), new Vector4()] }, gashHot: { value: 0 }, vein: { value: -1 }, veinTop: { value: 2 }, veinK: { value: 0 }, volt: { value: 0 }, fxA: { value: new Color(1.25, 0.13, 0.012) }, fxB: { value: new Color(2.6, 1.35, 0.16) }, crk: { value: fxPic('cracks') }, blt: { value: fxPic('bolts') } };
   if (of) for (const k of ['S', 'T', 'W', 'C', 'E', 'hot', 'chipC', 'glow', 'time']) u[k] = of.u[k];
   const make = (slab) => { const skin = new MeshLambertMaterial({ color: '#ffffff', side: DoubleSide }); skin.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; attribute float occ, mat, worn; varying vec3 vR; varying float vO, vM, vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvR = rest;\n#ifdef USE_INSTANCING\nvR += vec3(float(gl_InstanceID) * .73, 0., float(gl_InstanceID) * .41);\n#endif\nvO = occ; vM = mat; vW = worn;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vR; varying float vO, vM, vW; uniform vec3 S[3], T[3], W[3], C[3], E[3], hot, chipC, crackAt; uniform float glow, crackR, heat, time, flash, gashHot, vein, veinTop, veinK, volt; uniform vec4 gash[3], gashAt[3]; float gEdge, gCrack, gChip, gGrain, gFault, gGash, gLip, gVein, gFront;\n${NOISE}\n${TONES}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vR; varying float vO, vM, vW; uniform vec3 S[3], T[3], W[3], C[3], E[3], hot, chipC, crackAt; uniform float glow, crackR, heat, time, flash, gashHot, vein, veinTop, veinK, volt; uniform sampler2D crk, blt; uniform vec3 fxA, fxB; uniform vec4 gash[3], gashAt[3]; float gEdge, gCrack, gChip, gGrain, gFault, gGash, gLip, gVein, gFront, gWide;\n${NOISE}\n${TONES}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 q = vR; float a = wn(q * 11.), b = wn(q * 34. + 4.), c = wn(q * 95.); gGrain = a * .45 + b * .33 + c * .22; int mi = int(vM + .5); bool hard = mi < 2 || mi == 6;
           vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), nx = dFdx(normal), ny = dFdy(normal); float cv = (dot(nx, px) + dot(ny, py)) / (dot(px, px) + dot(py, py) + 1e-7); // round outwards: an edge that wears. Round inwards: a groove that fills with dirt
           gEdge = clamp(cv * .004 + sign(vW) * max(0., abs(vW) - .22) * 1.5, -1., 1.); float cell = abs(wn(q * 7.3 + 9.) - .5 + (b - .5) * .14); gCrack = (mi == 0) ? smoothstep(.016, .004, cell) * smoothstep(.52, .66, wn(q * 3.1 + 2.)) : 0.; gChip = hard ? smoothstep(.70, .78, wn(q * 46. + 3.) * .55 + a * .45 + max(0., gEdge) * .10) : 0.;
           gFault = 0.; if (crackR > 0.) { float d = distance(q, crackAt), on = smoothstep(0., .12, crackR - d); float e1 = abs(wn(q * 6.1 + 21.) - .5 + (b - .5) * .1), e2 = abs(wn(q * 5.3 + 40.) - .5 + (a - .5) * .12); gFault = max(smoothstep(.03, .006, e1), smoothstep(.022, .004, e2)) * on; }
           gGash = gLip = 0.; for (int i = 0; i < 3; i++) if (gashAt[i].w > 0.) { float d = abs(dot(q, gash[i].xyz) - gash[i].w + (b - .5) * .012), on = smoothstep(0., .1, gashAt[i].w - distance(q, gashAt[i].xyz)); gGash = max(gGash, smoothstep(.0085, .0045, d) * on); gLip = max(gLip, smoothstep(.026, .010, d) * on * step(.35, a * .5 + b * .5)); } // where the blade went: a clean line, its lips chipped
-          gVein = gFront = 0.; if (vein > -.5) { float y = q.y / veinTop, edge = vein + (a - .5) * .16 - y, on = smoothstep(0., .05, edge); // lines that climb from the foot to the crown
-            if (volt > .5) { float t = floor(time * 15.); vec3 w = q + vec3(wn(vec3(q.y * 7., t * 3.1, 1.)) - .5, 0., wn(vec3(q.y * 7., t * 2.3, 9.)) - .5) * .30; float f1 = abs(wn(w * vec3(6.5, 1.5, 6.5) + 3. + t * .37) - .5), f2 = abs(wn(w * vec3(12., 3.4, 12.) + 30. + t * 1.7) - .5); gVein = max(smoothstep(.030, .002, f1), .7 * smoothstep(.022, .002, f2) * step(.45, wn(q * 3. + t))) * on * (.65 + .35 * wh(vec3(t, 2., 5.))); }
-            else { float f1 = abs(wn(q * vec3(6.4, 3.1, 6.4) + 21.) - .5 + (b - .5) * .10), f2 = abs(wn(q * vec3(11., 6., 11.) + 40.) - .5 + (a - .5) * .12); gVein = max(smoothstep(.055, .008, f1), .75 * smoothstep(.035, .005, f2)) * on; }
+          gVein = gFront = gWide = 0.; if (vein > -.5) { float y = q.y / veinTop, edge = vein + (a - .5) * .16 - y, on = smoothstep(0., .05, edge); // lines that climb from the foot to the crown
+            vec3 fn = abs(normalize(cross(dFdx(q), dFdy(q)) + 1e-6)); fn = pow(fn, vec3(5.)); fn /= fn.x + fn.y + fn.z; // painted on from three sides
+            if (volt > .5) { float t = floor(time * 13.), odd = mod(t, 2.); vec2 o = vec2(fract(t * .381), fract(floor(t * .5) * .617)); vec4 b1 = texture2D(blt, q.zy * .74 + o) * fn.x + texture2D(blt, q.xy * .74 + o) * fn.z + texture2D(blt, q.xz * .74 + o) * fn.y, b2 = texture2D(blt, q.zy * .74 + o, 3.) * fn.x + texture2D(blt, q.xy * .74 + o, 3.) * fn.z + texture2D(blt, q.xz * .74 + o, 3.) * fn.y;
+              gVein = (odd > .5 ? b1.r : b1.b) * on; gWide = (odd > .5 ? b1.g : min(1., b2.b * 2.6)) * on; } // real bolts, that jump thirteen times a second
+            else { vec4 c1 = texture2D(crk, q.zy * .82) * fn.x + texture2D(crk, q.xy * .82) * fn.z + texture2D(crk, q.xz * .82) * fn.y; float beat = .82 + .18 * sin(time * 5. + q.y * 7. + a * 6.); gVein = c1.g * on; gWide = c1.r * on * beat; } // dark crust, red-hot cracks, yellow where it's deepest
+            gWide *= veinK;
             gFront = on * smoothstep(.17, 0., edge) + .0; gVein *= veinK; gFront *= veinK; }
           vec3 bump = vec3(wn(q * 34. + 14.) - b, wn(q * 34. + 24.) - b, wn(q * 34. + 34.) - b); if (mi != 4) normal = normalize(normal + bump * (hard ? .20 : .10) + vec3(gChip) * vec3(.12, -.16, 0.)); }`)
       .replace('#include <opaque_fragment>', `
@@ -232,7 +243,9 @@ export function flesh(color, tone = null, of = null) {
           }
           k *= 1. - gCrack * .82; k += hot * gCrack * glow * (.22 + .5 * smoothstep(.55, .75, wn(vR * 2.2 + 7.))) * (.75 + .25 * sin(time * 1.7 + vR.x * 8.)); k = mix(k, vec3(.004), gFault * .9 * float(mi != 4)); k += hot * gFault * heat;
           k = mix(k, chipC * (.30 + .75 * min(1., L * 1.6)), gLip * .75 * float(mi != 4)); k = mix(k, vec3(.003), gGash); k += (hot * 1.6 + .10) * gGash * gashHot;
-          if (veinK > 0.) { vec3 fire = volt > .5 ? mix(vec3(.20, .36, 1.05), vec3(1.7, 1.9, 2.3), gVein) : mix(vec3(1.05, .13, .012), vec3(2.6, 1.15, .22), gVein * (.45 + .55 * gFront)); k *= 1. - .45 * gVein * float(volt < .5); k += fire * gVein * (.95 + .8 * gFront) + (volt > .5 ? vec3(.10, .17, .42) : vec3(.42, .07, .01)) * (gFront * .45 + .10 * min(1., veinK) * smoothstep(0., .4, vein - vR.y / veinTop)); }
+          if (veinK > 0.) { float done = smoothstep(0., .25, vein - vR.y / veinTop) * min(1., veinK);
+            if (volt > .5) { k *= mix(vec3(1.), vec3(.42, .52, .86), done); k += fxA * gWide * .85 + fxB * gVein + (fxA + fxB * .2) * gFront * .5; }
+            else { k *= mix(1., .30, done); k += fxA * gWide + fxB * gVein + (fxA + fxB * .1) * gFront * .45; } }
           outgoingLight = k * hue + flash * vec3(.35, .32, .27) * k; }
         #include <opaque_fragment>`);
     if (slab) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `
@@ -240,7 +253,7 @@ export function flesh(color, tone = null, of = null) {
         #if NUM_CLIPPING_PLANES > 0
         if (!gl_FrontFacing && abs(vM - 3.) > .5) { vec3 ray = -vClipPosition; float far = 0.; vec3 cn = vec3(0.); for (int i = 0; i < NUM_CLIPPING_PLANES; i++) { vec4 c = clippingPlanes[i]; float k = dot(ray, c.xyz); if (c.w < 0. && k > 1e-5) { float t = -c.w / k; if (t > far && t < 1.) { far = t; cn = -c.xyz; } } } if (far > 0.) { isCut = 1.; normal = normalize(cn); cutQ = ray * far; } } // we look into him: what we see is the face of the cut
         #endif
-        #include <normal_fragment_maps>`).replace('gGrain = a * .45', 'if (isCut > .5) { q = (inverse(viewMatrix) * vec4(cutQ, 1.)).xyz - cutO; a = wn(q * 9.); b = wn(q * 30.); c = wn(q * 90.); } gGrain = a * .45').replace('int mi = int(vM + .5); vec3 lit', 'int mi = isCut > .5 ? 7 : int(vM + .5); if (isCut > .5) { gEdge = gCrack = gChip = gFault = gGash = gLip = gVein = gFront = 0.; } vec3 lit').replace('uniform vec4 gash[3]', 'uniform vec3 cutO; uniform vec4 gash[3]');
+        #include <normal_fragment_maps>`).replace('gGrain = a * .45', 'if (isCut > .5) { q = (inverse(viewMatrix) * vec4(cutQ, 1.)).xyz - cutO; a = wn(q * 9.); b = wn(q * 30.); c = wn(q * 90.); } gGrain = a * .45').replace('int mi = int(vM + .5); vec3 lit', 'int mi = isCut > .5 ? 7 : int(vM + .5); if (isCut > .5) { gEdge = gCrack = gChip = gFault = gGash = gLip = gVein = gFront = gWide = 0.; } vec3 lit').replace('uniform vec4 gash[3]', 'uniform vec3 cutO; uniform vec4 gash[3]');
   }; skin.customProgramCacheKey = () => (slab ? 'living-stone-cut' : 'living-stone'); return skin; }; const skin = make(false);
   const px = of ? of.px : { value: 2.2 }, res = of ? of.res : { value: new Vector2(800, 800) }, line = () => { const ink = new MeshBasicMaterial({ color: '#0b0a09', side: BackSide }); ink.onBeforeCompile = (s) => {
     s.uniforms.px = px; s.uniforms.res = res; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 soft, rest; uniform float px; uniform vec2 res;\n${NOISE}`).replace('#include <project_vertex>', `#include <project_vertex>

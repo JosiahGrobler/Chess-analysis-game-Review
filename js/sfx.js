@@ -3,12 +3,12 @@ import { play, audio } from './sound.js';
 
 const NAMES = ['slash', 'draw', 'slam', 'crack', 'shatter', 'knock1', 'knock2', 'knock3', 'topple', 'drum', 'boom', 'whoosh', 'ring', 'hit1', 'hit2', 'hit3'];
 /** The sounds of a fight: each has several takes, and the same take never comes twice in a row. */
-const TAKES = { blade: 4, long: 3, heavy: 3, lance: 2, staff: 3, cut: 5, crush: 4, stab: 3, clang: 5, clunk: 3, bash: 3, bolt: 3, split: 4, slide: 3, land: 4, bits: 4, lava: 0, volt: 0, burst: 3 }, last = {};
+const TAKES = { blade: 4, long: 3, heavy: 3, lance: 2, staff: 3, cut: 5, crush: 4, stab: 3, clang: 5, clunk: 3, bash: 3, bolt: 3, split: 4, slide: 3, land: 4, bits: 4, lava: 0, volt: 0, burst: 3, blast: 4, chill: 3, gust: 2 }, last = {};
 const take = (name) => { const n = TAKES[name]; if (!n) return name; let i = 1 + Math.floor(Math.random() * n); if (i === last[name]) i = 1 + (i % n); last[name] = i; return name + i; };
 /** A pack is one JSON file with every clip in it, so there is only one file to fetch (and to upload). */
 const packs = new Map();
 export function clips(pack) {
-  if (!packs.has(pack)) packs.set(pack, fetch(`data/${pack}.json?v=2`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(pack)))).catch(() => { packs.delete(pack); return {}; }));
+  if (!packs.has(pack)) packs.set(pack, fetch(`data/${pack}.json?v=3`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(pack)))).catch(() => { packs.delete(pack); return {}; }));
   return packs.get(pack);
 }
 /** One clip, ready to play, or null. */

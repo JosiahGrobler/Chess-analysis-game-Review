@@ -2,6 +2,7 @@
 // replaying your losses against Stockfish, and a coach you can talk to (and argue with).
 import { Chess } from '../vendor/chess.js';
 import { h } from './util.js';
+import { freshen } from './fresh.js';
 import * as db from './db.js';
 import { Board } from './board.js';
 import { icon } from './icons.js';
@@ -93,7 +94,7 @@ export async function renderTrain(sub) {
   document.body.dataset.sub = sub || '';
   if (sub) return renderSub(box, sub, user);
   const road = () => startPuzzles({ random: true, title: 'Random puzzles', why: 'Positions from titled players\' games, at your level.' });
-  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); }, onBook: (back) => { unlockAudio(); openBook(T.stats, { onRead: readPage, onClose: back }); }, news: unread(T.stats).length, onArena: (back) => { unlockAudio(); import('./pit.js').then((m) => m.openArena({ onClose: back })).catch((e) => { console.warn('No arena here:', e.message); back(); document.querySelector('.arena-btn')?.remove(); }); } });
+  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); }, onBook: (back) => { unlockAudio(); openBook(T.stats, { onRead: readPage, onClose: back }); }, news: unread(T.stats).length, onArena: (back) => { unlockAudio(); import('./pit.js').then((m) => m.openArena({ onClose: back })).catch((e) => { console.warn('No arena here:', e.message); back(); freshen().then((moving) => { if (!moving) api.toast('The Arena could not open. Refresh the page and try again.', 6000); }); }); } });
   box.append(map.el);
   const side = h('div', { class: 'train-side' });
   box.append(side);

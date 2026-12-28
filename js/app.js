@@ -35,6 +35,7 @@ import { progressOf, buildAt, landAt } from './road.js';
 import { initTrain, renderTrain, renderCoachScreen, startPuzzles, replayPieces, askPz, answerOnBoard, _T, _boardMove, _fxTest, _board } from './trainui.js';
 import { saveStats } from './train.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
+import { freshStart } from './fresh.js';
 
 // ---------- settings ----------
 const DEFAULT_SETTINGS = { theme: 'forest', sound: true, effects: true, ambience: true, bram: true, voice: false, arrows: true, level: 'balanced', voiceURI: '', rate: 1, reportSize: 10, coachVoice: false, onlyMistakes: true, monDieu: true, appearance: 'light', voiceEngine: 'phone', naturalVoice: 'af_heart', aiCoach: false };
@@ -1718,6 +1719,7 @@ function startApp() {
   for (const b of document.querySelectorAll('.appbar-btn')) b.addEventListener('click', () => { unlockAudio(); if (b.dataset.go === 'home') goHome(); else { stopEverything(); if (b.dataset.go === 'train') _T.returnSub = null; showScreen(b.dataset.go); } });
   $('ask-coach-btn').addEventListener('click', () => { unlockAudio(); if (S.game) openChat(Math.max(0, S.ply)); });
   initTrain({
+    toast,
     settings, canSpeak, speak,
     user: () => S.user, games: () => S.games,
     myRating: () => (S.userRating && S.userRating.rating) || null,
@@ -1766,6 +1768,7 @@ function startApp() {
 }
 
 if (isUnlocked()) startApp(); else showGate();
+freshStart();
 window.__fxTest = _fxTest;
 window.__boardMove = (f, t, p) => _boardMove(f, t, p);
 

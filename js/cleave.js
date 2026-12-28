@@ -1,6 +1,6 @@
 // A blade that goes through. Where it went, he comes apart: one slab slides off the other along the very cut, tips over the edge and falls.
 // Nothing is worked out beforehand. Every slab is the whole man, drawn only on his own side of the cuts, so the faces fit to the last grain.
-import { Vector3, Quaternion, Matrix4, Plane, Group, Mesh, SkinnedMesh, BufferGeometry, BufferAttribute } from '../vendor/three.js';
+import { Vector3, Quaternion, Matrix4, Plane, Group, Mesh, SkinnedMesh, BufferGeometry, BufferAttribute, Bone, Skeleton } from '../vendor/three.js';
 import { BONES } from './warriors.js';
 import { Body } from './solid.js';
 import { dice } from './arena.js';
@@ -104,3 +104,30 @@ export class Cleft {
   dispose() { this.root.removeFromParent(); for (const s of this.slabs) for (const f of s.faces) f.geometry.dispose(); }
 }
 const one = V(1, 1, 1);
+/** What comes off with each part: the bones that belong to it. */
+export const LIMB = { head: ['head', 'plume'], shR: ['shR', 'elR', 'haR'], shL: ['shL', 'elL', 'haL'], armR: ['elR', 'haR'], armL: ['elL', 'haL'], handR: ['haR'], handL: ['haL'] };
+const cutOf = new Map();
+/** The triangles of one part, out of the whole man: the same stone, only another list of corners. */
+function partOf(g, part) {
+  const id = g.uuid + part; if (cutOf.has(id)) return cutOf.get(id); const set = new Set(LIMB[part].map((k) => BONES.indexOf(k))), I = g.attributes.skinIndex, X = g.index ? g.index.array : null, n = X ? X.length : g.attributes.position.count, idx = [], use = new Set(); for (let t = 0; t < n; t += 3) { const a = X ? X[t] : t, b = X ? X[t + 1] : t + 1, c = X ? X[t + 2] : t + 2; if (set.has(I.getX(a)) && set.has(I.getX(b)) && set.has(I.getX(c))) { idx.push(a, b, c); use.add(a); } } const o = new BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(idx); const r = { g: o, some: [...use] }; cutOf.set(id, r); return r;
+}
+/** A part that's been cut off: it flies, it tumbles, it lies there. Made beforehand, like the slabs. */
+class Limb {
+  constructor(set, mats) { this.root = new Group(); this.root.matrixAutoUpdate = false; this.bones = BONES.map(() => { const b = new Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }); this.sk = new Skeleton(this.bones, set.w.body.skeleton.boneInverses); this.body = new SkinnedMesh(set.w.body.geometry, mats.skin); this.ink = new SkinnedMesh(set.w.body.geometry, mats.ink); for (const x of [this.body, this.ink]) { x.bindMode = 'detached'; x.bind(this.sk, new Matrix4()); x.frustumCulled = false; this.root.add(x); } this.body.castShadow = this.body.receiveShadow = true; this.ink.renderOrder = -1; this.root.visible = false; this.mesh = { position: V(), quaternion: new Quaternion() }; this.free = true; }
+}
+export class Limbs {
+  constructor(w, mats, n = 3) { this.w = w; this.root = new Group(); this.l = Array.from({ length: n }, () => new Limb(this, mats)); for (const q of this.l) this.root.add(q.root); this.off = new Set(); this.out = []; this.onLand = null; }
+  /** Off it comes. v: how fast and where to. Returns where it was cut, or null when it's gone already. */
+  cut(part, v, spin = 6) {
+    const names = LIMB[part]; if (!names || this.off.has(names[0])) return null; const q = this.l.find((x) => x.free); if (!q) return null; const w = this.w, at = V().setFromMatrixPosition(w.bones[names[0]].matrixWorld), { g, some } = partOf(w.body.geometry, part); if (some.length < 4) return null; q.free = false; w.root.updateMatrixWorld(true);
+    w.all.forEach((b, i) => { q.bones[i].matrixWorld.copy(b.matrixWorld); }); q.sk.update(); const sk = q.sk, P = g.attributes.position, I = g.attributes.skinIndex, W = [], M = sk.bones.map((o, i) => new Matrix4().multiplyMatrices(o.matrixWorld, sk.boneInverses[i])), step = Math.max(1, Math.floor(some.length / 260)), gone = new Set([...this.off].map((k) => BONES.indexOf(k))); for (let i = 0; i < some.length; i += step) if (!gone.has(I.getX(some[i]))) W.push(V().fromBufferAttribute(P, some[i]).applyMatrix4(M[I.getX(some[i])])); if (W.length < 4) return null;
+    const c = V(); for (const p of W) c.add(p); c.divideScalar(W.length); const ext = []; for (let k = 0; k < 26; k++) { const y = 1 - (2 * (k + 0.5)) / 26, h = Math.sqrt(1 - y * y), t = k * 2.39996; a.set(Math.cos(t) * h, y, Math.sin(t) * h); let best = -9, e = null; for (const p of W) { const d = a.dot(p); if (d > best) { best = d; e = p; } } if (e && !ext.includes(e)) ext.push(e); }
+    q.body.geometry = q.ink.geometry = g; q.c0 = c; q.pts = ext.map((p) => p.clone().sub(c)); q.k2 = Math.max(0.003, (q.pts.reduce((x, p) => x + p.lengthSq(), 0) / q.pts.length) * 0.42); q.mesh.position.copy(c); q.mesh.quaternion.identity(); q.v = v.clone(); q.w = V((dice() - 0.5) * spin, (dice() - 0.5) * spin, (dice() - 0.5) * spin).addScaledVector(V().crossVectors(UP, v).normalize(), spin * 0.8); q.on = true; q.calm = 0; q.bounce = 0.16; q.grip = 0.55; q.age = 0; q.landed = -1; q.t = 0;
+    q.onHit = (hard) => { if (q.t - q.landed < 0.14) return; q.landed = q.t; if (this.onLand) this.onLand(q.mesh.position.clone().setY(0.03), hard * 0.35); };
+    for (const k of names) { this.off.add(k); for (const o of [...w.bones[k].children]) if (o.isMesh) { o.updateWorldMatrix(true, false); const M2 = o.matrixWorld.clone(); q.root.add(o); o.matrixAutoUpdate = false; o.matrix.copy(M2); } } w.bones[names[0]].scale.setScalar(0.001); this.show(q); q.root.visible = true; this.out.push(q); return at;
+  }
+  show(q) { q.root.matrix.copy(m.compose(q.mesh.position, q.mesh.quaternion, one)).multiply(m2.makeTranslation(-q.c0.x, -q.c0.y, -q.c0.z)); q.root.matrixWorldNeedsUpdate = true; }
+  step(dt) { for (const q of this.out) { if (!q.on) continue; q.t += dt; const n = Math.max(1, Math.ceil(dt / 0.009)); for (let i = 0; i < n; i++) { Body.prototype.step.call(q, dt / n); q.v.multiplyScalar(1 - (0.05 * dt) / n); } this.show(q); } }
+  sink(k) { this.root.position.y = -0.7 * k * k; }
+  dispose() { this.root.removeFromParent(); for (const q of this.l) q.sk.dispose(); }
+}
