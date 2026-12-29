@@ -12,9 +12,15 @@ Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
 - Recorded sounds (data/sfx.json): mixed from Kenney's sound packs (https://kenney.nl, CC0) and the SFX Kit by Wyzowl (CC0).
 - Fight sounds (data/fight.json): cut, layered and mixed for this app from recordings in FSD50K by Freesound users
   (https://zenodo.org/record/4060432, https://freesound.org), only those given away as public domain (CC0).
-- Bram's voice (data/voice0..3.json): made by a computer for this app with Qwen3-TTS 1.7B by the Qwen team
-  (https://github.com/QwenLM/Qwen3-TTS), Licence: Apache-2.0. The voice was invented from a written description and is
-  not a copy of any real person's voice. The lines are our own (tools/voice/lines.py).
+- War sounds (data/war.json): the charge, cries, screams, cheers, hooves and battle noise, made the same way from FSD50K's public domain (CC0) recordings,
+  with the word "Charge" from three LibriVox readings in the public domain (https://librivox.org).
+- The voice in the Arena's finishers (data/hall.json): a real person, Mark Nelson, cut from his LibriVox recordings
+  (https://librivox.org) of The Chessmen of Mars by Edgar Rice Burroughs and Clubfoot the Avenger by Valentine Williams, in the
+  public domain, then made deeper for this app (tools/announcer.py). Our thanks to him. He has nothing to do with this app.
+- Bram's voice (data/bram0.bin and on, data/bram.json): a real person, Clive Catterall, cut from his LibriVox recordings (https://librivox.org) of two novels by
+  Arthur Conan Doyle, The White Company and Sir Nigel, and Machiavelli's The Prince (W. K. Marriott's English). LibriVox volunteers
+  give their recordings to the public domain. Our thanks to him. Cut and cleaned for this app (tools/cast). He did not record
+  these lines for this app and has nothing to do with it.
 - The voices of the pieces after a checkmate (data/say.bin, data/say.json): real people, cut from LibriVox recordings of
   old plays (https://librivox.org). LibriVox volunteers give their recordings to the public domain. Our thanks to them:
     King: David Goldfarb, in Christopher Marlowe's Tamburlaine the Great, parts 1 and 2
