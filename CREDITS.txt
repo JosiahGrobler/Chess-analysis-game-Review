@@ -30,7 +30,7 @@ Games are read from Chess.com's free Published-Data API (api.chess.com/pub).
     Knight: the reader of Cyrano (credited by LibriVox as Adam) in Edmond Rostand's Cyrano de Bergerac, translated by
       Gladys Thomas and Mary F. Guillemard
     Pawn: John Fricker, in Shakespeare's Troilus and Cressida, King John and Titus Andronicus
-  Cut, cleaned and given the echo of a hall for this app (tools/cast). They did not record these lines for this app and
+  Cut, cleaned, made deeper and given a drum and the echo of a hall for this app (tools/cast/giants.py). They did not record these lines for this app and
   have nothing to do with it.
 - Opening names: lichess-org/chess-openings (https://github.com/lichess-org/chess-openings). Public domain (CC0).
 - Natural voice (optional): Kokoro-82M by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), ONNX build from
