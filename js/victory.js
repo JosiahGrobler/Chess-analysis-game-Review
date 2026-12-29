@@ -3,7 +3,7 @@
 import { audio } from './sound.js';
 import { makeRoom } from './sfx.js';
 
-const V = '?v=1', KEY = 'jcr.vows', WHO = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' };
+const V = '?v=2', KEY = 'jcr.vows', WHO = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' };
 let book = null, whole = null, on = true, now = null, till = 0, bags = null, desk = null;
 /** { q: [[from, bytes, seconds, 'the words', 'fire'], …], … } The last one says what it needs: cut, crush, fire, or nothing at all. */
 const index = () => (book ||= fetch(`data/say.json${V}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error('say')))).catch((e) => { book = null; throw e; }));
