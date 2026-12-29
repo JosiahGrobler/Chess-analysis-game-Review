@@ -35,6 +35,7 @@ import { renderAwards } from './awards.js';
 import { progressOf, buildAt, landAt } from './road.js';
 import { initTrain, renderTrain, renderCoachScreen, startPuzzles, replayPieces, askPz, answerOnBoard, _T, _boardMove, _fxTest, _board } from './trainui.js';
 import { saveStats } from './train.js';
+import { initPractice, renderPractice, leaveMatch, _P } from './practice.js';
 import { isUnlocked, tryUnlock, lock } from './gate.js';
 import { freshStart } from './fresh.js';
 
@@ -1421,14 +1422,16 @@ function renderAll(animate = true) {
 function showScreen(name, at = null) {
   if (name === 'coachscreen' && !COACH_CHAT_ON) name = 'train';
   closeParty();
-  for (const id of ['home', 'review', 'report', 'train', 'pz', 'awards', 'coachscreen']) $(id).hidden = name !== id;
-  const top = ['home', 'train', 'awards', 'coachscreen'].includes(name);
+  for (const id of ['home', 'review', 'report', 'train', 'pz', 'practice', 'match', 'awards', 'coachscreen']) $(id).hidden = name !== id;
+  const top = ['home', 'train', 'practice', 'awards', 'coachscreen'].includes(name);
   $('back-btn').hidden = top;
   $('appbar').hidden = false; // always there: Games, Puzzles and Coach are one tap away from every screen
-  const tab = name === 'review' || name === 'report' ? 'home' : name === 'pz' ? 'train' : name;
+  const tab = name === 'review' || name === 'report' ? 'home' : name === 'pz' ? 'train' : name === 'match' ? 'practice' : name;
   for (const b of document.querySelectorAll('.appbar-btn')) b.classList.toggle('active', b.dataset.go === tab);
   document.body.dataset.screen = name;
   if (name === 'train') renderTrain();
+  if (name !== 'match') leaveMatch();
+  if (name === 'practice') renderPractice();
   hush();
   if (name !== 'train') ambience(null); // the birds belong to the road, a puzzle is quiet
   if (name === 'home') renderHomeRoad();
@@ -1445,6 +1448,7 @@ function renderHomeRoad() {
 }
 function goBack() {
   if (document.body.dataset.screen === 'pz') { stopEverything(); showScreen('train'); return; }
+  if (document.body.dataset.screen === 'match') { stopEverything(); showScreen('practice'); return; }
   goHome();
 }
 
@@ -1731,6 +1735,7 @@ function startApp() {
     runReport,
     levelText: () => { const ms = milestone(S.userRating && S.userRating.rating); return ms && ms.next ? `You're ${ms.toGo} points from ${ms.next}. At your level the key is: ${ms.level.focus[0]}` : ''; },
   });
+  initPractice({ show: (n) => { stopEverything(); showScreen(n); }, openGame, user: () => S.user, myRating: () => (S.userRating && S.userRating.rating) || null });
   document.body.classList.toggle('no-coach', !COACH_CHAT_ON);
   renderHomeRoad();
   $('settings-btn').addEventListener('click', openSettings);
@@ -1776,4 +1781,4 @@ window.__fxTest = _fxTest;
 window.__boardMove = (f, t, p) => _boardMove(f, t, p);
 
 // for automated tests only
-window.__jcr = { board: _board, startPuzzles, askPz, answerOnBoard, T: _T, showScreen, startLesson, storyGo, openChat, askCoach, get orientation() { return board && board.orientation; }, S, settings, isMonDieuMove, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };
+window.__jcr = { P: _P, board: _board, startPuzzles, askPz, answerOnBoard, T: _T, showScreen, startLesson, storyGo, openChat, askCoach, get orientation() { return board && board.orientation; }, S, settings, isMonDieuMove, engine, openGame, goto, epd, runReport, mistakeList, exitSandbox, renderCoachForTest: () => renderAll(false) };

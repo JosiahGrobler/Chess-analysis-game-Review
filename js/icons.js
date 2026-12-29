@@ -3,6 +3,7 @@ const P = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0"/><path d="M12 17.5V21"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
   flag: '<path d="M6 21V4"/><path d="M6 4.5h10.5l-2 4 2 4H6"/>',
+  swords: '<path d="M4 4l11 11M4 4v3.2l9 9M4 4h3.2l9 9"/><path d="M20 4l-6.2 6.2M20 4v3.2l-4.8 4.8M20 4h-3.2L12 8.8"/><path d="M12.5 18l5.5-5.5M16.5 16.5l3.5 3.5M11.5 18L6 12.5M7.5 16.5L4 20"/>',
   trophy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 5 4 5M16 6h3.5c0 3-1.5 5-4 5M12 14v4M8.5 20h7"/>',
   crown: '<path d="M4 17.5h16"/><path d="M5 15l-1-8 4.5 3.5L12 5l3.5 5.5L20 7l-1 8z"/>',
   bolt: '<path d="M13 3L5.5 13.5H11L10 21l8.5-11H13z"/>',

@@ -8,6 +8,7 @@ import { still } from './fx.js';
 import { softWind } from './wind.js';
 import { homeSvg, HOME_STYLE } from './realm.js';
 import { roadOf, PER_WORLD, ROADS, AWAY } from './road.js';
+import { flagSvg, onMast, blankSvg, setBram, stageAt } from './flags.js';
 import { RUMOURS } from './rumours.js';
 
 const canvas = (w, hgt = w) => { const c = document.createElement('canvas'); c.width = w; c.height = hgt; return c; };
@@ -23,6 +24,8 @@ export function conquest(stats) {
   const n = roadOf(stats).q.length, won = Math.min(1 + AWAY.length, Math.floor(n / PER_LAND));
   return { pieces: n, won, now: Math.min(won, LANDS.length - 1), end: won > AWAY.length && AWAY.length + 1 === LANDS.length ? (stats.story && stats.story.end) || null : null, part: won > AWAY.length ? 0 : n / PER_LAND - won }; // the next land that isn't open yet stays brown
 }
+/** His banner shows how far he is: tell the flags, before anything draws one. */
+export function raiseBram(stats) { const c = conquest(stats), at = stageAt(Math.min(ROADS, Math.floor(c.pieces / PER_WORLD)), c.won); setBram(at, c.won); return at; }
 export function landText(i, c) {
   const L = i ? AWAY[i - 1] : null, sub = `Land ${i + 1} of ${LANDS.length}`, name = i ? L && L.name : REALM;
   if (i < c.won) return c.end === 'open' ? { title: name || sub, sub: 'Nobody\'s, and everybody\'s', text: 'There aren\'t any flags. You can just go and see them.' } : { title: name || sub, sub: 'Yours', text: c.end ? 'Your flag is up. It\'s gone a bit pale, out at the edge.' : 'Your flag is up, and it stays up.' };
@@ -68,7 +71,6 @@ function inkMask(c, part) {
 }
 
 const COMPASS = `<svg viewBox="-60 -60 120 120"><g fill="none" stroke="#cfe0e2" stroke-opacity=".55"><circle r="38" stroke-width="1.5"/><circle r="33" stroke-width="1"/></g>${[45, 135, 225, 315].map((a) => `<path transform="rotate(${a})" d="M0 -34L5 -6L0 0L-5 -6Z" fill="#a9c2c8" opacity=".7"/>`).join('')}${[0, 90, 180, 270].map((a) => `<g transform="rotate(${a})"><path d="M0 -52L8 -9L0 0Z" fill="#7f9aa3"/><path d="M0 -52L-8 -9L0 0Z" fill="#e4ecec"/></g>`).join('')}<path d="M0 -52L8 -9L0 0L-8 -9Z" fill="#c9574a"/><path d="M0 -52L-8 -9L0 0Z" fill="#e2796a"/></svg>`;
-const flagSvg = '<svg viewBox="0 0 60 80"><ellipse cx="14" cy="75" rx="11" ry="3" fill="#000" opacity=".4"/><path d="M12 76V6" stroke="#2b2320" stroke-width="4.500" stroke-linecap="round"/><circle cx="12" cy="6" r="4" fill="#e6bf6c"/><g class="cloth"><path d="M14 10Q28 4 38 12T58 12V36Q48 42 38 36T14 34Z" fill="#a33c37"/><path d="M38 12Q48 18 58 12V36Q48 42 38 36Z" fill="#7b2b29"/><path d="M26 28v-6l4 3 4-5 4 5 4-3v6Z" fill="#e6bf6c"/></g></svg>';
 
 /** Open the map over the whole screen. onClose: the road again. */
 export function openAtlas(stats, { onClose = () => {} } = {}) {
@@ -92,7 +94,8 @@ export function openAtlas(stats, { onClose = () => {} } = {}) {
   pin(seat[1], seat[2] + 6, art(`<svg viewBox="-150 -190 300 220">${homeSvg(roads, HOME_STYLE)}</svg>`, 'atlas-home'), 1);
   pin(seat[1], seat[2] + 12, h('div', { class: `atlas-name${c.now ? '' : ' here'}`, text: REALM }));
   AWAY.slice(0, c.now).forEach((L, k) => { const s = LANDS[k + 1]; pin(s[1], s[2] + 6, art(`<svg viewBox="-150 -190 300 220">${L.seat(1)}</svg>`, 'atlas-home'), 1); pin(s[1], s[2] + 12, h('div', { class: `atlas-name${k + 1 === c.now ? ' here' : ''}`, text: L.name })); });
-  for (let i = 0; i < (c.end === 'open' ? 0 : c.won); i++) { const f = pin(LANDS[i][1] + 16, LANDS[i][2] - 6, art(flagSvg, 'atlas-flag')); if ((stats.flags || 0) <= i && !quiet) { f.classList.add('raise'); setTimeout(() => el.isConnected && play('drum'), 1700); } }
+  for (let i = 0; i < (c.end === 'open' ? 0 : c.won); i++) { const f = pin(LANDS[i][1] + 16, LANDS[i][2] - 6, art(onMast(i + 1, true), 'atlas-flag')); if ((stats.flags || 0) <= i && !quiet) { f.classList.add('raise'); setTimeout(() => el.isConnected && play('drum'), 1700); } }
+  if (c.now >= c.won && c.now) pin(LANDS[c.now][1] + 16, LANDS[c.now][2] - 6, art(onMast(c.now + 1, false), 'atlas-flag theirs')); // where you are: still theirs
   if (c.won > (stats.flags || 0)) stats.flags = c.won;
 
   // ---- the view: x, y of the map's corner on the screen, k screen pixels for one map unit
@@ -170,7 +173,7 @@ export function openAtlas(stats, { onClose = () => {} } = {}) {
   function tap(p) { const mx = (p.x - view.x) / view.k, my = (p.y - view.y) / view.k; const i = PATHS.findIndex((q) => test.isPointInPath(q, mx, my)); if (i < 0) return; play('hop'); show(i); }
   function show(i) {
     picked = i; dirty = true; const T = landText(i, c); el.dataset.land = String(i);
-    info.replaceChildren(h('div', { class: 'atlas-head' }, h('strong', { text: T.title }), h('span', { text: T.sub })), h('p', { text: T.text }), ...(T.bar ? [h('span', { class: 'aw-bar' }, h('i', { style: { width: `${Math.max(1, c.part * 100)}%` } }))] : []));
+    info.replaceChildren(...(c.end === 'open' ? [] : [art(i <= c.now && (!i || AWAY[i - 1]) ? flagSvg(i + 1) : blankSvg(i + 1), 'atlas-colours')]), h('div', { class: 'atlas-head' }, h('strong', { text: T.title }), h('span', { text: T.sub })), h('p', { text: T.text }), ...(T.bar ? [h('span', { class: 'aw-bar' }, h('i', { style: { width: `${Math.max(1, c.part * 100)}%` } }))] : []));
   }
   function close() { if (!alive) return; alive = false; document.removeEventListener('keydown', keys); document.removeEventListener('click', away, true); el.remove(); document.body.classList.remove('has-atlas'); onClose(); }
 

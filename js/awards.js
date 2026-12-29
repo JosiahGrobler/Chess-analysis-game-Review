@@ -5,8 +5,10 @@ import { h } from './util.js';
 import { homeSvg, HOME_STYLE, BUILDS } from './realm.js';
 import { heroSvg, RANKS, rankAt, nextRankAt } from './hero.js';
 import { bagSection, gearOf, questsOf, questOf } from './quests.js';
-import { PER_WORLD, ROADS, roadOf, buildAt, loosePiece } from './road.js';
-import { bannerSection } from './war.js';
+import { AWAY, PER_WORLD, ROADS, roadOf, buildAt, loosePiece } from './road.js';
+import { warOf, LAND_BATTLES } from './war.js';
+import { conquest, raiseBram } from './atlas.js';
+import { bramSvg, flagSvg, blankSvg, STAGES, nextStage } from './flags.js';
 
 const f1 = (n) => Math.round(n * 10) / 10;
 const count = (q, m) => { let n = 0; for (const x of q) if (x === m) n++; return n; };
@@ -134,7 +136,7 @@ export function renderAwards(box, stats, { onReplay, onPlay, onChange = () => {}
   document.querySelector('.aw-note')?.remove();
   showing = false;
   box.textContent = '';
-  const n = roadsDone(stats), rank = rankAt(n), R = RANKS[rank], next = nextRankAt(rank);
+  const colours = raiseBram(stats), n = roadsDone(stats), rank = rankAt(n), R = RANKS[rank], next = nextRankAt(rank);
   const got = AWARDS.filter((a) => a.get(stats) >= a.need).length + n + diamondRoads(stats);
   box.append(h('section', { class: 'hero-card' },
     art(heroSvg(rank, { mood: 'cool', gear: gearOf(stats) }), 'hero-pic'),
@@ -145,7 +147,7 @@ export function renderAwards(box, stats, { onReplay, onPlay, onChange = () => {}
   // every look he will have
   box.append(h('div', { class: 'ranks', attrs: { 'aria-label': 'His ranks' } }, ...RANKS.map((r, i) => h('div', { class: `rank${i > rank ? ' off' : ''}${i === rank ? ' now' : ''}` }, art(heroSvg(i), 'rank-pic'), h('span', { text: i > rank + 1 ? '?' : r.name })))));
   box.append(bag());
-  const flags = bannerSection(stats); if (flags) box.append(flags);
+  box.append(flagSection(stats, colours));
   const total = AWARDS.length + ROADS * 2;
   box.append(h('div', { class: 'aw-head' }, h('h2', { text: 'Achievements' }), h('span', { text: `${got} of ${total}` })));
   const section = (title, list) => {
@@ -166,6 +168,16 @@ export function renderAwards(box, stats, { onReplay, onPlay, onChange = () => {}
     wall.append(h('button', { class: 'plaque', attrs: { type: 'button', 'data-road': String(k), 'aria-label': a.name }, on: { click: () => card(a, on, on ? BUILDS[k][1] : q.length ? `${q.length} of ${PER_WORLD} pieces so far.` : 'You haven\'t reached this road yet.', on ? (rest.length ? `${PER_WORLD - rest.length} of ${PER_WORLD} diamond` : 'All 20 pieces are diamond') : '', on && rest.length ? ['Replay for diamond', () => onReplay(rest, buildAt(k).name)] : k === n ? ['Play', onPlay] : null) } }, art(badgeSvg(a, on), 'aw-pic')));
   }
   box.append(wall);
+}
+/** Bram's banner in all its stages, and the flag of every kingdom he has seen. */
+function flagSection(stats, rank) {
+  const c = conquest(stats), w = warOf(stats), more = nextStage(roadsDone(stats), c.won), el = h('section', { class: 'bag flags' });
+  el.append(h('div', { class: 'aw-head' }, h('h2', { text: 'Bram\'s banner' }), h('span', { text: `${rank + 1} of ${STAGES.length}` })), h('div', { class: 'my-flag' }, art(bramSvg({ rank, lands: c.won }), 'my-flag-pic'), h('div', {}, h('strong', { text: STAGES[rank] }), h('p', { class: 'fine', text: `${more ? `It grows with your kingdom. The next one comes after ${more}.` : 'There is no better one.'}${rank > 3 ? ' Every four kingdoms you take add a gold stud along the pole.' : ''}` }))));
+  el.append(h('div', { class: 'stages', attrs: { 'aria-label': 'The stages of his banner' } }, ...STAGES.map((name, i) => h('div', { class: `stage${i === rank ? ' now' : ''}${i > rank ? ' off' : ''}` }, art(i > rank ? blankSvg(1) : bramSvg({ rank: i, lands: 0 }), 'stage-pic'), h('span', { text: i > rank ? '?' : name })))));
+  const seen = c.end === 'open' ? 52 : c.now + 1, total = AWAY.length + 1;
+  el.append(h('div', { class: 'aw-head' }, h('h2', { text: 'Flags of the kingdoms' }), h('span', { text: `${Math.min(c.won, total)} of ${total} yours` })), h('p', { class: 'fine', text: 'Every land has its own. You see it when you get there, and it\'s yours when the land is.' }));
+  const grid = h('div', { class: 'flag-grid' }); for (let n = 1; n <= total; n++) { const L = AWAY[n - 2], on = n <= seen, won = n <= c.won, got = L ? Math.max(0, Math.min(LAND_BATTLES, w.won - (n - 2) * LAND_BATTLES)) : 0; grid.append(h('div', { class: `flag-tile${won ? ' won' : on ? ' now' : ' off'}` }, art(on ? flagSvg(n) : blankSvg(n), 'flag-pic'), h('span', { text: on ? (L ? L.name : 'Ashlar') : '?' }), on && L && !won ? h('small', { text: `${got} of ${LAND_BATTLES} battles` }) : null)); }
+  el.append(grid); return el;
 }
 const lastAt = (rank) => { let n = 0; while (rankAt(n) < rank) n++; return n; };
 const fmt = (n) => Number(n).toLocaleString('en-US');

@@ -76,7 +76,7 @@ let armed = null;
 export function fights() {
   return (armed ||= (async () => {
     const r = renderer(), busy = () => document.body.classList.contains('has-mate') || !!table?.raf; await quarry(); readyFight(); readyVows(); const cuts = {}; for (const t of 'qrbnpk') { cuts[t] = await shardsOf(t); await free(); }
-    if (sharp.soft) return; const { Skirmish } = await import('./pit.js'), way = wayFor('q', false), [, cut] = await loadWay(way), tone = r.toneMapping, back = () => { r.toneMapping = tone; r.setRenderTarget(null); };
+    if (sharp.soft) { await free(); await (await import('./pit.js')).ahead().catch(() => {}); return; } const { Skirmish } = await import('./pit.js'), way = wayFor('q', false), [, cut] = await loadWay(way), tone = r.toneMapping, back = () => { r.toneMapping = tone; r.setRenderTarget(null); };
     const each = [() => new Skirmish(r, { a: 'q', b: 'b', script: [[1, 12, 'kill']], shards: { q: cuts.q, b: cuts.b } }), () => finisher(r, { type: 'q', king: { x: 4, y: 0, color: 'b', type: 'k' }, from: { type: 'q', x: 4, y: 3, color: 'w' }, pieces: [{ type: 'p', x: 6, y: 6, color: 'w' }, { type: 'n', x: 6, y: 0, color: 'b' }], hand: true, dry: true }, way, cut)];
     for (const make of each) {
       await free(); while (busy()) await new Promise((ok) => setTimeout(ok, 1500)); const F = make(); F.quiet = true; back(); await F.eye.prepare(F.scene, F.cam); await free(); if (busy()) { F.end(); back(); continue; }
@@ -86,6 +86,7 @@ export function fights() {
       for (let i = 0; i < 40 && !busy(); i++) { for (let k = 0; k < 5; k++) F.step(1 / 60); await free(); } // one fight nobody sees: the second time everything goes quicker
       F.end(); back();
     }
+    const pit = await import('./pit.js'), next = async () => { await free(); while (busy()) await new Promise((ok) => setTimeout(ok, 1500)); await pit.ahead().catch(() => {}); }; pit.whenIdle(next); await next();
   })().catch((e) => { armed = null; throw e; }));
 }
 function breaks() {

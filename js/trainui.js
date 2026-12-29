@@ -1,5 +1,6 @@
 // The Train and Coach screens: your plan from the 50-game check, puzzles, opening practice,
 // replaying your losses against Stockfish, and a coach you can talk to (and argue with).
+import { raiseBram } from './atlas.js';
 import { Chess } from '../vendor/chess.js';
 import { h } from './util.js';
 import { freshen } from './fresh.js';
@@ -25,6 +26,7 @@ import { openAtlas } from './atlas.js';
 import { openBook, openChapters, unread, pagesOn } from './pages.js';
 import { roadMap, PuzzleStage, burst, setParty, worldParty, closeParty } from './puzzlegame.js';
 import { BoardFx, loadDeep, openFrom, still } from './fx.js';
+import { curtain, readyArt } from './curtain.js';
 import { readySounds } from './sfx.js';
 import { bramSays, readyVoice, onBram } from './bramvoice.js';
 import { battleDue, warOf, battleIntro, battleEnd, battleLeave, strength, winBattle, loseBattle, BANNERS } from './war.js';
@@ -52,7 +54,7 @@ export function _boardMove(from, to, promotion) { return onMove(from, to, promot
 
 export function initTrain(a) {
   api = a;
-  T.stats = loadStats(1200);
+  T.stats = loadStats(1200); raiseBram(T.stats);
   $('pz-chat-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('pz-chat-input').value; $('pz-chat-input').value = ''; askPz(q); });
   $('coach-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('coach-input').value; $('coach-input').value = ''; askCoachScreen(q); });
 }
@@ -94,7 +96,8 @@ export async function renderTrain(sub) {
   document.body.dataset.sub = sub || '';
   if (sub) return renderSub(box, sub, user);
   const road = () => startPuzzles({ random: true, title: 'Random puzzles', why: 'Positions from titled players\' games, at your level.' });
-  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); }, onBook: (back) => { unlockAudio(); openBook(T.stats, { onRead: readPage, onClose: back }); }, news: unread(T.stats).length, onArena: (back) => { unlockAudio(); import('./pit.js').then((m) => m.openArena({ onClose: back })).catch((e) => { console.warn('No arena here:', e.message); back(); freshen().then((moving) => { if (!moving) api.toast('The Arena could not open. Refresh the page and try again.', 6000); }); }); } });
+  setTimeout(() => { if (map && !navigator.connection?.saveData) { readyArt(); loadDeep(); } }, 1200); // the Arena is one tap away from here: it gets ready while you look at the map
+  map = roadMap(T.stats, { onPlay: () => { unlockAudio(); questFirst(road); }, onReplay: (list, title) => { unlockAudio(); replayPieces(list, title); }, onQuest: () => { unlockAudio(); questFirst(() => { T.returnSub = null; api.show('train'); }); }, onBag: () => api.show('awards', 'bag'), onMap: (back) => { unlockAudio(); const m = openAtlas(T.stats, { onClose: back }); m.ready.then(() => saveStats(T.stats)); }, onBook: (back) => { unlockAudio(); openBook(T.stats, { onRead: readPage, onClose: back }); }, news: unread(T.stats).length, onArena: (back) => { unlockAudio(); let gone = false; const sheet = curtain({ onClose: () => { gone = true; const x = document.querySelector('.pit > .pit-close'); if (x) x.click(); else { sheet.drop(); back(); } } }); import('./pit.js').then((m) => { if (!gone) m.openArena({ onClose: back, sheet }); }).catch((e) => { sheet.drop(); console.warn('No arena here:', e.message); back(); freshen().then((moving) => { if (!moving) api.toast('The Arena could not open. Refresh the page and try again.', 6000); }); }); } });
   box.append(map.el);
   const side = h('div', { class: 'train-side' });
   box.append(side);

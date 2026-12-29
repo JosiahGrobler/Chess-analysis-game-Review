@@ -7,6 +7,8 @@ import { icon } from './icons.js';
 import { play, ambience, addBed } from './sound.js';
 import { HOME_NAMES, homeStage } from './realm.js';
 import { Guide, portraitSvg, heroSvg, RANKS, rankAt } from './hero.js';
+import { setBram, bramSvg, stageAt, STAGES } from './flags.js';
+import { raiseBram } from './atlas.js';
 import { waitingQuest, questMarker, questPanel, gearOf, skullsFor } from './quests.js';
 import { skullsSvg } from './gear.js';
 import { battleDue, toBattle, battle, warOf, battleMarker, BattleStrip } from './war.js';
@@ -196,7 +198,7 @@ export class PuzzleStage {
     const s = document.body.style;
     s.setProperty('--sky1', W.sky[0]); s.setProperty('--sky2', W.sky[1]);
     document.body.dataset.world = W.id;
-    rank = rankAt(Math.min(ROADS, pr.world));
+    rank = rankAt(Math.min(ROADS, pr.world)); raiseBram(stats);
     gear = gearOf(stats);
     this.face.dress(rank, gear);
     document.body.dataset.quest = '';
@@ -329,9 +331,10 @@ function party({ kicker, title, text, mood = 'star', extra = null, buttons, scen
 export function worldParty(world, quality, { onNext, onStay }) {
   const B = buildAt(world), N = buildAt(world + 1), last = world + 1 >= ALL_ROADS, home = world < ROADS, clean = [...quality].filter((x) => x === 'D').length;
   const was = rankAt(world), now = rankAt(world + 1), up = now > was && world < ROADS;
-  rank = now;
+  rank = now; const flown = (w) => stageAt(Math.min(ROADS, w), Math.floor(w / ROADS)), flag = flown(world + 1), sewn = flag > flown(world); setBram(flag, Math.floor((world + 1) / ROADS));
   const looks = up ? h('div', { class: 'rankup' }, art(heroSvg(was, { mood: 'idle', gear }), 'rankup-pic was viktor'), art(heroSvg(now, { mood: 'star', gear }), 'rankup-pic viktor')) : null;
-  party({ kicker: `${home ? 'Road' : `${landAt(world).name}, road`} ${(world % ROADS) + 1} of ${ROADS}`, title: `You ${home ? 'built' : 'reached'} ${placeName(world)}`, pic: looks, extra: tally(quality), text: `${up ? `Bram is now a ${RANKS[now].name.toLowerCase()}. ` : ''}${B.text}${clean === PER_WORLD ? ' And every piece of this road is diamond.' : ''}${last ? '' : ` ${world + 1 === ROADS ? `Ashlar is finished. The road goes on into ${landAt(world + 1).name}.` : `Next: ${placeName(world + 1)}.`}`}`, scene: `<div class="was">${worldSvg(world, quality.slice(0, -1))}</div><div class="now">${worldSvg(world, quality)}</div>`, buttons: [[last ? 'See my road' : 'Start the next road', onNext, 'primary'], ['Keep solving', onStay]] });
+  const cloth = sewn ? h('div', { class: 'rankup-flag' }, art(bramSvg(), 'rankup-cloth'), h('span', { text: 'His new banner' }), h('b', { text: STAGES[flag] })) : null, show_ = looks ? (cloth && looks.append(cloth), looks) : cloth && h('div', { class: 'rankup' }, cloth);
+  party({ kicker: `${home ? 'Road' : `${landAt(world).name}, road`} ${(world % ROADS) + 1} of ${ROADS}`, title: `You ${home ? 'built' : 'reached'} ${placeName(world)}`, pic: show_, extra: tally(quality), text: `${up ? `Bram is now a ${RANKS[now].name.toLowerCase()}. ` : ''}${B.text}${clean === PER_WORLD ? ' And every piece of this road is diamond.' : ''}${last ? '' : ` ${world + 1 === ROADS ? `Ashlar is finished. The road goes on into ${landAt(world + 1).name}.` : `Next: ${placeName(world + 1)}.`}`}`, scene: `<div class="was">${worldSvg(world, quality.slice(0, -1))}</div><div class="now">${worldSvg(world, quality)}</div>`, buttons: [[last ? 'See my road' : 'Start the next road', onNext, 'primary'], ['Keep solving', onStay]] });
   const scene = document.querySelector('.party-scene');
   if (scene) { raiseDust(scene, 50, 92, { delay: 520 }); if (!calm()) setTimeout(() => play('build'), 520); }
   const figure = document.querySelector('.rankup');

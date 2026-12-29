@@ -3,14 +3,15 @@
 import { asleep } from './rest.js';
 import { WebGLRenderer, Scene, PerspectiveCamera, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, PlaneGeometry, ExtrudeGeometry, Shape, Vector2, Vector3, Matrix4, Quaternion, Euler, Color, CanvasTexture, Fog, MeshBasicMaterial, MeshLambertMaterial, NoToneMapping, SRGBColorSpace, PCFShadowMap, DoubleSide } from '../vendor/three.js';
 import { pieceGeometry } from './solid.js';
-import { flesh, statue, cast, puppet, quarry, BUILD, STONE, TRIM, WOOD, SEAM } from './warriors.js';
+import { flesh, statue, cast, together, puppet, quarry, BUILD, STONE, TRIM, WOOD, SEAM } from './warriors.js';
 import { due, gauge, board, lamps, mist, sweep, Kick, Eye, sharp } from './arena.js';
 import { Shards, shardsOf } from './breakage.js';
 import { Duel, Mess } from './duel.js';
-import { bannerSvg, guestsAt } from './battlefield.js';
-import { vistaSvg, AWAY } from './road.js';
+import { bannerSvg, guestsAt, landNo } from './battlefield.js';
+import { AWAY } from './road.js';
 import { sfx, readyFight } from './sfx.js';
 import { vow } from './victory.js';
+import { place } from './grounds.js';
 
 const T = 1.32, TAU = Math.PI * 2, C = (r, g, b) => new Color(r, g, b), V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, pick = (l) => l[Math.floor(Math.random() * l.length)];
 
@@ -19,8 +20,9 @@ const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => new Matrix4().
 /** A pole from a to b. */
 const pole = (a, b, r0, r1 = r0, gear = 2, n = 7) => { const d = b.clone().sub(a), L = d.length(); return [new CylinderGeometry(r1, r0, L, n), new Matrix4().compose(a.clone().lerp(b, 0.5), new Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()), V(1, 1, 1)), gear]; };
 const spear = (x, z, top, lean = 0) => { const a = V(x, 0.02, z), b = V(x + lean, top, z); return [pole(a, b, 0.014), pole(b, b.clone().add(b.clone().sub(a).normalize().multiplyScalar(0.17)), 0.034, 0.001, 3, 4)]; };
-const pawn = (y = 0) => [pieceGeometry('p', T, 20), M(0, y)];
-const horse = (s = 1) => [pieceGeometry('n', T, 20), M(0, 0, 0, 0, Math.PI, 0, s)];
+// the fourth word says: this is a man of flesh and steel, not a block (see figure). Until his body is here the plain piece stands in for him
+const pawn = (y = 0, s = 1) => [pieceGeometry('p', T, 20), M(0, y, 0, 0, 0, 0, s), 0, 'p'];
+const horse = (s = 1) => [pieceGeometry('n', T, 20), M(0, 0, 0, 0, Math.PI, 0, s), 0, 'n', s * 0.84];
 const HOUND = [[-0.72, 0.5], [-0.58, 0.55], [-0.4, 0.46], [-0.1, 0.52], [0.1, 0.53], [0.25, 0.63], [0.3, 0.82], [0.38, 0.66], [0.48, 0.6], [0.6, 0.53], [0.52, 0.47], [0.36, 0.47], [0.24, 0.36], [0.2, 0.02], [0.1, 0.02], [0.08, 0.3], [-0.14, 0.32], [-0.3, 0.26], [-0.34, 0.02], [-0.44, 0.02], [-0.42, 0.32], [-0.46, 0.4]];
 const FIGURES = {
   // yours: a kite shield and a spear with a cold light on it
@@ -33,7 +35,7 @@ const FIGURES = {
   hedge: () => [pawn(), ...[[0.34, 0.2, 0.1, 0.2], [0.36, 0.5, -0.06, 0.21], [0.33, 0.8, 0.08, 0.18], [0.4, 0.34, -0.24, 0.17], [0.4, 0.68, 0.26, 0.16], [0.36, 0.2, 0.32, 0.16], [0.36, 0.86, -0.18, 0.14]].map(([x, y, z, r]) => [new SphereGeometry(r, 5, 4), M(x, y, z, rnd(0, 3), rnd(0, 3)), 0]), ...[[0.55, 0.55, 0.02], [0.53, 0.3, 0.2], [0.52, 0.8, 0.12], [0.55, 0.4, -0.2]].map(([x, y, z]) => [new SphereGeometry(0.03, 6, 5), M(x, y, z), 3])],
   wreck: () => [pawn(), pole(V(0.12, 0, 0.3), V(0.12, 1.5, 0.3), 0.016), [new TorusGeometry(0.13, 0.018, 6, 12, Math.PI * 1.15), M(0.25, 1.5, 0.3, 0, 0, 0), 1], [new CylinderGeometry(0.27, 0.27, 0.05, 18), M(0.32, 0.5, -0.04, 0, 0, Math.PI / 2), 2], [new SphereGeometry(0.07, 10, 8), M(0.37, 0.5, -0.04), 3]],
   // cut clean through the middle, with the light still in the cut; half a shield, and a sabre held up to say good morning
-  twain: () => [pawn(), [pieceGeometry('p', T, 20), M(0.02, -0.004, 0, 0, 0, 0, V(0.07, 1.012, 1.06)), 3], pole(V(0.2, 0.62, 0.3), V(0.24, 1.46, 0.3), 0.026, 0.006, 1, 5), [new BoxGeometry(0.16, 0.03, 0.05), M(0.2, 0.62, 0.3), 1], [new ExtrudeGeometry(new Shape([[0, 0.3], [0.2, 0.26], [0.2, -0.02], [0, -0.32]].map(([x, y]) => new Vector2(x, y))), { depth: 0.04, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 }), M(0.34, 0.56, 0.1, 0, 1.15, 0), 0], [new BoxGeometry(0.03, 0.58, 0.03), M(0.36, 0.55, 0.1), 3]],
+  twain: () => [pawn(), pole(V(0.2, 0.62, 0.3), V(0.24, 1.46, 0.3), 0.026, 0.006, 1, 5), [new BoxGeometry(0.16, 0.03, 0.05), M(0.2, 0.62, 0.3), 1], [new ExtrudeGeometry(new Shape([[0, 0.3], [0.2, 0.26], [0.2, -0.02], [0, -0.32]].map(([x, y]) => new Vector2(x, y))), { depth: 0.04, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 }), M(0.34, 0.56, 0.1, 0, 1.15, 0), 0], [new BoxGeometry(0.03, 0.58, 0.03), M(0.36, 0.55, 0.1), 3]],
   // twelve feet of whale rifle, a shawl, and a lamp on the hip
   vigil: () => [pawn(), pole(V(-0.62, 0.56, 0.27), V(0.3, 0.86, 0.27), 0.05, 0.034), pole(V(0.1, 0.83, 0.27), V(1.5, 1.27, 0.27), 0.026, 0.021, 1, 8), pole(V(1.5, 1.27, 0.27), V(1.72, 1.34, 0.27), 0.04, 0.002, 1, 4), [new CylinderGeometry(0.17, 0.33, 0.26, 14, 1, true), M(0, 0.72, 0), 2], [new BoxGeometry(0.12, 0.17, 0.12), M(0.12, 0.34, 0.34), 3], [new CylinderGeometry(0.02, 0.1, 0.07, 4), M(0.12, 0.46, 0.34, 0, 0.78, 0), 1], [new BoxGeometry(0.15, 0.025, 0.15), M(0.12, 0.245, 0.34), 1]],
   // a hood, a two-handed axe, and a pipe you can see before you see him
@@ -41,7 +43,7 @@ const FIGURES = {
   // a rook as tall as a pawn, with somebody's letter in his beak
   rookery: () => { const wing = [[-0.02, 0.24], [0.14, 0.12], [0.1, -0.12], [-0.16, -0.36], [-0.6, -0.52], [-0.46, -0.34], [-0.56, -0.32], [-0.38, -0.16], [-0.44, -0.12], [-0.24, 0.06]].map(([x, y]) => new Vector2(x, y)); return [[new SphereGeometry(0.3, 20, 16), M(-0.04, 0.6, 0, 0, 0, 0.62, V(1.18, 0.98, 0.84)), 0], [new SphereGeometry(0.175, 18, 14), M(0.2, 0.98, 0), 0], [new CylinderGeometry(0.14, 0.24, 0.26, 16), M(0.13, 0.83, 0, 0, 0, -0.42), 0], pole(V(0.3, 1, 0), V(0.66, 0.9, 0), 0.075, 0.008, 1, 8), ...[1, -1].map((d) => [new ExtrudeGeometry(new Shape(wing), { depth: 0.03, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }), M(-0.02, 0.72, d * 0.25 - 0.015, d * 0.16, 0, 0), 0]), [new BoxGeometry(0.3, 0.03, 0.2), M(-0.44, 0.32, 0, 0, 0, 0.7), 0], ...[0.1, -0.1].flatMap((z) => [pole(V(0, 0.36, z), V(0.03, 0.03, z), 0.022, 0.018, 1), pole(V(-0.08, 0.02, z), V(0.17, 0.02, z), 0.02, 0.01, 1)]), [new SphereGeometry(0.028, 8, 6), M(0.29, 1.04, 0.125), 3], [new SphereGeometry(0.028, 8, 6), M(0.29, 1.04, -0.125), 3], [new BoxGeometry(0.21, 0.15, 0.012), M(0.66, 0.85, 0.02, 0, 0.25, -0.16), 3]]; },
   // one on top of the other, a dumb-bell across the shoulders, and lights in the air
-  fair: () => [[pieceGeometry('p', T, 20), M(0, 0, 0, 0, 0, 0, V(1.18, 0.86, 1.18))], [pieceGeometry('p', T, 20), M(0, 0.93, 0, 0, 0, 0, V(0.62, 0.62, 0.62)), 0], pole(V(0.2, 0.6, -0.62), V(0.2, 0.6, 0.62), 0.024, 0.024, 1, 8), ...[0.64, -0.64].flatMap((z) => [[new SphereGeometry(0.15, 18, 14), M(0.2, 0.6, z), 1]]), ...[0.5, 1.03, 1.57, 2.11, 2.64].map((a) => [new SphereGeometry(0.042, 10, 8), M(Math.cos(a) * 0.36, 1.52 + Math.sin(a) * 0.3, 0.02), 3])],
+  fair: () => [pawn(0, 0.92), pawn(0.98, 0.5), pole(V(0.2, 0.6, -0.62), V(0.2, 0.6, 0.62), 0.024, 0.024, 1, 8), ...[0.64, -0.64].flatMap((z) => [[new SphereGeometry(0.15, 18, 14), M(0.2, 0.6, z), 1]]), ...[0.5, 1.03, 1.57, 2.11, 2.64].map((a) => [new SphereGeometry(0.042, 10, 8), M(Math.cos(a) * 0.36, 1.52 + Math.sin(a) * 0.3, 0.02), 3])],
   // the right half's in armour and the left half isn't; a quill as long as a lance, and the writ
   ledger: () => [pawn(), [new SphereGeometry(0.215, 18, 14, -Math.PI / 2, Math.PI, 0, Math.PI * 0.62), M(0, 0.98, 0.012), 1], [new CylinderGeometry(0.16, 0.31, 0.44, 18, 1, true, -Math.PI / 2, Math.PI), M(0, 0.58, 0.012), 1], pole(V(-0.02, 0.1, 0.36), V(0.05, 0.95, 0.36), 0.008, 0.022, 1, 6), [new ExtrudeGeometry(new Shape([[0, 0], [0.13, 0.16], [0.16, 0.4], [0.07, 0.78], [-0.04, 0.6], [-0.03, 0.52], [-0.1, 0.44], [-0.08, 0.2]].map(([x, y]) => new Vector2(x, y))), { depth: 0.015, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.012, bevelSegments: 1 }), M(0.03, 0.72, 0.35, 0, 0, -0.08), 0], [new BoxGeometry(0.016, 0.42, 0.32), M(0.42, 0.62, -0.02, 0, 0.25, -0.1), 3], ...[0.12, 0.04, -0.04].map((y) => [new BoxGeometry(0.02, 0.022, 0.22), M(0.424 + y * 0.1, 0.62 + y, -0.02, 0, 0.25, -0.1), 1]), [new CylinderGeometry(0.05, 0.05, 0.03, 14), M(0.42, 0.49, -0.1, 0, 0.25, Math.PI / 2 - 0.1), 0]],
   stacks: () => { const g = new ExtrudeGeometry(new Shape(HOUND.map(([x, y]) => new Vector2(x, y))), { depth: 0.1, bevelEnabled: true, bevelSize: 0.045, bevelThickness: 0.07, bevelSegments: 3 }); g.translate(0, 0, -0.05); return [[g, M(0, 0.04, 0, 0, 0, 0, 1.12), 0], [new SphereGeometry(0.026, 8, 6), M(0.47, 0.68, 0.12), 3], [new SphereGeometry(0.026, 8, 6), M(0.47, 0.68, -0.12), 3], [new TorusGeometry(0.13, 0.02, 6, 14), M(0.27, 0.63, 0, Math.PI / 2, 0.7, 0), 1]]; },
@@ -70,9 +72,17 @@ const KIT = {
   cut: (pts, d, m, gear = 0, b = 0.015) => { const g = new ExtrudeGeometry(new Shape(pts.map(([x, y]) => new Vector2(x, y))), { depth: d, bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelSegments: 2 }); g.translate(0, 0, -d / 2); return [g, m, gear]; },
 };
 for (const q of AWAY) if (q.war) { FIGURES[q.kind] = () => q.war.stone(KIT); const [lo, hi, hot, haze, rough] = q.war.mat; LANDS[q.kind] = { lo: C(...lo), hi: C(...hi), hot: C(...hot), haze: C(...haze), rough }; }
+/** Which land these soldiers come from. */
 export const hasStone = (kind) => !!LANDS[kind];
 const built = new Map(), GEAR = [STONE, TRIM, WOOD, SEAM], stoned = (parts) => parts.map(([g, m, gear = 0]) => [g, m, GEAR[gear]]);
-function figure(k) { if (!built.has(k)) built.set(k, cast(stoned(FIGURES[k]()))); return built.get(k); }
+const READY = (B) => { B.shR.quaternion.setFromEuler(new Euler(-0.2, 0, 0.25)); B.elR.quaternion.setFromEuler(new Euler(0, 0, 1.2)); B.shL.quaternion.setFromEuler(new Euler(0.15, 0, 0.3)); B.elL.quaternion.setFromEuler(new Euler(0, 0, 1)); B.haL.quaternion.setFromEuler(new Euler(0, 0, -1.3)); };
+/** A soldier of a land: a real man, and over him everything that land gives its own. What was made for the head sits on his helmet. */
+function figure(k) {
+  if (built.has(k)) return built.get(k); const all = FIGURES[k](), men = all.filter((q) => q[3]), rest = all.filter((q) => !q[3]), up = men.some((q) => q[3] === 'p'), out = [];
+  for (const [, m, , type, s] of men) { const g = statue(type, { pose: READY }).clone(); g.applyMatrix4(type === 'n' ? M(0, 0, 0, 0, 0, 0, s) : m); out.push(g); }
+  if (up) for (const q of rest) { q[0].computeBoundingBox(); const b = q[0].boundingBox.clone().applyMatrix4(q[1] || M()), c = b.getCenter(V()), z = b.getSize(V()); if (c.y > 0.9 && c.y < 1.4 && Math.hypot(c.x, c.z) < 0.24 && z.y < 0.5) q[1] = M(0.02, 0.13, 0).multiply(q[1] || M()); }
+  if (rest.length) out.push(cast(stoned(rest))); const g = out.length > 1 ? together(out) : out[0]; built.set(k, g); return g;
+}
 /** A tower of their castle, with a light in every window. */
 function tower() { if (!built.has('tower')) built.set('tower', cast(stoned([[pieceGeometry('r', T, 28), M()], ...[[0.3, 0.5], [2.1, 0.62], [3.6, 0.5], [5.1, 0.6], [0.9, 0.72], [4.4, 0.74]].map(([a, y]) => [new BoxGeometry(0.03, 0.075, 0.035), M(Math.cos(a) * 0.178, y, Math.sin(a) * 0.178, 0, -a, 0), 3])]))); return built.get('tower'); }
 /** What their foot soldiers wear on their heads, for the ones who come forward to fight. Null when they wear nothing special. */
@@ -108,9 +118,8 @@ export class StoneField {
     this.lead = { side: 1, row: rows - 0.6, col: 1.1, x: null, y: 0, ph: 0, on: true, lunge: 0, pace: 1, dz: 0, turn: 0, lead: true }; this.units.push(this.lead); for (const side of [1, -1]) this.units.filter((q) => q.side === side && !q.lead).forEach((q, i) => { q.slot = i; });
     this.towers = []; if (siege) for (const [x, z, k] of [[4.2, -6.3, 2.5], [2.1, -7.9, 2.1], [6.4, -8, 3]]) { const m = new Mesh(tower(), this.f[-1].skin); m.add(new Mesh(m.geometry, this.f[-1].ink)); m.position.set(x, 0, z); m.scale.setScalar(k); m.castShadow = true; s.add(m); this.towers.push({ m, k, on: true }); } // the castle itself
     this.flags = []; this.duels = []; this.guests = guestsAt(foe, road);
-    this.pics = Promise.all([picture(svg(vistaSvg(road, false), '0 128 400 150', 1024, 384), 1024, 384, 5), ...['', foe].map((k) => picture(bannerSvg(k).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="232" height="304" '), 232, 304)), quarry(), quarried().catch(() => null)]).then(([far, mine, theirs]) => {
-      if (this.dead) return; this.people();
-      if (far) { const g = new CylinderGeometry(24, 24, 26, 40, 1, true, Math.PI * 0.5, Math.PI); this.trash.push(far, g); const m = this.far = new Mesh(g, new MeshBasicMaterial({ map: far, color: haze.clone().multiplyScalar(4.4), side: DoubleSide, fog: false, transparent: true, opacity: 0.75, depthWrite: false })); m.position.set(0, 10.6, 0); m.scale.x = -1; m.renderOrder = -9; s.add(m); }
+    this.pics = Promise.all([place(r, landNo(foe), { scene: s, lamps: this.lamps, floor: this.floor, cam: this.cam, wide: true, alive: () => !this.dead, hide: [this.sky] }).catch((e) => { console.warn('arena', e.message); return null; }), ...['', foe].map((k) => picture(bannerSvg(k).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="232" height="304" '), 232, 304)), quarry(), quarried().catch(() => null)]).then(([land, mine, theirs]) => {
+      if (this.dead) { if (land) land.leave(); return; } this.land = land; this.people();
       for (const [side, map] of [[1, mine], [-1, theirs]]) if (map) for (const [row, col] of [[0.4, 1.3], [rows - 1, 2.4]]) { const g = new PlaneGeometry(0.86, 1.12, 8, 1); g.translate(0.4, 1.25, 0); const m = new Mesh(g, new MeshLambertMaterial({ map, transparent: true, alphaTest: 0.35, side: DoubleSide, color: '#9a948a' })); m.castShadow = true; s.add(m); this.trash.push(map, g); this.flags.push({ m, side, row, col, base: g.attributes.position.array.slice() }); }
     }).catch((e) => console.warn('battle', e.message)).then(async () => { this.scene.userData.built = false; if (!this.dead) await this.eye.prepare(this.scene, this.cam).catch(() => {}); this.ready = true; });
     owner = this; this.go = (now) => this.frame(now); requestAnimationFrame(this.go);
@@ -186,15 +195,15 @@ export class StoneField {
     } for (const s of [1, -1]) { this.im[s].count = this.im[s].ink.count = this.units.filter((q) => q.side === s && !q.lead).length; this.im[s].instanceMatrix.needsUpdate = true; if (this.im[s].all) { const n = this.im[s].count, G = this.im[s].all.length; this.im[s].all.forEach((q, i) => { q.count = q.ink.count = Math.max(0, Math.ceil((n - i) / G)); q.instanceMatrix.needsUpdate = true; }); } } this.up.count = this.up.ink.count = this.im[1].count; this.up.instanceMatrix.needsUpdate = this.boss.instanceMatrix.needsUpdate = true; }
     for (const f of this.flags) { f.m.visible = this.units.some((q) => q.on && q.side === f.side && !q.lead && !q.flee); const { x, z } = this.spot(f); f.x = f.x === undefined ? x : f.x + clamp((x - f.x) * 4, -1.8, 1.8) * dt; f.m.position.set(f.x, 0.75 + Math.abs(Math.sin(this.t * TAU)) * (this.order === 'march' && near ? 0.04 : 0), z - 0.4); const p = f.m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const u = f.base[i * 3]; p.setZ(i, Math.sin(this.t * 4.2 + u * 6 + f.row) * 0.1 * u); } p.needsUpdate = true; }
     this.broken = this.broken.filter((q) => { q.t += dt; q.s.step(dt * (q.slow || 1)); if (q.t > q.life - 1.2) q.s.sink((q.t - q.life + 1.2) / 0.9); if (q.t < q.life) return true; this.scene.remove(q.s.root); q.s.dispose(); return false; });
-    this.view(dt, real); this.mess.step(dt, this.cam);
+    this.view(dt, real); if (this.land) this.land.step(dt, this.w, this.th); this.mess.step(dt, this.cam);
   }
   view(dt, real) {
     const c = this.cam, w = c.aspect, a = this.apart, D = this.duels[0], end = this.won = mix(this.won || 0, this.order === 'broken' ? 1 : 0, Math.min(1, real * 1.6)); let mid = V(this.at * 0.9, 0, 0); if (D) { const p = D.men[1].dead ? null : D.men[1].w.root.position, q = D.men[-1].dead ? null : D.men[-1].w.root.position; if (p && q) mid = p.clone().lerp(q, 0.5); else mid = (p || q || mid).clone().lerp(V(this.at * 0.9, 0, 0), 0.5); } this.look = this.look ? this.look.lerp(mid, Math.min(1, real * 3)) : mid; const x = this.look.x, drift = Math.sin(this.t * 0.16); let E, L, fov, roll = 0;
     if (this.tall) { const back = (wide, tall, f) => { const t = Math.tan((f * Math.PI) / 360); return Math.max(wide / 2 / (t * w), tall / 2 / t); }; fov = 38; const b = back(2.62 + a * 1.9, 2.75, fov) * (1 - 0.06 * end), ang = 0.24 + 0.07 * drift - 0.1 * end; E = V(x - Math.sin(ang) * b, 0.86 - 0.3 * end + a * 0.9, Math.cos(ang) * b + 0.1); L = V(x + 0.02, 0.98 + 0.12 * Math.max(0, 1 - w) - a * 0.25, -0.15); roll = 3.5 * end; }
     else { fov = 21; const b = 6.9; E = V(x * 0.8 - 1.5 + 0.3 * drift, 1.5, b); L = V(x * 0.8, 0.93, 0); }
-    const dist = E.distanceTo(L); c.position.copy(E); c.up.set(0, 1, 0); c.lookAt(L); if (roll) c.rotateZ((roll * Math.PI) / 180); c.fov = fov * this.kick.apply(c, real, dist, this.th || 500); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.scene.fog.near = dist + 0.6; this.scene.fog.far = dist + (this.tall ? 10 : 11); this.eye.focus = dist; this.eye.open = this.tall ? 0.8 : 0; if (this.far) this.far.position.x = x;
+    const dist = E.distanceTo(L); c.position.copy(E); c.up.set(0, 1, 0); c.lookAt(L); if (roll) c.rotateZ((roll * Math.PI) / 180); c.fov = fov * this.kick.apply(c, real, dist, this.th || 500); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.scene.fog.near = dist + 0.6; this.scene.fog.far = dist + (this.land ? 26 : this.tall ? 10 : 11); this.eye.focus = dist; this.eye.open = this.tall ? (this.land ? 0.3 : 0.8) : 0;
   }
   draw() { if (owner !== this) return; this.eye.draw(this.scene, this.cam); this.drawn = true; }
-  stop() { if (this.dead) return; this.dead = true; if (owner === this) { owner = null; this.cv.remove(); } this.lamps.key.shadow.map?.dispose(); this.trash.forEach((x) => x.dispose()); for (const d of this.duels) d.dispose(); for (const q of this.broken) q.s.dispose(); this.mess.dispose(); for (const k of [1, -1]) { if (this.im) this.im[k].dispose(); this.f[k].dispose(); } if (this.up) { this.up.dispose(); this.boss.dispose(); } this.floor.geometry.dispose(); this.floor.material.dispose(); sweep(this.scene); }
+  stop() { if (this.dead) return; this.dead = true; if (this.land) this.land.leave(); if (owner === this) { owner = null; this.cv.remove(); } this.lamps.key.shadow.map?.dispose(); this.trash.forEach((x) => x.dispose()); for (const d of this.duels) d.dispose(); for (const q of this.broken) q.s.dispose(); this.mess.dispose(); for (const k of [1, -1]) { if (this.im) this.im[k].dispose(); this.f[k].dispose(); } if (this.up) { this.up.dispose(); this.boss.dispose(); } this.floor.geometry.dispose(); this.floor.material.dispose(); sweep(this.scene); }
 }
 export const lands = Object.keys(LANDS);

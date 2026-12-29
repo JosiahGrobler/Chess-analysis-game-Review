@@ -15,7 +15,7 @@ import { sfx, readyFight } from './sfx.js';
 import { vow, speaking, quiet } from './victory.js';
 
 const SQ = 1.2, H = 1 / 60, V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ease = (u) => u * u * (3 - 2 * u), UP = V(0, 1, 0);
-const LIGHT = { w: '#ffdca6', b: '#ff6a2e' };
+const LIGHT = { w: '#5fd8ff', b: '#ff6a2e' };
 
 /** The ways to die, by the piece that does it. near = how far away he stands for the blow; lead = what comes before it: [seconds, what, how he takes it].
     part = where a blade goes through him: [how high, which way that piece slides (degrees from the blow), how steep]; fire = what climbs in him before he bursts. */
@@ -48,7 +48,7 @@ class Film {
   /** Everything in place, at second zero. */
   start() {
     this.w = this.w || 390; this.t = this.t || 780; seed(9871); const o = this.o, s = this.scene = new Scene(), kc = o.king.color, ac = o.from.color, at = (q) => V((q.x - 3.5) * SQ, 0, (q.y - 3.5) * SQ); this.T = this.real = 0; this.film = 0; this.over = 0; this.cues = []; this.done = []; this.slow = 1; this.hidden = new Map(); this.shots = []; this.sil = 0;
-    s.fog = new Fog('#33373d', 9, 24); this.sky = mist(); this.lamps = lamps({ reach: 5.2, map: sharp.level ? 1024 : 1536 }); this.floor = board({ light: o.light, dark: o.dark, sq: SQ }); s.add(this.sky, this.lamps, this.floor); this.cam = new PerspectiveCamera(30, 1, 0.1, 90);
+    s.fog = new Fog('#343b58', 9, 24); this.sky = mist(); this.lamps = lamps({ reach: 5.2, map: sharp.level ? 1024 : 1536 }); this.floor = board({ light: o.light, dark: o.dark, sq: SQ }); s.add(this.sky, this.lamps, this.floor); this.cam = new PerspectiveCamera(30, 1, 0.1, 90);
     this.K = at(o.king); this.A0 = at(o.from); const d = this.d = this.K.clone().sub(this.A0).setY(0), far = d.length(); d.normalize(); const near = this.way.near; this.A = this.K.clone().addScaledVector(d, -near); this.s = V(-d.z, 0, d.x); this.yaw = Math.atan2(-d.z, d.x);
     this.f = { w: flesh('w'), b: flesh('b') }; this.fk = flesh(kc); const kw = this.kw = warrior('k', this.fk), aw = warrior(o.from.type, this.f[ac]); s.add(kw.root, aw.root); this.king = new Fighter(kw, { x: this.K.x, z: this.K.z, yaw: this.yaw + Math.PI, seed: 1 }); this.att = new Fighter(aw, { x: this.A0.x, z: this.A0.z, yaw: this.yaw, seed: 3 }); this.king.foe = this.att; this.att.foe = this.king; this.near = Math.max(near, BUILD[o.from.type].R + BUILD.k.R + 0.2);
     this.sh = this.cleft = null; if (this.way.part) { this.cleft = new Cleft(kw, this.fk, { n: 5 }); this.wounds = new Wounds(kw, this.fk.u); s.add(this.cleft.root); } else { this.sh = new Shards(this.cut, this.fk, { least: 0.075 }); this.sh.root.visible = false; s.add(this.sh.root); } this.breakAt = null; this.fk.u.veinTop.value = BUILD.k.top; this.blaze = null; this.parting = null;

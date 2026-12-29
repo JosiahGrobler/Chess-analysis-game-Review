@@ -1,5 +1,6 @@
 // The battlefield: two armies that march, charge, fall back and break, drawn on one canvas. Every figure is a painted
 // body on legs that really step. Rules are in war.js. No blood: whoever falls goes down in the dust.
+import { onPole, bram } from './flags.js';
 import { asleep } from './rest.js';
 import { h } from './util.js';
 import { still } from './fx.js';
@@ -65,7 +66,9 @@ export const hasArmy = (kind) => !!ARMIES[kind];
 export function guestsAt(foe, road) { const L = AWAY.find((q) => q.kind === foe); if (!L || !L.war || !L.war.guests) return null; const all = AWAY.filter((q) => q !== L).map((q) => q.kind || 'delta').filter((k) => ARMIES[k]), n = Math.round((road % 50) / 2.5); return Array.from({ length: 8 }, (_, i) => all[(n * 8 + i) % all.length]); }
 /** One figure as a small picture (for panels). */
 export const figureSvg = (kind) => { const A = (ARMIES[kind] || ASHLAR).foot; return `<svg viewBox="-80 -158 160 166" aria-hidden="true">${A.legs.map(([x, y, n, w, c]) => l(`M${x} ${y}V${y + n - 2}`, c, w)).join('')}${A.body}</svg>`; };
-export const bannerSvg = (kind, down) => `<svg viewBox="-4 -162 58 76" class="${down ? 'down' : ''}" aria-hidden="true">${(ARMIES[kind] || ASHLAR).flag(0)}</svg>`;
+export const landNo = (kind) => { const i = AWAY.findIndex((q) => (q.kind || 'delta') === kind); return i < 0 ? 1 : i + 2; };
+/** A flag on its pole: a kingdom's own, or Bram's if you don't say whose. */
+export const bannerSvg = (kind, down) => `<svg viewBox="-4 -162 58 76" class="${down ? 'down' : ''}" aria-hidden="true">${onPole(landNo(kind), down)}</svg>`;
 
 const cache = new Map();
 /** An SVG drawing as a picture for the canvas. */
@@ -95,7 +98,7 @@ export class Field {
     const A = { 1: ASHLAR, '-1': ARMIES[foe] }, guests = guestsAt(foe, road); let turn = 0;
     for (const side of [1, -1]) { const S = A[side], wide = S.foot.wide || 1, nc = Math.max(2, Math.round(cols / wide)); for (let r = 0; r < rows; r++) for (let c = 0; c < nc; c++) this.units.push({ side, S, kind: side < 0 && guests ? ARMIES[guests[turn++ % guests.length]].foot : S.foot, row: r, col: c * wide, jx: rnd(-0.1, 0.1), x: null, ph: S.foot.step ? 0 : rnd(0, 1), st: 'stand', t: 0, on: true, pace: rnd(0.92, 1.08), dy: rnd(-3, 3) }); }
     this.units.push({ side: 1, S: ASHLAR, kind: ASHLAR.lead, row: rows - 1.4, col: -0.95, jx: 0, x: null, ph: 0, st: 'stand', t: 0, on: true, pace: 1, dy: 0, lead: true });
-    this.pics = Promise.all([['a', ASHLAR.foot], ['l', ASHLAR.lead], ...(guests || [foe]).map((k) => [k, ARMIES[k].foot])].map(async ([k, F]) => { F.pic = await paint(`u${k}`, F.body, -80, -158, 160, 160, 2); }).concat([['a', ASHLAR], [foe, ARMIES[foe]]].map(async ([k, S]) => { S.flags = await Promise.all([0, 1, 0, -1].map((s) => paint(`f${k}${s}`, S.flag(s), -8, -162, 84, 166, 2))); }))).then(async () => { this.sky = await this.back; this.ready = true; });
+    this.pics = Promise.all([['a', ASHLAR.foot], ['l', ASHLAR.lead], ...(guests || [foe]).map((k) => [k, ARMIES[k].foot])].map(async ([k, F]) => { F.pic = await paint(`u${k}`, F.body, -80, -158, 160, 160, 2); }).concat([['a', ASHLAR], [foe, ARMIES[foe]]].map(async ([k, S]) => { const no = k === 'a' ? 1 : landNo(k), me = bram(); S.flags = await Promise.all([0, 1, 0, -1].map((s) => paint(`f${k}${s}${no === 1 ? `${me.rank}.${me.lands}` : ''}`, `<path d="M0 0V-150" stroke="#5b412c" stroke-width="4" stroke-linecap="round"/><g transform="skewY(${s * 2.4})">${onPole(no)}</g>`, -8, -166, 84, 170, 2))); }))).then(async () => { this.sky = await this.back; this.ready = true; });
     this.go = (now) => this.frame(now); requestAnimationFrame(this.go);
   }
 

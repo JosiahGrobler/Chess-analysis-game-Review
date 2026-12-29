@@ -12,11 +12,13 @@ import { Crowd } from './crowd.js';
 import { MOVES } from './moves.js';
 import { sfx, bed } from './sfx.js';
 import { WARS, record, plan, way, square } from './wargame.js';
+import { place, picture } from './grounds.js';
+import { flagSvg } from './flags.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, out = (u) => 1 - (1 - clamp(u)) ** 3, H = 1 / 30, UP = V(0, 1, 0), rnd = (a, b) => a + dice() * (b - a), any = (l) => l[Math.floor(dice() * l.length)];
 /** A square is as big as a piece: the rook's foot just fits. */
 export const SQ = 1.12; const spot = (f, r) => V((r - 3.5) * SQ, 0, (f - 3.5) * SQ);
-const HAZE = '#3a3f47';
+const HAZE = '#39415f';
 let dome = null;
 
 /** The sky all round: cold over Bram's army, a red dawn behind the other one; broken hills and a ruined wall on the skyline. */
@@ -48,8 +50,8 @@ class Flag {
 
 /** Dawn to victory. The same n is always the same war. */
 export class WarFilm {
-  constructor(r, { n = 1, light, dark, shards, shake = true, onSay = null }) {
-    this.r = r; this.p = { n, light, dark, shards }; this.shakeOn = shake; this.onSay = onSay; this.quiet = false; r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; this.eye = eyeFor(r); this.orbit = 0; this.waitT = 0.001; this.build(); this.scenes = script(this); let t = 0; for (const s of this.scenes) { s.from = t; t += s.sec; } this.total = t; this.real = 0; this.film = 1; this.enter(0);
+  constructor(r, { n = 1, where = 1, light, dark, shards, shake = true, onSay = null }) {
+    this.r = r; this.p = { n, light, dark, shards, where }; this.shakeOn = shake; this.onSay = onSay; this.quiet = false; r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; this.eye = eyeFor(r); this.orbit = 0; this.waitT = 0.001; this.build(); this.scenes = script(this); let t = 0; for (const s of this.scenes) { s.from = t; t += s.sec; } this.total = t; this.real = 0; this.film = 1; this.enter(0);
   }
   build() {
     const { light, dark, shards } = this.p, few = sharp.level; this.few = few; seed(911); const s = this.scene = new Scene(); s.fog = new Fog(HAZE, 10, 30); this.cam = new PerspectiveCamera(34, 1, 0.08, 90);
@@ -104,7 +106,12 @@ export class WarFilm {
   /** sun: which side the key light comes from, seen from the camera's side of the field. */
   light(x, z, reach, sun = 1, front = 1) { const g = this.lamps, k = g.key, r = g.rim, c = k.shadow.camera; g.position.set(x, 0, z); k.position.set(5 * sun, 7.5, 6 * front); r.position.set(7, 3.6, -5 * front); for (const l of [k, r]) { l.target.position.set(x, 0, z); l.target.updateMatrixWorld(); } if (c.right !== reach) { c.left = c.bottom = -reach; c.right = c.top = reach; c.updateProjectionMatrix(); } }
   /** Everything is built before the first picture, the champions' stone too, so that nothing stops it halfway. */
-  async ready() { const D = this.duel('k', 'q'); D.step(1 / 60); D.men[-1].cleft.warm(true); D.men[1].cleft.warm(true); for (const s of [1, -1]) this.king(s, 0, 0); await this.eye.prepare(this.scene, this.cam); this.size(64, 64); this.draw(); this.enter(this.scenes.findIndex((S) => S.takes)); this.step(1 / 60); const shy = []; this.scene.traverse((o) => { if (o.isInstancedMesh && o.castShadow && !o.visible) { shy.push(o); o.visible = true; } }); this.draw(); for (const o of shy) o.visible = false; keep(this.r); this.enter(0); }
+  /** Bram's own banner, the way it looks today, against the flag of the land they're fighting in. */
+  async colours() {
+    const [mine, theirs] = await Promise.all([picture(flagSvg(1, { plain: true }), 384, 270), this.p.where > 1 ? picture(flagSvg(this.p.where, { plain: true }), 384, 270) : null]); this.maps = [mine, theirs].filter(Boolean); if (this.over) { this.maps.forEach((m) => m.dispose()); return; }
+    for (const f of this.flags) { const map = f.side > 0 ? mine : theirs; if (!map) continue; f.cloth.geometry.dispose(); f.cloth.geometry = new PlaneGeometry(1.42, 1, 11, 4).translate(0.72, 0, 0); f.cloth.position.y = 2.52; f.cloth.material.map = map; }
+  }
+  async ready() { const colours = this.colours(); this.land = await place(this.r, this.p.where, { scene: this.scene, lamps: this.lamps, floor: this.floor, cam: this.cam, sq: SQ, alive: () => !this.over, hide: [this.dome] }).catch((e) => { console.warn('arena', e.message); return null; }); await colours; if (this.over) return; const D = this.duel('k', 'q'); D.step(1 / 60); D.men[-1].cleft.warm(true); D.men[1].cleft.warm(true); for (const s of [1, -1]) this.king(s, 0, 0); await this.eye.prepare(this.scene, this.cam); this.size(64, 64); this.draw(); this.enter(this.scenes.findIndex((S) => S.takes)); this.step(1 / 60); const shy = []; this.scene.traverse((o) => { if (o.isInstancedMesh && o.castShadow && !o.visible) { shy.push(o); o.visible = true; } }); this.draw(); for (const o of shy) o.visible = false; keep(this.r); this.enter(0); }
   size(w, t) { this.w = w; this.t = t; this.cam.aspect = w / t; this.eye.level = sharp.level; const p = sharp.ratio(this.few ? 1.25 : 1.5, w, t); this.r.setPixelRatio(p); this.r.setSize(w, t, false); this.eye.size(w, t); for (const f of [this.f[1], this.f[-1]]) { f.res.value.set(w * p, t * p); f.px.value = clamp((t / 620) * p, 0.9, 2.8); } }
   watch(ms) { Film.prototype.watch.call(this, ms); }
   step(real) {
@@ -114,7 +121,7 @@ export class WarFilm {
   tick(dt, real) {
     this.film += dt; if (!this.quiet && this.now.din) { bed('din', Math.min(0.9, this.now.din * 1.7)); this.chorus(real); } for (let i = 0; i < this.cues.length; i++) { const q = this.cues[i]; if (!q[2] && q[0] <= this.at) { q[2] = 1; q[1](); } } if (this.now.run) this.now.run.call(this, dt, this.at);
     if (this.D) this.D.step(dt); for (const s of [1, -1]) { const S = this.solo[s]; if (S.f) { S.f.step(dt); S.mats.u.time.value = this.film; } this.f[s].u.time.value = this.film; } this.crowd.eye.copy(this.cam.position); this.crowd.step(dt); for (const f of this.flags) f.step(dt); for (const P of this.piles) if (P.busy) { P.S.step(dt); P.mats.u.heat.value *= Math.exp(-dt * 2.6); }
-    this.sil -= real; if (this.sil < 0) this.eye.stark = 0; this.eye.fringe = Math.max(0, this.eye.fringe - real * 3.4); this.eye.white = Math.max(0, this.eye.white - real * 5); this.kick.tremor *= Math.exp(-real * 2.4); this.view(dt, real); this.mess.step(dt, this.cam);
+    this.sil -= real; if (this.sil < 0) this.eye.stark = 0; this.eye.fringe = Math.max(0, this.eye.fringe - real * 3.4); this.eye.white = Math.max(0, this.eye.white - real * 5); this.kick.tremor *= Math.exp(-real * 2.4); this.view(dt, real); if (this.land) this.land.step(real, this.w, this.t); this.mess.step(dt, this.cam);
   }
   /** One of the two kings, alone in front of his men. */
   king(side, x, z) { const S = this.solo[side]; S.w.root.visible = true; S.f = new Fighter(S.w, { x, z, yaw: side > 0 ? 0 : Math.PI, seed: 2 }); for (let i = 0; i < 40; i++) S.f.step(1 / 60); return S.f; }
@@ -123,7 +130,7 @@ export class WarFilm {
   view(dt, real) {
     const S = this.now, c = this.cam, T = this.at, q = S.view.call(this, T, T / S.sec, real), eye = q.eye.clone(), L = q.look.clone(); if (this.orbit) eye.sub(L).applyAxisAngle(UP, this.orbit).add(L); if (q.hand) { const h = q.hand, t = T * 1.7; eye.add(V(Math.sin(t * 2.1) + 0.5 * Math.sin(t * 5.3), 0.8 * Math.sin(t * 2.7 + 1) + 0.4 * Math.sin(t * 6.1), Math.sin(t * 1.9 + 2)).multiplyScalar(0.045 * h)); L.add(V(Math.sin(t * 1.7 + 3), 0.7 * Math.sin(t * 2.9), Math.sin(t * 2.3)).multiplyScalar(0.07 * h)); }
     c.position.copy(eye); c.up.copy(UP); c.lookAt(L); if (q.roll) c.rotateZ((q.roll * Math.PI) / 180); const dist = eye.distanceTo(L), f = this.shakeOn && !this.few ? this.kick.apply(c, real, dist, this.t || 700) : this.shakeOn ? this.kick.apply(c, real, dist, this.t || 700) : 1; c.fov = q.fov * f; c.position.y = Math.max(0.1, c.position.y); this.dome.position.x = c.position.x; this.dome.position.z = c.position.z; c.updateProjectionMatrix(); c.updateMatrixWorld();
-    this.scene.fog.near = q.fog ? q.fog[0] : dist + 1.5; this.scene.fog.far = q.fog ? q.fog[1] : dist + 19; this.floor.u.reach.value.set(13, 29, c.position.x, c.position.z); this.eye.focus = q.focus || dist; this.eye.open = q.open ?? 0.6; if (this.i === 0) this.eye.dim = clamp(1 - T / 0.9); if (this.i === this.scenes.length - 1) this.eye.dim = clamp((T - S.sec + 0.7) / 0.7);
+    this.scene.fog.near = q.fog ? q.fog[0] : dist + 1.5; this.scene.fog.far = (q.fog ? q.fog[1] : dist + 19) + (this.land ? 16 : 0); if (!this.land) this.floor.u.reach.value.set(13, 29, c.position.x, c.position.z); this.eye.focus = q.focus || dist; this.eye.open = (q.open ?? 0.6) * (this.land ? 0.45 : 1); if (this.i === 0) this.eye.dim = clamp(1 - T / 0.9); if (this.i === this.scenes.length - 1) this.eye.dim = clamp((T - S.sec + 0.7) / 0.7);
     const E = c.position, F = V(L.x - E.x, 0, L.z - E.z).normalize(), room = q.room ?? 1.1; this.crowd.show((m) => { const x = m.at.x - E.x, z = m.at.z - E.z, on = x * F.x + z * F.z; if (on < -1.5) return !q.behind; const off = Math.abs(x * F.z - z * F.x); return (E.y < BUILD[m.type].top + 0.3 && Math.hypot(x, z) < room + BUILD[m.type].R - 0.35) || (!!q.through && on < dist - q.through && off < 0.75 + 0.18 * on); });
   }
   draw() { this.eye.draw(this.scene, this.cam); }
@@ -163,5 +170,5 @@ function script(W) {
 /** The words it needs, by who says them. */
 export const WORDS = [['k', 'Fight all courageously'], ['r', 'Charge upon our foes'], ['p', 'Strike, fellows'], ['n', 'Oh, for an army'], ['k', 'Thus are the villain cowards'], ['k', 'To weapons let us fall! The field is ours']];
 WarFilm.prototype.end = function end(next = null) {
-  if (this.D) this.D.dispose(); this.D = null; this.crowd.dispose(); this.mess.dispose(); for (const P of this.piles) { P.S.dispose(); P.mats.dispose(); } for (const s of [1, -1]) { this.solo[s].mats.dispose(); this.solo[s].w.body.skeleton.dispose(); this.f[s].dispose(); } for (const f of this.flags) { f.pole.material.dispose(); f.cloth.material.dispose(); } this.lamps.key.shadow.map?.dispose(); this.floor.material.dispose(); this.dome.material.dispose(); sweep(this.scene, next); Object.assign(this.eye, { stark: 0, fringe: 0, white: 0, dim: 0 }); seed(0);
+  this.over = true; (this.maps || []).forEach((m) => m.dispose()); if (this.land) this.land.leave(); this.land = null;   if (this.D) this.D.dispose(); this.D = null; this.crowd.dispose(); this.mess.dispose(); for (const P of this.piles) { P.S.dispose(); P.mats.dispose(); } for (const s of [1, -1]) { this.solo[s].mats.dispose(); this.solo[s].w.body.skeleton.dispose(); this.f[s].dispose(); } for (const f of this.flags) { f.pole.material.dispose(); f.cloth.material.dispose(); } this.lamps.key.shadow.map?.dispose(); this.floor.material.dispose(); this.dome.material.dispose(); sweep(this.scene, next); Object.assign(this.eye, { stark: 0, fringe: 0, white: 0, dim: 0 }); seed(0);
 };

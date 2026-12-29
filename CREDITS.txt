@@ -54,3 +54,11 @@ Bram, the puzzle road, the kingdom and the badges: original drawings made for th
 Map of the continent (data/map/land.webp, js/atlasdata.js): drawn for this app by our own programs (tools/map). No outside artwork.
 
 Story, characters and ink pages (js/story.js, js/land2.js to land4.js, js/ink.js, js/rumours.js): written and drawn for this app. No outside artwork.
+- The practice bots' moves: Maia3-5M, a network that predicts people's chess moves, by the Computational Social Science Lab of the
+  University of Toronto (https://github.com/CSSLab/maia3; Monroe, Eilender, Chalmers, Tang and Anderson, "Chessformer", ICLR 2026). Licence:
+  GNU AGPL v3, see data/bots/LICENSES.txt. The file data/bots/maia3-5m.onnx is the unchanged conversion from
+  https://huggingface.co/bqrio/maia3-onnx (maia3-5m.fp16.onnx). The program that uses it is in js/bots.js, js/botbrain.js and
+  js/bot-worker.js, readable as it is. It runs with ONNX Runtime Web 1.31.1 by Microsoft (MIT, same file).
+- The bots' openings (data/bots/book.json): counted for this app from 62,500 public games, 2,500 for each rating, read from Chess.com's
+  Published-Data API. No player names are kept.
+- The bots' portraits (img/bots/): invented people, painted for this app with Z-Image-Turbo by Tongyi-MAI (Apache-2.0), an image model.
