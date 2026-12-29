@@ -26,7 +26,7 @@ import { openBook, openChapters, unread, pagesOn } from './pages.js';
 import { roadMap, PuzzleStage, burst, setParty, worldParty, closeParty } from './puzzlegame.js';
 import { BoardFx, loadDeep, openFrom, still } from './fx.js';
 import { readySounds } from './sfx.js';
-import { bramSays, readyVoice } from './bramvoice.js';
+import { bramSays, readyVoice, onBram } from './bramvoice.js';
 import { battleDue, warOf, battleIntro, battleEnd, battleLeave, strength, winBattle, loseBattle, BANNERS } from './war.js';
 import { sfx } from './sfx.js';
 import { addFeat, announce, heroRank } from './awards.js';
@@ -707,7 +707,7 @@ function openPz(title, sub, game = false) {
   if (was !== 'pz') openFrom($('pz'));
   ensureBoard();
   loadDeep();
-  readySounds(); readyVoice(heroRank(T.stats));
+  readySounds(); readyVoice();
   closeParty();
   document.body.dataset.pz = game ? 'game' : 'board'; // the full game look for puzzles, a calmer one for openings and play
   T.prev = null;
@@ -812,6 +812,8 @@ function shake() { board.fx.dim(); const el = $('pz-board'); el.classList.remove
 function pop(sq, n = 8) { if (still()) return; const c = board.squareCentre(sq); burst(c.x, c.y, n, c.size * 1.1); }
 const streakNow = () => T.stats.streak || 0;
 const says = (kind) => bramSays(kind, heroRank(T.stats));
+/** His old words, written under the picture for as long as they last. */
+let sub = null, subT = 0; onBram((text, sec) => { clearTimeout(subT); if (!text) { sub?.classList.remove('on'); return; } if (!sub) { sub = document.createElement('p'); sub.className = 'bram-says'; } if (sub.parentNode !== document.body) document.body.append(sub); sub.textContent = text; void sub.offsetWidth; sub.classList.add('on'); subT = setTimeout(() => sub.classList.remove('on'), sec * 1000 + 500); });
 /** The chime for a solve. A checkmate film has its own sounds, and his line comes at the end of it. */
 function chime(name) { if (board.fx.filming) board.fx.over = () => says('w'); else { play(name); says(board.fx.ended ? 'w' : 'g'); } }
 function bar() {

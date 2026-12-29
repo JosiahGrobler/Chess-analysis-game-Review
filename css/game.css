@@ -517,3 +517,12 @@ body[data-battle="1"] .pz-strip { height: 128px; background: #1a1e25; } @media (
 .resting *, .resting *::before, .resting *::after, .dozing .road-map *, .dozing .qb-scene *, .dozing #pz-strip * { animation-play-state: paused !important; }
 .pit.asleep .pit-paused { opacity: 1; transform: none; }
 .pit-help { position: absolute; left: 12px; right: 12px; top: 72px; max-width: 460px; max-height: calc(100% - 84px); overflow: auto; display: none; gap: 10px; justify-items: start; padding: 14px 16px; border: 1px solid #55594f; border-radius: 12px; background: rgba(15, 17, 19, .94); z-index: 3; } .pit-help.on { display: grid; } .pit-help p { margin: 0; font-size: 16px; line-height: 1.45; color: #efe9dc; }
+
+/* what Bram says, as a subtitle */
+.bram-says { position: fixed; z-index: 90; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); max-width: min(520px, calc(100% - 32px)); width: max-content; margin: 0; padding: 7px 14px; border-radius: 6px; background: rgba(18, 21, 24, .86); color: #f1e8d5; font-size: 1.02rem; line-height: 1.35; font-weight: 520; text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transform: translate(-50%, 6px); transition: opacity .3s, transform .3s cubic-bezier(.2, .8, .3, 1); }
+.bram-says.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .bram-says { transform: translate(-50%, 0); transition: opacity .2s; } }
+body:has(.mate-film) .bram-says { z-index: 91; bottom: auto; top: max(124px, calc(env(safe-area-inset-top) + 112px)); background: none; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .8); }
+.pit-shout { position: absolute; left: 12px; right: 12px; top: 15%; margin: 0; text-align: center; pointer-events: none; opacity: 0; font-size: 2.4rem; line-height: 1; font-weight: 800; font-stretch: 125%; letter-spacing: .01em; text-transform: uppercase; color: #efe2c4; text-shadow: 0 2px 0 #6d1c12, 0 4px 0 #3c0e09, 0 8px 26px #000, 0 0 3px #000; }
+.pit-shout.on { animation: pit-shout 1.9s cubic-bezier(.16, .9, .3, 1) both; } @keyframes pit-shout { from { opacity: 0; transform: scale(1.7); } 9% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(1.03); } to { opacity: 0; transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .pit-shout.on { animation: pit-sign-calm 1.9s linear both; } }
