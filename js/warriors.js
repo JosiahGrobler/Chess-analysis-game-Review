@@ -28,9 +28,9 @@ function skeleton(type) { const J = joints(BUILD[type]), b = BONES.map((k) => { 
 const made = new Map(), carved = new Map();
 const LO = [-1.6, -0.2, -1.1], HI = [1.9, 2.4, 1.1];
 const paks = new Map();
-/** One of the packs in data/stone: { name: ArrayBuffer }. What Blender made (tools/sculpt), fetched when a fight is near. */
+/** One of the packs in stone/: { name: ArrayBuffer }. What Blender made (tools/sculpt), fetched when a fight is near. */
 export function pak(name) {
-  if (!paks.has(name)) paks.set(name, fetch(new URL(`../data/stone/${name}.pak?v=2`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${name} ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then((b) => { const n = new Uint32Array(b, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = {}; for (const k in h) o[k] = b.slice(4 + n + h[k][0], 4 + n + h[k][0] + h[k][1]); return o; }).catch((e) => { paks.delete(name); throw e; }));
+  if (!paks.has(name)) paks.set(name, fetch(new URL(`../stone/${name}.pak?v=3`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${name} ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then((b) => { const n = new Uint32Array(b, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = {}; for (const k in h) o[k] = b.slice(4 + n + h[k][0], 4 + n + h[k][0] + h[k][1]); return o; }).catch((e) => { paks.delete(name); throw e; }));
   return paks.get(name);
 }
 const pics = new Map();

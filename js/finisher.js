@@ -43,7 +43,7 @@ const blocks = (p, E, T) => { const lx = T.x - E.x, lz = T.z - E.z, L = Math.hyp
 const kits = new WeakMap(); // what every film on this renderer shares
 class Film {
   constructor(r, o, id, cut) {
-    this.r = r; this.o = o; this.id = id; this.way = WAYS[id]; this.cut = cut; this.quiet = false; r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; this.eye = eyeFor(r); this.shakeOn = o.shake !== false; this.start();
+    this.r = r; this.o = o; this.id = id; this.way = WAYS[id]; this.cut = cut; this.quiet = false; r.toneMapping = NoToneMapping; r.localClippingEnabled = true; r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; this.eye = eyeFor(r).clear(); this.shakeOn = o.shake !== false; this.start();
   }
   /** Everything in place, at second zero. */
   start() {
@@ -76,7 +76,7 @@ class Film {
   view(dt) {
     const T = this.film; let i = 0; while (i < this.shots.length - 1 && this.shots[i + 1].t <= T) i++; const q = this.shots[i], c = this.cam, u = T - q.t; if (this.shotNow !== q) { this.shotNow = q; this.fresh = true; } let { eye, look } = q.at(u); let fov = typeof q.fov === 'function' ? q.fov(u) : q.fov, roll = typeof q.roll === 'function' ? q.roll(u) : q.roll, up = UP;
     if (q.from) { const a = this.above(), k = ease(clamp(u / q.from)); if (k < 1) { const L = a.look.clone().lerp(look, ease(clamp(k * 1.5))); c.position.copy(a.eye).lerp(eye, k); c.position.addScaledVector(this.d, -Math.sin(k * Math.PI) * 2.2); c.up.copy(a.up).lerp(UP, ease(clamp(k * 1.2))).normalize(); if (c.up.lengthSq() < 0.1) c.up.copy(UP); c.lookAt(L); fov = mix(a.fov, fov, k); up = null; } }
-    if (up && this.orbit) { eye = eye.clone().sub(look).applyAxisAngle(UP, this.orbit).add(look); } if (up) { c.position.copy(eye); c.up.copy(UP); c.lookAt(look); if (roll) c.rotateZ((roll * Math.PI) / 180); } const dist = eye.distanceTo(look), f = this.shakeOn ? this.kick.apply(c, dt, dist, this.t || 700) : 1; c.fov = fov * f; if (c.position.y < 0.12) c.position.y = 0.12; const hi = clamp((c.position.y - 3) / 3); this.scene.fog.near = mix(dist + 0.9, 60, hi); this.scene.fog.far = mix(dist + 10, 140, hi); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.eye.focus = q.focus ? q.focus(u) : dist; this.eye.open = q.open ?? 0.75;
+    if (up && this.orbit) { eye = eye.clone().sub(look).applyAxisAngle(UP, this.orbit).add(look); } if (up) { c.position.copy(eye); c.up.copy(UP); c.lookAt(look); if (roll) c.rotateZ((roll * Math.PI) / 180); } const dist = eye.distanceTo(look), f = this.shakeOn ? this.kick.apply(c, dt, dist, this.t || 700) : 1; c.fov = fov * f; if (c.position.y < 0.12) c.position.y = 0.12; const hi = clamp((c.position.y - 3) / 3); this.scene.fog.near = mix(dist + 0.9, 60, hi); this.scene.fog.far = mix(dist + 10, 140, hi); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.eye.focus = q.focus ? q.focus(u) : dist; this.eye.open = q.open ?? 0.75; this.eye.dim = 0;
   }
   /** Who stands between the camera and the fight goes down out of sight. */
   clear(dt) {

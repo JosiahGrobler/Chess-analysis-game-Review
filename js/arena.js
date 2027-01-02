@@ -177,6 +177,8 @@ export class Eye {
     for (let i = 0; i < 400 && r.info.programs.some((q) => !q.isReady()); i++) await nap(12); keep(r); scene.userData.built = true;
   }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
+  /** Every film starts with open eyes. The eye is shared, and the one before may have left it shut: a war begins in the dark (dim), also when it's only built ahead and waits. */
+  clear() { this.stark = this.fringe = this.white = this.dim = 0; this.hot = true; return this; }
   /** Nothing to show for now: the big pictures leave the graphics chip. */
   sleep() { this.r.setPixelRatio(1); this.r.setSize(8, 8, false); this.size(8, 8); }
   draw(scene, cam) { this.watch.start(); this.paint(scene, cam); this.watch.stop(); }

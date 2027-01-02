@@ -14,7 +14,7 @@ async function bring(url, onPart) {
 function open() {
   if (!session) session = (async () => {
     const SIZE = 25.6e6; let a = 0, b = 0; const tell = () => postMessage({ type: 'progress', part: Math.min(0.99, (a + b) / SIZE) });
-    const [wasm, model] = await Promise.all([bring(at('../vendor/ort-lite/ort.wasm'), (n) => { a = n; tell(); }), bring(at('../data/bots/maia3-5m.onnx'), (n) => { b = n; tell(); })]);
+    const [wasm, model] = await Promise.all([bring(at('../vendor/ort-lite/ort.wasm'), (n) => { a = n; tell(); }), bring(at('../bots/maia3-5m.onnx'), (n) => { b = n; tell(); })]);
     ort.env.wasm.wasmBinary = wasm.buffer;
     return ort.InferenceSession.create(model, { executionProviders: ['wasm'], graphOptimizationLevel: 'basic' });
   })().catch((e) => { session = null; throw e; });

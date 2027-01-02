@@ -1,5 +1,5 @@
 // How a practice bot thinks. The moves come from three places:
-// 1. the opening moves that real Chess.com players of its rating play (data/bots/book.json, counted from their public games),
+// 1. the opening moves that real Chess.com players of its rating play (bots/book.json, counted from their public games),
 // 2. Maia3, a small neural network that was trained on people's games and says how likely a player of a given rating is to play each move,
 // 3. for the strong bots a look by Stockfish, so that they don't drop pieces more often than players of their rating do.
 const CH = { p: 0, n: 1, b: 2, r: 3, q: 4, k: 5 };

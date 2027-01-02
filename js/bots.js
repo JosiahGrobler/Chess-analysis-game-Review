@@ -1,7 +1,7 @@
 // Gives a practice bot its next move: opens the network in its worker, reads the opening book, asks Stockfish where a bot needs it.
 import { epd } from './util.js';
 import { boardTokens, moveChances, expected, trim, draw, bookMove } from './botbrain.js';
-const V = '1'; // raise it when a file in data/bots or vendor/ort-lite changes
+const V = '2'; // raise it when a file in bots/ or vendor/ort-lite changes
 let worker = null, book = null, bookAsked = null, ready = false, n = 0, part = 0;
 const waiting = new Map(), watchers = new Set();
 export const botsReady = () => ready;
@@ -27,7 +27,7 @@ function ask(msg, ms) {
 
 /** The opening moves and what each bot likes to play. Without the file the network plays the openings itself. */
 export function loadBook() {
-  if (!bookAsked) bookAsked = fetch(`data/bots/book.json?v=${V}`).then((r) => { if (!r.ok) throw new Error('no book'); return r.json(); }).then((b) => (book = b)).catch(() => { bookAsked = null; return null; });
+  if (!bookAsked) bookAsked = fetch(`bots/book.json?v=${V}`).then((r) => { if (!r.ok) throw new Error('no book'); return r.json(); }).then((b) => (book = b)).catch(() => { bookAsked = null; return null; });
   return bookAsked;
 }
 export async function wakeBots() { await Promise.all([loadBook(), ready ? null : ask({ type: 'load' }, 240000)]); ready = true; part = 1; tell(); }
